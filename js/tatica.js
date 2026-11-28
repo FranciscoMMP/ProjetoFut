@@ -353,26 +353,38 @@ const cartoes = (p, vivo) => {
 
 const Painel = {
   el: $('tatica'), volta: 'central', sel: null, ver: null, msg: '', msgTipo: '',
+  /**
+   * Contexto externo (modo online): { L(): time, salvar(L), aoFechar(), eyebrow, rotuloFechar, aoVivo }. null = campeonato offline (padrão).
+   * aoVivo = true: partida online em andamento (trocas contam como substituição e entram na narração, como no campeonato).
+   * Só abrirOnline() liga o contexto; qualquer outra abertura (Central, uniformes, transmissão) volta para o campeonato.
+   */
+  ctx: null,
   aberta() { return this.el.classList.contains('show'); },
-  L() { return Liga.L[Liga.S.user]; },
+  L() { return this.ctx ? this.ctx.L() : Liga.L[Liga.S.user]; },
+  /** Grava o estado tático: no campeonato, no save da liga; no online, manda para a sala. */
+  salvar() { if (this.ctx) this.ctx.salvar(this.L()); else Liga.salvarTatica(); },
   /** A partida do usuário desta rodada está rolando (mudanças viram substituições/mudanças táticas na narração). */
-  aoVivo() { const m = game.match; return !!(Liga.S && game.lineups && game.tj && m && !m.over && m.fx && m.fx === Liga.jogoDoUsuario()); },
+  aoVivo() { if (this.ctx) return !!this.ctx.aoVivo; const m = game.match; return !!(Liga.S && game.lineups && game.tj && m && !m.over && m.fx && m.fx === Liga.jogoDoUsuario()); },
   /** Pode abrir pela transmissão? Só com o relógio correndo ou no respiro entre lances (nunca no aviso de lance ou no campo). */
   podeAbrirNoJogo() { const m = game.match; return this.aoVivo() && game.view === 'broadcast' && (m.phase === 'run' || m.phase === 'pause'); },
   expulso(p) { return !!p.expulso; },
 
-  /** volta: 'central' | 'kits' (pré-jogo) | 'jogo' (transmissão, relógio pausado). */
+  /** volta: 'central' | 'kits' (pré-jogo) | 'jogo' (transmissão, relógio pausado) | 'online' (preparação do torneio online). */
   abrir(volta = 'central') {
-    if (!Liga.S || !Liga.L.length) return;
+    if (volta !== 'online') this.ctx = null;
+    if (!this.ctx && (!Liga.S || !Liga.L.length)) return;
     if (volta === 'jogo' && !this.podeAbrirNoJogo()) return;
     this.volta = volta; this.sel = null; this.ver = null; this.msg = ''; this.msgTipo = '';
     if (volta === 'central') Central.ocultar(); else if (volta === 'kits') Uniformes.ocultar();
     game.menuOpen = true; game.input.cancel();                      // menuOpen pausa o relógio da transmissão
     this.el.classList.add('show'); this.render(); this.el.scrollTop = 0;
   },
+  /** Abre a tela para um time de fora do campeonato (modo online). */
+  abrirOnline(ctx) { this.ctx = ctx; this.abrir('online'); },
   fechar() {
     this.el.classList.remove('show'); this.sel = null;
-    if (this.volta === 'central') Central.mostrar();
+    if (this.volta === 'online') { const c = this.ctx; if (c) { this.salvar(); this.ctx = null; c.aoFechar(); } }   // solta o time online (a Central volta a ler a liga)
+    else if (this.volta === 'central') Central.mostrar();
     else if (this.volta === 'kits') Uniformes.reabrir();
     else { game.menuOpen = false; game.input.cancel(); }
   },
@@ -409,7 +421,7 @@ const Painel = {
     }
     Tatica.substituir(L, sai, entra); this.sel = null;
     if (vivo) { tj.subs++; tj.saiu.add(sai.nome); game.aposMudancaTatica('sub', `SUBSTITUIÇÃO: Sai ${sai.nomeFalado}, entra ${entra.nomeFalado}.`); }
-    Liga.salvarTatica();
+    this.salvar();
     const imp = Tatica.rotuloImprov(entra);
     this.avisar(`Sai ${sai.nomeFalado}, entra ${entra.nomeFalado}${imp ? ' — ' + imp.txt.toLowerCase() : ''}.` + (vivo ? ` Substituições: ${tj.subs}/${Tatica.MAX_SUBS}.` : ''), imp ? 'warn' : 'ok');
     Som.apito('curto');
@@ -423,11 +435,11 @@ const Painel = {
     Tatica.trocarPosicoes(L, a, b); this.sel = null;
     if (cobre) {
       if (vivo) game.aposMudancaTatica('tat', `MUDANÇA TÁTICA: ${cobre.nomeFalado} vai cobrir a vaga de ${exp.nomeFalado}, expulso. O buraco passa para ${exp.vaga === 'ATA' ? 'o ataque' : exp.vaga === 'MEI' ? 'o meio-campo' : 'a defesa'}.`);
-      Liga.salvarTatica();
+      this.salvar();
       return this.avisar(`${cobre.nomeFalado} cobre a vaga do expulso. O time joga com o buraco no ${exp.vaga === 'ATA' ? 'ataque (o rival chega menos, você cria menos)' : exp.vaga === 'MEI' ? 'meio-campo' : 'setor defensivo (o rival chega bem mais)'}.`, 'ok');
     }
     if (vivo) game.aposMudancaTatica('tat', `MUDANÇA TÁTICA: ${a.nomeFalado} e ${b.nomeFalado} trocam de posição.`);
-    Liga.salvarTatica();
+    this.salvar();
     const imp = [a, b].map(p => Tatica.rotuloImprov(p) && p.nomeFalado).filter(Boolean);
     this.avisar(`${a.nomeFalado} e ${b.nomeFalado} trocaram de posição.` + (imp.length ? ` Fora de posição: ${imp.join(' e ')}.` : ''), imp.length ? 'warn' : 'ok');
   },
@@ -435,7 +447,7 @@ const Painel = {
     const L = this.L(); if (f === L.form || !Tatica.FORMACOES.includes(f)) return;
     Tatica.mudarFormacao(L, f); this.sel = null;
     if (this.aoVivo()) game.aposMudancaTatica('tat', `MUDANÇA TÁTICA: {U} passa a jogar no ${f}.`);
-    Liga.salvarTatica();
+    this.salvar();
     const n = Tatica.resumo(L).improv;
     this.avisar(`Formação ${f}. ` + (n ? `${n} jogador${n > 1 ? 'es' : ''} fora de posição: traga reservas da posição certa para tirar a penalidade.` : 'Todos na posição de origem.'), n ? 'warn' : 'ok');
   },
@@ -447,12 +459,12 @@ const Painel = {
                     equilibrada: 'MUDANÇA TÁTICA: {U} volta a jogar equilibrado.' }[k];
       game.aposMudancaTatica('tat', txt);
     }
-    Liga.salvarTatica();
+    this.salvar();
     this.avisar(`Postura ${Tatica.POSTURAS[k].nome}: ${Tatica.POSTURAS[k].desc}`, 'ok');
   },
   automatica() {
     const L = this.L(); if (this.aoVivo()) return;
-    Tatica.melhor(L); this.sel = null; Liga.salvarTatica();
+    Tatica.melhor(L); this.sel = null; this.salvar();
     this.avisar(`Escalação automática no ${L.form}: os melhores de cada posição, pesando a energia de cada um.`, 'ok');
   },
 
@@ -465,8 +477,8 @@ const Painel = {
   render() {
     const L = this.L(), vivo = this.aoVivo(), m = game.match, tj = game.tj, R = Tatica.resumo(L), post = L.postura || 'equilibrada';
     const sel = this.sel, selP = sel && sel.t === 'tit' ? L.slots.get(sel.k) : null, selR = sel && sel.t === 'res' ? L.elenco.find(q => q.nome === sel.n) : null;
-    const eyebrow = vivo ? `AO VIVO · ${String(Math.min(90, m.minute)).padStart(2, '0')}' · SUBSTITUIÇÕES ${tj.subs}/${Tatica.MAX_SUBS}`
-                         : `PRÉ-JOGO · ${Liga.acabou ? 'CAMPEONATO ENCERRADO' : 'RODADA ' + (Liga.S.round + 1)}`;
+    const eyebrow = vivo ? (this.ctx && this.ctx.eyebrow ? `${this.ctx.eyebrow} · SUBSTITUIÇÕES ${tj.subs}/${Tatica.MAX_SUBS}` : `AO VIVO · ${String(Math.min(90, m.minute)).padStart(2, '0')}' · SUBSTITUIÇÕES ${tj.subs}/${Tatica.MAX_SUBS}`)
+                         : this.ctx ? this.ctx.eyebrow : `PRÉ-JOGO · ${Liga.acabou ? 'CAMPEONATO ENCERRADO' : 'RODADA ' + (Liga.S.round + 1)}`;
     const cardSlot = s => {
       const p = L.slots.get(s.key), imp = Tatica.rotuloImprov(p), ex = vivo && this.expulso(p), en = Math.round(p.energia), pos = this.posCampo(s);
       const fit = selR ? (Tatica.fator(selR, s.vaga, s.pos, s.ala3) === 1 ? ' fit' : '') : '';
@@ -498,7 +510,7 @@ const Painel = {
       <header class="lg-head">
         <div class="lg-id"><i class="strip2" style="--a:${L.vis.a};--b:${L.vis.b}"></i><div><span class="lg-eyebrow">${eyebrow}</span><b class="lg-club">Tática &amp; Elenco</b></div></div>
         <div class="lg-actions">${vivo ? '' : '<button type="button" class="btn alt sm" data-a="auto">Escalação automática</button>'}
-          <button type="button" class="btn lg-play" data-a="fechar">${vivo && this.volta === 'jogo' ? 'Voltar ao jogo' : 'Pronto'}</button></div>
+          <button type="button" class="btn lg-play" data-a="fechar">${vivo && this.volta === 'jogo' ? 'Voltar ao jogo' : (this.ctx && this.ctx.rotuloFechar) || 'Pronto'}</button></div>
       </header>
       <div class="tt-ctl">
         <section class="lg-card"><h3>Formação</h3><div class="lg-pad"><div class="seg tt-seg tt-forms" role="group" aria-label="Formação">${seg('form', Tatica.FORMACOES.map(f => [f, f]), L.form)}</div>
@@ -526,7 +538,7 @@ const Painel = {
         <b>Energia:</b> abaixo de 60% o jogador perde velocidade, drible, marcação e reflexo; abaixo de 35% fica crítico. Fôlego alto cansa mais devagar.
         <b>Cartões:</b> <i class="pend"></i> pendurado (2 amarelos acumulados: o 3º suspende) · <span class="cj"><i class="cj-c am"></i>34'</span> cartão nesta partida ·
         2 amarelos no mesmo jogo = expulsão. Expulso não pode ser substituído e cumpre suspensão na rodada seguinte; mova o buraco trocando o expulso de posição com outro titular.</p>
-        <button type="button" class="btn lg-play" data-a="fechar">${vivo && this.volta === 'jogo' ? 'Voltar ao jogo' : 'Pronto'}</button></div>
+        <button type="button" class="btn lg-play" data-a="fechar">${vivo && this.volta === 'jogo' ? 'Voltar ao jogo' : (this.ctx && this.ctx.rotuloFechar) || 'Pronto'}</button></div>
     </div>`;
   },
 
@@ -593,6 +605,6 @@ Painel.el.addEventListener('click', e => {
   }
 });
 // Botão TÁTICA / SUBSTITUIR da transmissão (pausa o cronômetro enquanto a tela está aberta)
-$('bc-tat').addEventListener('click', () => Painel.abrir('jogo'));
+$('bc-tat').addEventListener('click', () => { if (game.online && game.online.abrirTatica) game.online.abrirTatica(); else Painel.abrir('jogo'); });
 
 export { Tatica, Painel };

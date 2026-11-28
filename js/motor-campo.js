@@ -2358,10 +2358,15 @@ class Game {
     this.last = t;
 
     const bcv = this.view === 'broadcast';                          // ETAPA 7: na transmissão o motor do campo fica parado
-    if (bcv && !this.menuOpen && this.started) this.tickBroadcast(dt);   // relógio minuto a minuto
+    const on = this.online;                                         // MODO ONLINE: controlador da partida (online-partida.js) ou null
+    if (bcv && this.started) {
+      if (on && on.tick) on.tick(dt);                               // partida entre humanos: o relógio é do árbitro (não pausa no menu)
+      else if (!this.menuOpen) this.tickBroadcast(dt);              // relógio minuto a minuto
+    }
     const paused = bcv || this.match.over || this.menuOpen;       // menu aberto = jogo pausado
 
-    if (!paused) {
+    if (!paused && on && on.assistindo) on.quadro(dt);              // assistindo o lance de outro técnico: sem física, só as posições recebidas
+    else if (!paused) {
       this.input.tick();
       if (this.aim) { this.aim.t += dt; if (this.aim.t >= this.aim.lim) this.aimEscape(); }
       if (this.decide && !this.aim && !this.strike) { this.decide.t -= dt; if (this.decide.t <= 0) this.decide = null; }
@@ -2388,6 +2393,7 @@ class Game {
       if (this.resetTimer > 0) { this.resetTimer -= dt; if (this.resetTimer <= 0) this.afterPlay(false); }
     }
 
+    if (!bcv && on && on.aposQuadro) on.aposQuadro(dt);              // online: transmite o lance para quem está assistindo
     if (!bcv) this.renderer.draw(this, t, dt);                    // campo só é desenhado nos lances jogáveis
     this.updateHud();
 
@@ -2425,6 +2431,7 @@ class Input {
     e.preventDefault();
     const g = this.game;
     if (g.menuOpen || g.trans || g.view !== 'play' || (g.match && g.match.over)) return;          // barra de transição / fim de jogo: sem controle
+    if (g.online && (g.online.assistindo || g.online.semControle)) return;                      // online: assistindo o lance de outro / pênalti do bot
     if (g.strike) {
       this.id = e.pointerId; this.mode = 'strike';
       try { this.canvas.setPointerCapture(e.pointerId); } catch (_) {}

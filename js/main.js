@@ -3,6 +3,7 @@ import { Game, Tactics, Scenarios } from './motor-campo.js';
 import { Central, Escolha, Uniformes, Liga, continuarCampeonato, novoCampeonato } from './campeonato.js';
 import { Painel } from './tatica.js';
 import { Som } from './audio.js';
+import { Online } from './online-lobby.js';
 
 /* =============================================================================
    NEW STAR TREINEIROS — ponto de entrada (ES Modules)
@@ -11,6 +12,8 @@ import { Som } from './audio.js';
      transmissao.js     : narração, relógio, minuto a minuto, transição transmissão <-> campo, placar e fim de jogo
      campeonato.js      : dados do Brasileirão, elencos, simulação dos bots, tabela/calendário e telas Central/Escolha/Uniformes
      tatica.js          : sistema tático (fôlego/energia, formações, postura, improviso, substituições) e tela Tática & Elenco
+     online-*.js        : modo online (config Supabase, rede, sala/Líder, telas do lobby e do draft, ponte para o torneio)
+     snake-draft.js     : regras do snake draft (ordem, 4 opções com piso de qualidade, bots, sorteio dos reservas)
      main.js (este)     : instala a transmissão no Game, cria o jogo e liga os botões, sliders e menu
 
    Os módulos se importam entre si (ciclos), o que é seguro porque nenhum usa o outro no topo do arquivo, só dentro de
@@ -97,7 +100,10 @@ document.getElementById('next').addEventListener('click', () => game.skipPlay())
 document.getElementById('sim').addEventListener('click', () => game.quickSim());
 document.getElementById('sim-bc').addEventListener('click', () => game.quickSim());
 document.getElementById('newmatch').addEventListener('click', () => game.newMatch());
-document.getElementById('e-new').addEventListener('click', () => { if (game.lineups) Central.mostrar(); else game.newMatch(); });
+document.getElementById('e-new').addEventListener('click', () => {
+  if (game.online && game.online.voltar) return game.online.voltar();       // torneio online: volta para a Central do Torneio
+  if (game.lineups) Central.mostrar(); else game.newMatch();
+});
 // Menu retrátil "Config Teste" (começa fechado); o ResizeObserver do palco reajusta o canvas
 document.getElementById('toggle').addEventListener('click', e => {
   const open = document.getElementById('cfg').classList.toggle('open');
@@ -118,7 +124,7 @@ document.getElementById('bc-menu').addEventListener('click', () => openMenu());
 // ----- Menu principal (treino / lances de partida) -----
 const menuEl = document.getElementById('menu');
 /** Alguma tela do campeonato por cima do jogo (com ela aberta o relógio não anda). */
-const telaAberta = () => Central.aberta() || Escolha.aberta() || Uniformes.aberta() || Painel.aberta();
+const telaAberta = () => Central.aberta() || Escolha.aberta() || Uniformes.aberta() || Painel.aberta() || Online.aberta();
 function openMenu() {
   game.menuOpen = true; game.input.cancel();
   const tela = telaAberta();
@@ -144,15 +150,17 @@ function ligaMenu(aberto) {
 function closeMenu() { game.menuOpen = telaAberta(); menuEl.classList.remove('show'); }
 document.getElementById('menu-btn').addEventListener('click', openMenu);
 document.getElementById('m-cont').addEventListener('click', closeMenu);
-document.getElementById('m-train').addEventListener('click', () => { Central.ocultar(); Escolha.ocultar(); game.startTraining(); closeMenu(); });
-document.getElementById('m-match').addEventListener('click', () => { Central.ocultar(); Escolha.ocultar(); game.startMatch(); closeMenu(); });
+document.getElementById('m-train').addEventListener('click', () => { Central.ocultar(); Escolha.ocultar(); Online.ocultar(); game.startTraining(); closeMenu(); });
+document.getElementById('m-match').addEventListener('click', () => { Central.ocultar(); Escolha.ocultar(); Online.ocultar(); game.startMatch(); closeMenu(); });
+// Modo online: lobby + snake draft (a sala continua conectada se você voltar ao menu)
+$m('m-online').addEventListener('click', () => { menuEl.classList.remove('show'); Online.abrir(); });
 document.getElementById('m-liga').addEventListener('click', () => ligaMenu($m('m-liga-op').hidden));
-$m('m-liga-cont').addEventListener('click', () => { menuEl.classList.remove('show'); continuarCampeonato(); });
+$m('m-liga-cont').addEventListener('click', () => { menuEl.classList.remove('show'); Online.ocultar(); continuarCampeonato(); });
 $m('m-liga-novo').addEventListener('click', () => {
   if (Liga.resumoSalvo()) { $m('m-liga-aviso').hidden = false; $m('m-liga-sim').focus(); }      // há save: confirma antes de apagar
-  else { menuEl.classList.remove('show'); novoCampeonato(); }
+  else { menuEl.classList.remove('show'); Online.ocultar(); novoCampeonato(); }
 });
-$m('m-liga-sim').addEventListener('click', () => { menuEl.classList.remove('show'); novoCampeonato(); });
+$m('m-liga-sim').addEventListener('click', () => { menuEl.classList.remove('show'); Online.ocultar(); novoCampeonato(); });
 $m('m-liga-nao').addEventListener('click', () => { $m('m-liga-aviso').hidden = true; });
 
 
@@ -161,6 +169,7 @@ Som.init();
 document.addEventListener('click', e => { if (e.target.closest('.som-btn')) Som.alternar(); });
 Som.vigiar(() => game.started && game.mode === 'match' && !!game.match && !game.match.over && !game.menuOpen && !document.hidden);   // torcida só com a partida rolando
 
-openMenu();                                  // o jogo abre no menu inicial: Campeonato Brasileiro, Amistoso e Treino
+openMenu();                                  // o jogo abre no menu inicial: Campeonato Brasileiro, Online, Amistoso e Treino
+if (Online.temConvite()) { menuEl.classList.remove('show'); Online.abrir(); }   // link de convite (?sala=CODIGO) abre direto o lobby online
 
 export { syncSliders, game, openMenu };

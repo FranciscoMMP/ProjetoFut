@@ -198,6 +198,9 @@
 <!-- TÁTICA & ELENCO (Central, pré-jogo e durante a transmissão) -->
 <div id="tatica" class="scr" aria-live="polite"></div>
 
+<!-- MODO ONLINE: entrada, lobby da sala, snake draft e preparação tática (js/online-lobby.js) -->
+<div id="online" class="scr" aria-live="polite"></div>
+
 <div id="menu">
   <div class="card">
     <div class="brand">
@@ -215,6 +218,7 @@
         <div class="maviso-bt"><button id="m-liga-sim" class="btn danger sm" type="button">Apagar e começar novo</button><button id="m-liga-nao" class="btn alt sm" type="button">Cancelar</button></div>
       </div>
     </div>
+    <button id="m-online" class="mbtn on-mbtn" type="button"><b>Online · Draft Rápido</b><span>Crie uma sala ou entre com um código. Cada técnico escolhe um clube, as vagas que sobram viram bots e os elencos saem de um snake draft com 4 opções por vez.</span></button>
     <button id="m-train" class="mbtn" type="button"><b>Treino</b><span>Comece por aqui. 4 atacantes contra 1 zagueiro, sem relógio e sem pressão. Dicas na tela ensinam os controles.</span></button>
     <button id="m-match" class="mbtn" type="button"><b>Amistoso (lances de partida)</b><span>Jogo de 90 minutos narrado ao vivo. Em alguns momentos decisivos o relógio para e você joga o lance no campo. Use Config na transmissão para mudar habilidades, adversário e esquemas táticos.</span></button>
     <details>

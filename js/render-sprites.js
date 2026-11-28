@@ -812,12 +812,13 @@ class Renderer {
     // Dica (bola parada tem instrução própria)
     ctx.font = '600 12px "Chakra Petch",system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = 'rgba(255,255,255,.72)';
-    const wait = game.mode === 'match' && !game.firstTouched && !game.locked;
+    const assiste = !!(game.online && game.online.assistindo);                          // lance de outro técnico (online): sem instruções nem fôlego
+    const wait = game.mode === 'match' && !game.firstTouched && !game.locked && !assiste;
     const hint = wait ? 'LANCE PARADO: toque no gramado ou arraste da bola para começar' : game.arremesso ? 'LATERAL: arraste da bola para trás e solte. Curto = bola baixa no pé; longo = bola alta para cabecear' : game.setPiece ? 'BOLA PARADA: arraste da bola para trás para chutar ou passar' : 'Toque no gramado: correr  •  Arraste da bola para trás: chute ou passe (mire num companheiro)';
-    ctx.fillText(game.strike ? '' : hint, this.w / 2, this.h - 10, this.w - 16);
+    ctx.fillText(game.strike || assiste ? '' : hint, this.w / 2, this.h - 10, this.w - 16);
 
     if (!game.strike && !game.trans) this.drawOffscreenArrows(ctx, game);
-    if (!game.strike && !game.trans && !game.locked) this.drawPainelFolego(ctx, game, t);
+    if (!game.strike && !game.trans && !game.locked && !assiste) this.drawPainelFolego(ctx, game, t);
     if (game.banner && !game.trans) this.drawBanner(ctx, game.banner);
     if (game.trans) this.drawTransition(ctx, game.trans);
   }
