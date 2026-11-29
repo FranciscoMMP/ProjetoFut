@@ -27,14 +27,19 @@ class Ctx {
     if (L) return L.nome;
     return lado === 'us' ? (minus ? 'seu time' : 'Seu time') : (minus ? 'o Adversário' : 'Adversário');
   }
-  /** Jogador sorteado: papel a (ataque), m (meio), d (defesa), g (goleiro), p (qualquer de linha). */
-  jog(lado, papel) {
+  /** Jogador sorteado: papel a (ataque), m (meio), d (defesa), g (goleiro), p (qualquer de linha). `fora` = nomes que NÃO podem repetir na mesma frase. */
+  jog(lado, papel, fora) {
     const L = lado === 'us' ? this.us : this.op;
     if (!L) return papel === 'g' ? 'o goleiro' : 'camisa ' + Rnd.i(2, 11);
     const campo = l => (l || []).filter(p => !p.expulso);                    // expulso some da narração
     let pool = papel === 'a' ? campo(L.ata) : papel === 'm' ? campo(L.mei) : papel === 'd' ? campo(L.def) : papel === 'g' ? [L.gk] : campo(L.tit).filter(p => p.slotPos !== 'GK');
     if (!pool.length) pool = campo(L.tit).filter(p => p.slotPos !== 'GK');
     if (!pool.length) pool = [L.gk];
+    if (fora && fora.size) {                                                  // não repete nome na mesma frase: se o grupo acabou, amplia para o time todo
+      const livres = pool.filter(p => !fora.has(p.nomeFalado));
+      if (livres.length) return Rnd.pick(livres).nomeFalado;
+      if (papel !== 'g') { const todos = campo(L.tit).filter(p => p.slotPos !== 'GK' && !fora.has(p.nomeFalado)); if (todos.length) return Rnd.pick(todos).nomeFalado; }
+    }
     return Rnd.pick(pool).nomeFalado;
   }
   /** Goleiro. */
@@ -48,7 +53,7 @@ class Ctx {
       if (k === 'O') return this.club('op'); if (k === 'o') return this.club('op', true);
       const m = /^([uo])([amdgp])\d?$/.exec(k); if (!m) return '';
       if (memo[k]) return memo[k];
-      let nm; for (let i = 0; i < 8; i++) { nm = this.jog(m[1] === 'u' ? 'us' : 'op', m[2]); if (!usados.has(nm)) break; }
+      const nm = this.jog(m[1] === 'u' ? 'us' : 'op', m[2], usados);
       usados.add(nm); return (memo[k] = nm);
     });
     return s.charAt(0).toUpperCase() + s.slice(1);

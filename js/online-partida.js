@@ -627,20 +627,24 @@ class PartidaPvP extends PartidaBase {
   foto(final) {
     const g = game, b = g.ball, P = e => [r1(e.x), r1(e.y), r1(e.vx || 0), r1(e.vy || 0), Math.round((e.facing || 0) * 100) / 100, Math.round(e.gas ?? 100)];
     const k = [];
-    const marca = (e, id) => { const A = e.estadoAnim; if (A && A.kick && !this.kicks.has(A.kick)) { this.kicks.set(A.kick, 1); k.push(id); } };
+    const marca = (e, id) => {
+      const A = e.estadoAnim;
+      if (A && A.kick && !this.kicks.has(A.kick)) { this.kicks.set(A.kick, 1); k.push(id); }
+      if (A && A.lanc && !this.kicks.has(A.lanc)) { this.kicks.set(A.lanc, 1); k.push('L' + id); }   // 'L' = arremesso do lateral (com as mãos)
+    };
     g.attackers.forEach((a, i) => marca(a, 'a' + i)); g.defenders.forEach((d, i) => marca(d, 'd' + i));
     const K = g.keeper;
     return { t: performance.now(), f: final ? 1 : 0, b: [r1(b.x), r1(b.y), r1(b.z), r1(b.rot || 0), b.state === 'carried' ? 0 : b.state === 'held' ? 2 : 1, r1(b.vx || 0), r1(b.vy || 0)],
              p: g.attackers.indexOf(g.player), A: g.attackers.map(P), D: g.defenders.map(P),
              K: [r1(K.x), r1(K.y), r1(K.vx || 0), Math.round((K.anim || 0) * 100) / 100, K.dir || 1, K.state || 'idle', Math.round((K.facing || 0) * 100) / 100],
-             ts: Math.round(g.timeScale * 100) / 100, k, m: g.msg ? { text: g.msg.text, color: g.msg.color, sub: g.msg.sub || '' } : null,
+             ts: Math.round(g.timeScale * 100) / 100, ar: g.arremesso ? 1 : 0, k, m: g.msg ? { text: g.msg.text, color: g.msg.color, sub: g.msg.sub || '' } : null,
              to: g.toast ? { text: g.toast.text, color: g.toast.color } : null, sc: g.scored && g.goalCounted ? 1 : 0 };
   }
   /** Zera o controle de envio de fotos (início de cada lance meu). */
   zerarFotos() { this.snapT = 0; this.kicks = new WeakMap(); this.ultFoto = null; this.ultEnvio = 0; }
   /** A foto mudou o bastante em relação à última enviada? (posição de qualquer jogador/bola/goleiro, ou qualquer dado "discreto") */
   mudou(f, u) {
-    if (!u || f.k.length || f.sc !== u.sc || f.p !== u.p || f.ts !== u.ts || f.b[4] !== u.b[4] || f.K[5] !== u.K[5]) return true;
+    if (!u || f.k.length || f.sc !== u.sc || f.p !== u.p || f.ts !== u.ts || f.ar !== u.ar || f.b[4] !== u.b[4] || f.K[5] !== u.K[5]) return true;
     if (JSON.stringify(f.m) !== JSON.stringify(u.m) || JSON.stringify(f.to) !== JSON.stringify(u.to)) return true;
     const d = (a, b) => Math.abs(a[0] - b[0]) > SNAP_EPS || Math.abs(a[1] - b[1]) > SNAP_EPS;
     if (d(f.b, u.b) || Math.abs(f.b[2] - u.b[2]) > SNAP_EPS || d(f.K, u.K)) return true;
@@ -689,11 +693,15 @@ class PartidaPvP extends PartidaBase {
     const bl = g.ball, livre = b.b[4] === 1;
     bl.x = L(a.b[0], b.b[0]) + (livre ? (b.b[5] || 0) * ex : 0); bl.y = L(a.b[1], b.b[1]) + (livre ? (b.b[6] || 0) * ex : 0); bl.z = L(a.b[2], b.b[2]); bl.rot = b.b[3]; bl.state = ['carried', 'free', 'held'][b.b[4]] || 'free';
     if (b.p >= 0 && g.attackers[b.p]) g.player = g.attackers[b.p];
-    g.timeScale = b.ts;
+    g.timeScale = b.ts; g.arremesso = !!b.ar;                       // lateral: só quem ainda segura a bola com as mãos aparece com os braços para cima
     if (bl.state === 'free' && (g.path.length === 0 || Math.hypot(bl.x - g.path[g.path.length - 1].x, bl.y - g.path[g.path.length - 1].y) > 4)) g.path.push({ x: bl.x, y: bl.y });
     for (const s of S) if (s.t <= alvo && s.k && s.k.length && !s.kUsado) {
       s.kUsado = true;
-      for (const id of s.k) { const e = id[0] === 'a' ? g.attackers[+id.slice(1)] : g.defenders[+id.slice(1)]; if (e) { Visual.chute(e); Som.chute(0.5); } }
+      for (const id0 of s.k) {
+        const mao = id0[0] === 'L', id = mao ? id0.slice(1) : id0;
+        const e = id[0] === 'a' ? g.attackers[+id.slice(1)] : g.defenders[+id.slice(1)];
+        if (e) { if (mao) { Visual.lancar(e); Som.chute(0.15); } else { Visual.chute(e); Som.chute(0.5); } }
+      }
     }
     if (b.m && !g.msg) g.msg = { ...b.m, age: 0 }; if (g.msg) g.msg.age += dt;
     g.toast = b.to ? { ...b.to, t: 1 } : null;

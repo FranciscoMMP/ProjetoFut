@@ -130,17 +130,17 @@ const AI = {
     HOME_Y: 16.5 * M + 1 * M,
     HOME_DX: 8 * M,
     TRIGGER: 20 * M,
-    SPEED_MIN: 3.4, SPEED_MAX: 7.2,
-    REACT_MIN: 3, REACT_MAX: 14,
+    SPEED_MIN: 4.0, SPEED_MAX: 7.6,       // m/s do marcador (Marcação 1 -> 99); antes 3,4 -> 7,2: o atacante rápido corria mais que qualquer zagueiro
+    REACT_MIN: 4.5, REACT_MAX: 15,        // quão rápido o zagueiro "enxerga" o portador (por segundo); antes 3 -> 14
     GAP_MIN: 7.5 * M, GAP_MAX: 2.4 * M,
     LANE_LOOSE: 0.5, LANE_TIGHT: 0.2,
     GOAL_SIDE: 1.2 * M,
-    LUNGE: 3.4 * M,
+    LUNGE: 66,                         // px: a esta distância do portador o marcador parte para o desarme (antes 3,4 m = 54 px)
     PATIENCE_MAX: 2.2, PATIENCE_MIN: 0.7,
     STALL_SPEED: 45,
     AIM_STALL_MUL: 3,
-    TACKLE: 30,
-    TACKLE_CD: 0.9,
+    TACKLE: 34,                        // px: alcance do desarme (antes 30)
+    TACKLE_CD: 0.8,                    // s até o mesmo zagueiro poder tentar de novo (antes 0,9)
     BLOCK_Z: 1.9 * M,
     BLOCK_SPEED: 220,
     CLEAR_MIN: 230, CLEAR_MAX: 480,      // velocidade (px/s) do chute de alívio do zagueiro (Marcação 1 -> 99)
@@ -152,7 +152,10 @@ const AI = {
     FREE_DIST: 6 * M, FREE_BONUS: 5 * M,
     // Disciplina: quanto cada zagueiro pode SAIR da sua posição de origem (x leash do cenário). Ninguém sobe todo mundo.
     LEASH_COVER: 6 * M, LEASH_PRESS: 11 * M, LEASH_X_COVER: 8 * M, LEASH_X_PRESS: 13 * M,
-    ZONE_STEP: 8 * M,                  // zagueiro em ZONA (sem atacante para marcar) parte para cima do portador a esta distância (dobra a marcação)
+    LEAD_MIN: 0.10, LEAD_MAX: 0.42,    // s de antecipação do marcador: ele corta para onde o portador VAI estar (Marcação baixa = quase não antecipa)
+    RAMP_PRESS: 12,                    // px: o marcador só desacelera nos últimos px antes do alvo (antes desacelerava a 40 px e o atacante passava reto)
+    MARK_STEP: 100,                    // px: o zagueiro que marca OUTRO atacante larga a marcação e fecha no portador que passa a esta distância (se o marcado não está livre)
+    ZONE_STEP: 140,                    // px: zagueiro em ZONA (sem atacante para marcar) parte para cima do portador a esta distância (dobra a marcação)
   },
   DUEL_K: 0.009,
 
@@ -174,6 +177,12 @@ const AI = {
     W_ZONE: 2.2, W_WIDE: 1.0, W_BOX: 1.0, HOME_P: 0.65,
     // Noção de impedimento: ao perceber que está impedido (tempo menor com Posicionamento alto) volta para a posição legal e fica em alerta
     OFF_REACT_SLOW: 1.2, OFF_REACT_FAST: 0.25, OFF_MARGIN: 1.2 * M, OFF_SAFE_T: 2.5,
+    // Linha de impedimento = a BOLA (portador já passou a zaga): quem fica mais de KEEP_LAG atrás do portador acelera (CATCHUP_MUL) e vem
+    // para KEEP_TO atrás da bola (mais a velocidade dela), para continuar oferecendo o passe em posição legal em vez de ficar parado lá atrás
+    // ÁREA VAZIA: portador aberto (longe do centro) e fundo no campo -> se menos de BOX_MIN companheiros estão atacando a área, os mais próximos
+    // (meias e pontas inclusive) assumem os espaços de segundo pau, marca do pênalti e primeiro pau, por BOX_HOLD s (renovado enquanto durar)
+    BOX_MIN: 2, BOX_MIN_MANY: 3, BOX_WIDE: 15 * M, BOX_Y: 24 * M, BOX_HOLD: 0.8, BOX_REACH: 3.2 * M,
+    KEEP_LAG: 6 * M, KEEP_TO: 2.5 * M, KEEP_LEAD: 0.7, CATCHUP_MUL: 1.12,
     OPEN_CAP: 7 * M, LANE_CAP: 3.5 * M,
     RUN_CHANCE: 0.25,
     RUN_DEPTH_MIN: 4 * M, RUN_DEPTH_MAX: 9 * M,
@@ -678,6 +687,8 @@ const Tactics = {
  */
 const Gen = {
   TRIES: 30,
+  /** Distância mínima (px) entre o portador e qualquer zagueiro NO INÍCIO do lance (bola em jogo). Perfis com `rules.close` (pressão pós-perda, bola recuperada) aceitam CLOSE. */
+  FLOOR: 6.5 * M, CLOSE: 4.5 * M,
   /** Sorteio ponderado em tabela [[valor, peso], ...]. */
   pick(tab) { let r = Math.random() * tab.reduce((s, t) => s + t[1], 0); for (const t of tab) { r -= t[1]; if (r <= 0) return t[0]; } return tab[0][0]; },
   shuffle(a) { const r = a.slice(); for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; } return r; },
@@ -726,16 +737,42 @@ const Gen = {
     if (!spec.noOffside && m.offs) bad += 2 * m.offs;                                  // atacante já nasce impedido
     if (r.open) { if (m.open < r.open[0]) bad += r.open[0] - m.open; if (m.open > r.open[1]) bad += m.open - r.open[1]; }
     if (r.gap && m.nd >= 3 && m.gap > r.gap) bad += 1;                                 // buraco grande na linha defensiva
-    if (r.minNear && m.nearCar < r.minNear) bad += 1;                                  // defensor colado no portador
+    const need = spec.setPiece ? (r.minNear || 0) : Math.max(r.minNear || 0, r.close ? this.CLOSE : this.FLOOR);
+    if (need && m.nearCar < need) bad += 1 + (need - m.nearCar) / (3 * M);             // defensor colado no portador (quanto mais colado, pior a nota)
     if (m.minSep < 1.6 * CFG.PLAYER_R) bad += 1;                                       // jogadores sobrepostos
     if (r.shot && !m.shot) bad += 1;                                                   // lance de chute: a linha até o gol precisa estar limpa
     spec.qa = { ...m, bad };
     return bad;
   },
+  /** Empurra para longe do portador (em linha reta) todo zagueiro que nasceu mais perto que o mínimo do perfil. Bola parada não mexe. */
+  afastar(spec) {
+    if (spec.setPiece) return;
+    const r = spec.rules || {}, need = Math.max(r.minNear || 0, r.close ? this.CLOSE : this.FLOOR), car = spec.attackers[0], W = CFG.FIELD.w, R = CFG.PLAYER_R;
+    for (let pass = 0; pass < 3; pass++) {
+      let mexeu = false;
+      for (const d of spec.defenders) {
+        let dx = d.x - car.x, dy = d.y - car.y, dd = Math.hypot(dx, dy);
+        if (dd >= need) continue;
+        if (dd < 1) { dx = 0; dy = -1; dd = 1; }
+        const alvo = need + Rnd.r(0, 1.5 * M);                                    // um pouco além do mínimo, para não formar uma "fila" sempre na mesma distância
+        d.x = Util.clamp(car.x + dx / dd * alvo, 2 * M, W - 2 * M); d.y = Util.clamp(car.y + dy / dd * alvo, 2 * M, CFG.FIELD.bottom - 2 * M);
+        if (d.hx != null) { d.hx = d.x; d.hy = d.y; }
+        mexeu = true;
+        for (const o of [...spec.defenders, ...spec.attackers]) {             // não nasce em cima de outro jogador
+          if (o === d) continue;
+          const sx = d.x - o.x, sy = d.y - o.y, sd = Math.hypot(sx, sy);
+          if (sd < 1.6 * R) { d.x = Util.clamp(d.x + (sx >= 0 ? 1 : -1) * 1.8 * R, 2 * M, W - 2 * M); }
+        }
+      }
+      if (!mexeu) break;
+    }
+  },
   /** Sorteia com o perfil, valida e repete até passar (ou fica com o melhor das TRIES tentativas). */
   gerar(make) {
     let best = null, bs = Infinity, i = 0;
     for (; i < this.TRIES; i++) { const s = make(); const b = this.check(s); if (b < bs) { bs = b; best = s; } if (b === 0) break; }
+    this.afastar(best);                                                                 // se ainda sobrou zagueiro colado no portador, empurra para a distância mínima
+    this.check(best);
     best.qa.tentativas = i + 1;
     return best;
   },
@@ -1013,7 +1050,7 @@ const Scenarios = {
       carrier: ['CM', 'DM', 'AM', 'LM', 'RM'], aBonus: { ST: 4, AM: 4, W: 4, WM: 3, CM: 3 }, dBonus: { CB: 4, FB: 4, DM: 5, CM: 4 } });
     Gen.jitter(t.defenders, 3.2, 4); Tactics.relax(t.defenders);
     return { type: 'pressao', name: 'PRESSÃO PÓS-PERDA NO MEIO-CAMPO', sub: `${t.attackers.length} x ${nd} • rival desarrumado: ataque antes da recomposição`, ...t,
-      holdY: 1e9, leash: 2.4, attract: null, setPiece: false, rules: { open: [1, 3], minNear: 3 * M, gap: 28 * M } };
+      holdY: 1e9, leash: 2.4, attract: null, setPiece: false, rules: { open: [1, 3], minNear: 3 * M, close: true, gap: 28 * M } };
   },
 
   /**
@@ -1482,6 +1519,17 @@ class Game {
     };
   }
   /**
+   * Escanteio: a batida só vira CRUZAMENTO (bola alta + cabeçada automática) quando é cobrada com força E mirada na área
+   * (a linha da mira passa perto da marca do pênalti). Passe curto, toque para o companheiro na bandeirinha ou bola para
+   * fora da área são lances normais: ninguém cabeceia sozinho.
+   */
+  cruzaCanto(shot) {
+    if (!this.corner || !shot || shot.power <= 0.3) return false;
+    const b = this.ball, px = CFG.FIELD.w / 2, py = 9.5 * M;
+    const t = (px - b.x) * shot.ux + (py - b.y) * shot.uy; if (t <= 0) return false;              // mira para longe da área
+    return Math.abs((px - b.x) * shot.uy - (py - b.y) * shot.ux) <= 8 * M;                         // linha passa a até 8 m da marca do pênalti
+  }
+  /**
    * Cruzamento automático (lances com spec.cruzamento): com força, saindo do lado do campo (fora do corredor central), mirando a
    * área (a linha passa perto da marca do pênalti) e NÃO o gol. Chute no gol e passe curto continuam normais.
    */
@@ -1509,7 +1557,7 @@ class Game {
   buildKick(shot, mx, my) {
     if (this.arremesso) return this.buildThrow(shot);
     let lift = Util.clamp(my, 0, 1); const drive = Util.clamp(-my, 0, 1);
-    const cross = (!!this.corner || this.cruzaAgora(shot)) && shot.power > 0.3;   // escanteio/lateral/cruzamento com força: bola no alto (efeito automático)
+    const cross = (this.cruzaCanto(shot) || this.cruzaAgora(shot)) && shot.power > 0.3;   // escanteio mirado na área / cruzamento com força: bola no alto (efeito automático)
     if (cross) lift = Math.max(lift, 0.65);
     const maxShot = 240 + 6.5 * this.attr.force;
     let speed = 100 + shot.power * (maxShot - 100);
@@ -1589,8 +1637,9 @@ class Game {
     this.penaltyHold = false;
     this.pass = rec ? { passer: p, receiver: rec.a, ip: rec.ip, offside: this.isOffside(rec.a, b.y), age: 0 } : null;
     b.state = 'free'; b.vx = kick.vx; b.vy = kick.vy; b.vz = kick.vz; b.spin = kick.spin;
-    this.aerial = this.arremesso ? !!kick.alto : (!!this.corner || cruz) && kick.vz > 0; this.aerialUp = false;
-    if (this.arremesso) { this.arremesso = false; this.lateralDireto = true; this.restartKick = true; }   // ninguém tocou ainda: não vale gol direto this.corner = false; this.kicker = p; this.shooter = p;   // cruzamento: a cabeçada é decidida no ar
+    this.aerial = this.arremesso ? !!kick.alto : (this.cruzaCanto(s.shot) || cruz) && kick.vz > 0; this.aerialUp = false;
+    if (this.arremesso) { this.arremesso = false; this.lateralDireto = true; this.restartKick = true; }   // lateral: ninguém tocou ainda, não vale gol direto
+    this.corner = false; this.kicker = p; this.shooter = p;      // a batida de escanteio acontece uma única vez: os toques seguintes são lances normais (a cabeçada de cruzamento é decidida no ar)
     this.offAerial = this.aerial && !this.noOffside ? new Set(this.attackers.filter(a => a !== p && this.isOffside(a, b.y))) : null;   // cruzamento em jogo: quem estava impedido no passe
     this.cooldown = CFG.PICKUP_COOLDOWN; this.postHit = false;
     this.path = [{ x: b.x, y: b.y }];
@@ -1723,6 +1772,10 @@ class Game {
     const C = AI.MATE, t = Util.lvl(this.attr.pos), b = this.ball;
     a.speedMul = this.setPiece ? C.SET_SPEED_MUL : C.SPEED_MUL;   // bola parada: caminham, não correm
     if (this.locked) { a.target = null; a.update(h, this.attr); return; }
+    if (a.areaT > 0) {                                           // chamado para atacar a área (portador aberto, área vazia)
+      a.areaT -= h; a.runT = 0; a.goalX = a.areaX; a.goalY = a.areaY; a.decideT = Math.max(a.decideT, 0.3);
+      a.speedMul = C.CATCHUP_MUL;
+    }
     const safe = Math.min(this.offsideLineY(), b.y);
     a.pl += (safe - a.pl) * (1 - Math.exp(-Util.lerp(C.READ_SLOW, C.READ_FAST, t) * h));
     if (a.cool > 0) a.cool -= h;
@@ -1741,9 +1794,46 @@ class Game {
     }
     a.decideT -= h;
     if (a.decideT <= 0) this.decideRun(a, t);
+    // Bola como referência do impedimento (a defesa ficou para trás): acompanha o portador, sempre do lado legal da bola
+    if (!this.setPiece && a.runT <= 0 && !(a.areaT > 0) && b.y <= this.offsideLineY() + 2) {
+      const ref = b.state === 'carried' ? this.player : b, lag = a.y - b.y;
+      if (lag > C.KEEP_LAG) {
+        a.goalY = Math.min(a.goalY, b.y + C.KEEP_TO + Math.min(0, (ref.vy || 0)) * C.KEEP_LEAD);
+        a.speedMul = C.CATCHUP_MUL;
+      }
+    }
     a.tgt.x = a.goalX; a.tgt.y = Math.max(a.goalY, a.pl + a.margin);
     a.target = a.tgt;
     a.update(h, this.attr);
+  }
+  /**
+   * Portador aberto perto da linha de fundo e a área vazia: puxa os companheiros mais próximos (de qualquer posição) para os
+   * espaços de finalização, para sempre existir alguém para o cruzamento ou para o passe de trás. Reavalia a cada 0,25 s.
+   */
+  cobrirArea(h) {
+    const C = AI.MATE, b = this.ball, cx = CFG.FIELD.w / 2, p = this.player;
+    this.areaT = (this.areaT || 0) - h; if (this.areaT > 0) return; this.areaT = 0.25;
+    const mates = this.attackers.filter(a => a !== p && !(this.pass && a === this.pass.receiver));
+    const ref = b.state === 'carried' ? p : b;
+    const ativo = !this.locked && !this.setPiece && mates.length && C.BOX_MIN > 0 && b.state !== 'held' && !this.aerial &&
+                  Math.abs(ref.x - cx) > C.BOX_WIDE && ref.y < C.BOX_Y;
+    if (!ativo) { for (const a of this.attackers) a.areaT = 0; return; }
+    const s = ref.x >= cx ? 1 : -1, M_ = CFG.M, need = Math.min(mates.length, mates.length >= 4 ? C.BOX_MIN_MANY : C.BOX_MIN);
+    const spots = [{ x: cx - s * 3.5 * M_, y: 6 * M_ }, { x: cx - s * 0.5 * M_, y: 11 * M_ }, { x: cx + s * 3 * M_, y: 5 * M_ }, { x: cx + s * 6 * M_, y: 15 * M_ }];
+    let cobertos = 0; const livres = [];
+    for (const sp of spots) {
+      const dono = mates.find(a => Math.hypot(a.x - sp.x, a.y - sp.y) < C.BOX_REACH || (a.areaT > 0 && a.areaX === sp.x && a.areaY === sp.y));
+      if (dono) { cobertos++; if (dono.areaT > 0 || Math.hypot(dono.x - sp.x, dono.y - sp.y) < C.BOX_REACH) { dono.areaX = sp.x; dono.areaY = sp.y; dono.areaT = C.BOX_HOLD; } }
+      else livres.push(sp);
+    }
+    const usados = new Set(mates.filter(a => a.areaT > 0));
+    for (const sp of livres) {
+      if (cobertos >= need) break;
+      let best = null, bd = Infinity;
+      for (const a of mates) { if (usados.has(a)) continue; const d = Math.hypot(a.x - sp.x, a.y - sp.y); if (d < bd) { bd = d; best = a; } }
+      if (!best) break;
+      best.areaX = sp.x; best.areaY = sp.y; best.areaT = C.BOX_HOLD; usados.add(best); cobertos++;
+    }
   }
   updateAttackers(h) {
     const p = this.player, pass = this.pass, b = this.ball;
@@ -1756,6 +1846,7 @@ class Game {
         if (d < bd) { bd = d; chaser = a; }
       }
     }
+    this.cobrirArea(h);
     for (const a of this.attackers) {
       if (a === chaser) { a.speedMul = 1; a.target = { x: b.x, y: b.y }; a.update(h, this.attr); }
       else if (a === p) { a.speedMul = 1; a.update(h, this.attr); }
@@ -1906,6 +1997,7 @@ class Game {
     for (const d of ds) {
       const T = d.markRef || PT;
       d.px += (PT.x - d.px) * kk; d.py += (PT.y - d.py) * kk;
+      d.pvx = (d.pvx || 0) + ((PT.vx || 0) - (d.pvx || 0)) * kk; d.pvy = (d.pvy || 0) + ((PT.vy || 0) - (d.pvy || 0)) * kk;   // velocidade percebida do portador (com o mesmo atraso)
       d.bx += (b.x - d.bx) * kk;  d.by += (b.y - d.by) * kk;
       d.mx += (T.x - d.mx) * kk;  d.my += (T.y - d.my) * kk;
       d.zx += (threat.x - d.zx) * kk; d.zy += (threat.y - d.zy) * kk;   // percepção do atacante mais perigoso (libero)
@@ -1942,9 +2034,14 @@ class Game {
       else if (hold && !(d.role !== 'press' && d.markRef && freeDanger.has(d.markRef))) {   // bola longe: só mantém a linha (exceto quem vigia um atacante livre)
         tx = d.hx + (P.x - cx) * shift; ty = d.hy;
       } else if (d.role === 'press') {
-        tx = P.x + ux * gap; ty = P.y + uy * gap;
+        const ld = Util.lerp(D.LEAD_MIN, D.LEAD_MAX, t), ax = P.x + (d.pvx || 0) * ld, ay = P.y + (d.pvy || 0) * ld;   // corta o caminho: mira onde o portador estará
+        tx = ax + ux * gap; ty = ay + uy * gap;
         if (d.tackleCd <= 0 && (commit || Math.hypot(d.x - F.x, d.y - F.y) < D.LUNGE)) { tx = F.x; ty = F.y; mul = 1.15; free = true; }
         else if (b.state === 'free' && !this.locked && Math.hypot(b.vx, b.vy) < 150) { tx = b.x; ty = b.y; mul = 1.1; free = true; }
+      } else if (d.markRef && !inSet && b.state === 'carried' && d.tackleCd <= 0 && !freeDanger.has(d.markRef) &&
+                 d.y < F.y + 1.5 * M && Math.hypot(d.x - F.x, d.y - F.y) < D.MARK_STEP) {   // o portador passou perto de quem marca outro: fecha nele (dobra a marcação) em vez de deixar passar
+        const ld = Util.lerp(D.LEAD_MIN, D.LEAD_MAX, t) * 0.7;
+        tx = F.x + (d.pvx || 0) * ld; ty = F.y + (d.pvy || 0) * ld; mul = 1.1; free = true;
       } else if (d.markRef && inSet) {                       // bola parada: marca colado, do lado do gol (não sobe para a bola)
         tx = d.mx + (cx - d.mx) * 0.12; ty = d.my - 1.8 * M;
       } else if (d.markRef) {
@@ -1975,7 +2072,7 @@ class Game {
       if (!this.locked) {
         const dx = tx - d.x, dy = ty - d.y, dd = Math.hypot(dx, dy);
         if (dd > 3) {
-          const spd = Util.lerp(D.SPEED_MIN, D.SPEED_MAX, t) * CFG.M * mul * (d.fv || 1) * (d.fg || 1) * Util.clamp(dd / 40, 0.15, 1);   // fv: zagueiro cansado/improvisado corre menos; fg: fôlego do lance
+          const spd = Util.lerp(D.SPEED_MIN, D.SPEED_MAX, t) * CFG.M * mul * (d.fv || 1) * (d.fg || 1) * Util.clamp(dd / ((free || d.role === 'press') ? D.RAMP_PRESS : 40), 0.15, 1);   // fv: zagueiro cansado/improvisado corre menos; fg: fôlego do lance
           dvx = dx / dd * spd; dvy = dy / dd * spd;
         }
       }
@@ -2235,6 +2332,7 @@ class Game {
     if (b.z > 4) this.aerialUp = true;
     else if (this.aerialUp) { this.aerial = false; return; }      // a bola já caiu no chão sem ninguém alcançar
     if (b.z < H.Z_MIN || b.z > H.Z_MAX || b.vz >= 0) return;       // só na DESCIDA da bola, quando ela chega à altura da cabeça
+    if (b.y > CFG.BOX.h + 3 * M || Math.abs(b.x - CFG.FIELD.w / 2) > CFG.BOX.w / 2 + 3 * M) { this.aerial = false; return; }   // longe da área (bola curta, lançada para a bandeirinha ou para o meio): vira bola alta normal, sem cabeçada automática
     const cand = [], prox = d => 1 - 0.6 * (d / H.REACH);
     const pos = Util.lvl(this.attr.pos), mark = Util.lvl(this.attr.mark), refl = Util.lvlGol(this.attr.reflex);
     for (const a of this.attackers) {
@@ -2470,4 +2568,4 @@ class Input {
 }
 
 
-export { Util, CFG, M, Tactics, Rnd, Scenarios, Game, Gen, FolegoLance };
+export { Util, CFG, M, Tactics, Rnd, Scenarios, Game, Gen, FolegoLance, AI };
