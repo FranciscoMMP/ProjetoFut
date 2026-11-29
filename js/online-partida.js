@@ -39,6 +39,7 @@ const Penaltis = {
   spec() {
     const s = Scenarios.make('penalti');
     s.attackers = [s.attackers[0]]; s.defenders = [];
+    s.semRebote = true;                                   // sem rebote jogável: defesa, trave que volta ou bola fora encerram a cobrança
     s.name = 'PÊNALTIS'; s.sub = 'disputa de pênaltis · você bate'; s.tacLabel = '';
     return s;
   },

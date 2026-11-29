@@ -1307,7 +1307,7 @@ class Game {
     const line = Math.min(this.offsideLineY(), b.y);          // companheiros já nascem lendo a linha real
     for (const a of this.attackers) a.pl = line;
     this.snapDef = true; this.sinceRecv = 99;
-    this.penalty = !!spec.penalty; this.penaltyHold = this.penalty; this.restartKick = false;   // pênalti: goleiro na linha até o chute
+    this.semRebote = !!spec.semRebote; this.penalty = !!spec.penalty; this.penaltyHold = this.penalty; this.restartKick = false;   // pênalti: goleiro na linha até o chute
     this.noOffside = !!spec.noOffside; this.corner = !!spec.corner; this.aerial = false; this.aerialUp = false;   // escanteio/pênalti: sem impedimento no 1º toque
     this.cruzaAuto = !!spec.cruzamento; this.offAerial = null;
     this.arremesso = !!spec.arremesso; this.lateralDireto = false;                     // lateral com as mãos (até a bola sair das mãos)                            // cruzamento p/ cabecear e falta na ponta: bola alta quando mira a área
@@ -2144,6 +2144,7 @@ class Game {
       b.x = k.x + Math.cos(ang) * (reach + 1); b.y = k.y + Math.sin(ang) * (reach + 1);
       k.palmCd = 0.35; this.pass = null; this.cooldown = Math.max(this.cooldown, 0.12);
       this.toast = { text: 'ESPALMOU!', t: 0.9, color: '#67e8f9' };
+      if (this.semRebote) this.finish('DEFENDEU!', '#67e8f9', 'Goleiro espalmou: a cobrança acabou', 2.0);   // disputa de pênaltis: sem rebote
     }
   }
 
@@ -2337,6 +2338,8 @@ class Game {
         this.onGoal();                                   // ETAPA 4: soma no placar
       }
     }
+    // disputa de pênaltis: bola que bateu na trave e voltou para o campo encerra a cobrança (se entrar, é gol; se sair, perdeu)
+    if (this.semRebote && this.postHit && !this.locked && b.y > 1.5 * CFG.M) { this.finish('NA TRAVE!', '#fca5a5', 'A bola bateu na trave e voltou', 2.0); }
     if (this.scored && b.y < 0) {
       if (b.x < gl + R) { b.x = gl + R; b.vx *= -0.3; }
       if (b.x > gr - R) { b.x = gr - R; b.vx *= -0.3; }
