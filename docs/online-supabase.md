@@ -87,3 +87,23 @@ Para a próxima etapa (partidas e resultados):
 - **Estado:** `estado.torneio.jog[idHumano][chaveJogador] = [energia, amarelos, jogosDeSuspensao]` (só o que foge de 100/0/0). `OnlineTorneio.aplicarDesgaste` aplica isso ao montar o time: energia, pendurados, e o suspenso sai da escalação (entra o melhor reserva da posição).
 - **Fluxo:** ao fim do jogo cada técnico manda o relatório do próprio time (energia já com a recuperação + cartões): junto do `resultado` (bot e árbitro) ou em `estadoJogo` (visitante). O Líder (`aplicarRelatorio`) cumpre suspensões, soma amarelos (3º = suspensão) e vermelho suspende a rodada seguinte. Quem não mandar em 5 s só cumpre suspensão.
 - **Virada de fase:** ao fim da fase de grupos os amarelos zeram (`zerarAmarelos`); suspensões pendentes continuam.
+
+## Tráfego das partidas (menos mensagens por segundo)
+
+No plano Free o projeto inteiro divide 100 mensagens por segundo. Numa partida entre dois técnicos, quem joga o lance manda fotos do campo e quem assiste interpola. Para caber com folga em salas de 4 a 8 técnicos:
+
+- `SNAP_HZ: 8` (era 12): fotos por segundo de quem joga. Com a interpolação, 6 a 10 fica bom.
+- A foto só sai se algo se moveu (`SNAP_EPS`); parado, sai uma foto de vida a cada `SNAP_PARADO_MS`. Chute, mensagem na tela, gol e foto final saem sempre.
+- `ORCAMENTO_MSG_S: 18`: teto de fotos por segundo por navegador. Passou do teto, a foto é descartada (eventos, estado da sala e ações nunca são). Também descarta fotos se a fila do WebSocket estiver represada.
+- Quem assiste usa um buffer adaptativo (`ATRASO_MIN_MS` a `ATRASO_MAX_MS`) que cresce quando a internet oscila, e projeta o movimento pela velocidade por até `EXTRAPOLA_MAX_MS` se uma foto atrasar. O relógio de quem assiste acompanha as fotos mais rápidas, então um atraso pontual da rede não faz a imagem voltar no tempo.
+- Se ainda travar numa sala grande, baixe `SNAP_HZ` para 6 e suba `ATRASO_MIN_MS` para 260.
+
+## Reconexão no meio da partida (recarregar a página, queda de internet)
+
+Entre dois técnicos, o relógio da partida fica no navegador do "árbitro" (começa sendo o mandante). Quando alguém volta:
+
+- Ao entrar no canal da partida, o navegador manda `ola`. Quem está com a partida andando responde com `sync` (minuto, placar, pausas restantes e fase); o que voltou só acompanha.
+- Se quem voltou era o árbitro e perdeu o relógio, o outro técnico assume na hora (sobe a "época" do árbitro) e continua a numeração dos eventos; por isso a narração não some mais.
+- Se o lance que um técnico jogava foi interrompido, o árbitro refaz o aviso para ele jogar de novo; quem assistia volta para a narração (também após 3 s sem o outro online).
+- Se ninguém tem a partida (os dois recarregaram), o mandante retoma do último minuto e placar registrados na sala (gravados a cada gol e a cada 10 minutos de jogo).
+- Limites conhecidos: a escalação de quem recarregou volta à da sala (substituições e cartões feitos nessa partida se perdem), e uma queda durante a disputa de pênaltis não reconstrói a cobrança em andamento.

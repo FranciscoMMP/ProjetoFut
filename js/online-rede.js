@@ -20,6 +20,17 @@ import { ONLINE_CFG } from './online-config.js';
 
 const EVENTO = 'm';                         // um único evento Broadcast; o tipo real vai dentro do payload
 
+/* Orçamento de mensagens por segundo (por navegador, somando todos os canais abertos): só as "fotos" do lance
+   (tipo 'snap') são descartáveis. Eventos, estado da sala, ações e a foto final do lance nunca são cortados. */
+let janelaIni = 0, janelaQtd = 0;
+function foiOrcado(tipo, dados) {
+  if (tipo !== 'snap' || (dados && (dados.f || (dados.k && dados.k.length)))) return false;   // foto final e fotos com chute passam sempre
+  const agora = performance.now();
+  if (agora - janelaIni >= 1000) { janelaIni = agora; janelaQtd = 0; }
+  if (janelaQtd >= ONLINE_CFG.ORCAMENTO_MSG_S) return true;
+  janelaQtd++; return false;
+}
+
 /* -------------------------------- Supabase -------------------------------- */
 let clienteSupabase = null;
 /** Cria (uma vez) o cliente supabase-js, baixado sob demanda do CDN em ES Module. */
@@ -28,7 +39,7 @@ async function cliente() {
   const { createClient } = await import(ONLINE_CFG.SUPABASE_JS);
   clienteSupabase = createClient(ONLINE_CFG.SUPABASE_URL.trim(), ONLINE_CFG.SUPABASE_ANON_KEY.trim(), {
     auth: { persistSession: false, autoRefreshToken: false },
-    realtime: { params: { eventsPerSecond: 20 } },
+    realtime: { params: { eventsPerSecond: 40 } },   // folga do limitador do cliente; quem controla o fluxo é o orçamento abaixo
   });
   return clienteSupabase;
 }
@@ -58,7 +69,15 @@ class CanalSupabase {
       });
     });
   }
-  enviar(tipo, dados) { if (this.ch) this.ch.send({ type: 'broadcast', event: EVENTO, payload: { t: tipo, d: dados } }).catch(() => {}); }
+  enviar(tipo, dados) {
+    if (!this.ch) return;
+    if (tipo === 'snap') {
+      if (foiOrcado(tipo, dados)) return;
+      // contrapressão: se a fila do WebSocket já está represada (internet lenta), pular a foto é melhor que atrasar todas
+      try { const c = this.ch.socket && this.ch.socket.conn; if (c && c.bufferedAmount > 24000 && !(dados && dados.f)) return; } catch (_) {}
+    }
+    this.ch.send({ type: 'broadcast', event: EVENTO, payload: { t: tipo, d: dados } }).catch(() => {});
+  }
   sair() {
     if (!this.ch) return;
     try { this.enviar('tchau', { id: this.eu.id }); } catch (_) {}

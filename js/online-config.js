@@ -63,6 +63,15 @@ const ONLINE_CFG = {
   JOGO_OFFLINE_S: 45,
   /** Pausas táticas de cada time numa partida entre dois técnicos, e duração de cada uma. */
   PAUSAS_POR_TIME: 3, PAUSA_S: 20,
+  /* ----- Tráfego das partidas entre dois técnicos (plano Free do Supabase: 100 mensagens/s no projeto todo) -----
+     Quem joga o lance manda "fotos" do campo; quem assiste interpola. Menos fotos por segundo = menos mensagens. */
+  SNAP_HZ: 8,                   // fotos por segundo de quem joga (era 12). Entre 6 e 10 fica bom com a interpolação
+  SNAP_PARADO_MS: 400,          // se nada mudou, só manda uma foto "de vida" a cada tanto (em vez de 1/SNAP_HZ)
+  SNAP_EPS: 0.8,                // deslocamento mínimo (em unidades do campo) para considerar que algo se moveu
+  ORCAMENTO_MSG_S: 18,          // teto de fotos por segundo por navegador (fotos extras são descartadas; eventos nunca)
+  ATRASO_MIN_MS: 200,           // atraso mínimo de quem assiste (buffer contra oscilação da internet)
+  ATRASO_MAX_MS: 520,           // atraso máximo (o buffer cresce sozinho quando a conexão está instável)
+  EXTRAPOLA_MAX_MS: 260,        // se a próxima foto atrasar, projeta o movimento pela velocidade até esse limite
 };
 
 /** O modo Supabase está configurado (URL + chave preenchidas)? */

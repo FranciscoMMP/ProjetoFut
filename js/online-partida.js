@@ -18,12 +18,15 @@ import { Som } from './audio.js';
      PartidaPvP : você contra outro técnico, num canal Realtime só da partida. O navegador do MANDANTE é o "árbitro":
                   roda o relógio, sorteia os lances dos dois lados pela força e pela postura de cada um, cartões e narração,
                   e manda cada acontecimento para o outro. No lance de um time, o técnico dele joga e o outro ASSISTE
-                  (posições transmitidas ~12x por segundo e interpoladas). Cada time tem 3 pausas de 20 s para mexer
+                  (posições transmitidas ~8x por segundo, só quando algo se move, e interpoladas com buffer adaptativo). Cada time tem 3 pausas de 20 s para mexer
                   na tática; formação, postura e substituições chegam ao outro lado e mudam a geração dos lances.
    As duas classes são o "controlador" do Game (game.online): os ganchos ficam em transmissao.js e motor-campo.js.
    ============================================================================= */
 
-const PAUSA_S = ONLINE_CFG.PAUSA_S, PAUSAS = ONLINE_CFG.PAUSAS_POR_TIME, INTERVALO_S = 30, INTERVALO_ET_S = 10, SNAP_HZ = 12, ATRASO_MS = 140, LANCE_MAX_S = 75;
+const PAUSA_S = ONLINE_CFG.PAUSA_S, PAUSAS = ONLINE_CFG.PAUSAS_POR_TIME, INTERVALO_S = 30, INTERVALO_ET_S = 10, LANCE_MAX_S = 75;
+const SNAP_HZ = ONLINE_CFG.SNAP_HZ, SNAP_PARADO = ONLINE_CFG.SNAP_PARADO_MS, SNAP_EPS = ONLINE_CFG.SNAP_EPS;
+const SYNC_ESPERA_MS = 1800;
+const ATRASO_MIN = ONLINE_CFG.ATRASO_MIN_MS, ATRASO_MAX = ONLINE_CFG.ATRASO_MAX_MS, EXTRAPOLA_MAX = ONLINE_CFG.EXTRAPOLA_MAX_MS;
 const POSTURA_DEFESA = { ofensiva: 1.2, equilibrada: 1, defensiva: 0.8 };   // postura de quem DEFENDE mexe nos lances do rival
 const r1 = v => Math.round(v * 10) / 10;
 
@@ -96,7 +99,7 @@ class PartidaBase {
     return this.m.log.slice().sort((a, b) => a.min - b.min).map(e => [Math.max(1, e.min), e.us ? meu : dele, e.scorer || '']);
   }
   reportarPlacar() {
-    const [hg, ag] = this.placarSala(), k = hg + 'x' + ag;
+    const [hg, ag] = this.placarSala(), k = hg + 'x' + ag + ':' + Math.floor(this.m.minute / 10);   // muda a cada gol e a cada 10 min (a sala usa isso para retomar)
     if (k === this._placar) return; this._placar = k;
     Sala.acao({ tipo: 'placar', jid: this.jogo.id, hg, ag, min: this.m.minute });
   }
@@ -222,6 +225,7 @@ class PartidaPvP extends PartidaBase {
     this.assistindo = false; this.snaps = []; this.semControle = false;
     this.pausaMinha = false; this.pausasRestam = { h: PAUSAS, a: PAUSAS }; this.fase = 'run'; this.pausaAte = 0; this.disputa = null;
     this.penUsado = false; this.lastType = null; this.meuLance = null;
+    this.ep = 0; this.sincronizado = false; this.tSync = null;      // ep = "época" do árbitro: quem assume sobe um número e vence conflitos
   }
   get meuLado() { return this.lado(); }
   get ladoDele() { return this.lado() === 'h' ? 'a' : 'h'; }
@@ -236,18 +240,33 @@ class PartidaPvP extends PartidaBase {
     this.canal.aoPresenca(ids => { this.online = ids; this.vigiar(); });
     try { await this.canal.conectar(); } catch (e) { game.feed(0, 'info', '', 'Não foi possível conectar à partida: ' + e.message); }
     this.enviarTatica();                                            // o outro lado recebe a escalação/postura iniciais
-    if (this.arbitro) this.iniciarArbitro();
-    else game.feed(0, 'info', '', `Partida contra ${this.adv.nome}: o relógio é controlado pelo mandante.`);
+    this.enviar('ola', { id: Sala.eu.id });                          // "voltei": se o outro já tem a partida andando, ele responde com o estado (sync)
+    const j = Sala.jogoDe(Sala.eu.id), emAndamento = !!(j && j.vivo && j.vivo.min > 0);
+    if (this.arbitro) {
+      if (!emAndamento) this.iniciarArbitro();                      // partida nova: o mandante começa já
+      else this.tSync = setTimeout(() => this.semResposta(), SYNC_ESPERA_MS);   // reconexão: espera o outro dizer em que minuto está
+    } else game.feed(0, 'info', '', `Partida contra ${this.adv.nome}: o relógio é controlado pelo mandante.`);
+  }
+  /** Reconexão do mandante sem ninguém para dar o estado: retoma do último placar/minuto registrado na sala. */
+  semResposta() {
+    if (game.online !== this || this.m.over || this.sincronizado || !this.arbitro || this.S) return;
+    const j = Sala.jogoDe(Sala.eu.id), v = j && j.vivo, m = this.m;
+    if (v && v.min > 0) {
+      m.minute = v.min; m.clock = v.min; m.home = this.souCasa ? v.hg : v.ag; m.away = this.souCasa ? v.ag : v.hg;
+      game.feed(m.minute, 'info', '', `Partida retomada aos ${m.minute} min (${game.placarTxt()}).`); game._hudKey = '';
+    }
+    this.iniciarArbitro(!!(v && v.min > 0));
   }
   encerrar() {
     document.getElementById('next').style.display = '';
-    clearTimeout(this.tVigia); clearInterval(this.tPlacar);
+    clearTimeout(this.tVigia); clearTimeout(this.tSync); clearInterval(this.tPlacar);
     if (this.canal) { const c = this.canal; this.canal = null; setTimeout(() => c.sair(), 1500); }
   }
   enviar(t, d) { if (this.canal) this.canal.enviar(t, d); }
 
   /* ---------------- Árbitro (navegador do mandante): relógio, plano de lances, eventos ---------------- */
   iniciarArbitro(retomada) {
+    this.seq = Math.max(this.seq, this.ultimoSeq);                  // os eventos de quem assume continuam a numeração (senão o outro os ignora)
     const S = this.S || (this.S = { min: 0, clock: 0, dur: 90, fase: 'run', ate: 0, plano: [], sorte: { h: Rnd.r(-1.3, 1.3), a: Rnd.r(-1.3, 1.3) },
                                      gh: 0, ga: 0, pausas: { h: PAUSAS, a: PAUSAS }, lance: null, pen: null });
     if (retomada) { S.min = this.m.minute; S.clock = this.m.minute; S.gh = this.souCasa ? this.m.home : this.m.away; S.ga = this.souCasa ? this.m.away : this.m.home; S.fase = 'run'; S.plano = []; }
@@ -377,12 +396,52 @@ class PartidaPvP extends PartidaBase {
     if (t === 'ev') { if (!this.arbitro && d.seq > this.ultimoSeq) { this.ultimoSeq = d.seq; this.aplicar(d); } return; }
     if (t === 'tat') { if (d.l !== this.meuLado) this.aplicarTaticaDele(d); return; }
     if (t === 'spec') { if (d.l !== this.meuLado) this.specDele(d); return; }
-    if (t === 'snap') { if (this.assistindo) { this.snaps.push({ ...d, rx: performance.now() }); if (this.snaps.length > 40) this.snaps.shift(); } return; }
+    if (t === 'snap') { if (this.assistindo) this.receberFoto(d); return; }
+    if (t === 'ola') { if (d.id === this.adv.id) this.advVoltou(); return; }
+    if (t === 'sync') { this.aplicarSync(d); return; }
     if (!this.arbitro) return;
     const S = this.S; if (!S) return;
     if (t === 'fimLance') { if (S.lance && S.lance.lado === d.l) { if (S.lance.pen) this.registrarCobranca(d.l, !!d.gol); else this.registrarLance(d.l, d, S.lance.min); } return; }
     if (t === 'pedePausa') return this.concederPausa(d.l);
     if (t === 'retomar') { if ((S.fase === 'pausa' && S.pausaDe === d.l) || S.fase === 'intervalo') { if (S.fase === 'intervalo') { S.prontos.add(d.l); if (S.prontos.size < 2) return; } this.retomar(); } return; }
+  }
+  /* ---------------- Reconexão: o outro técnico saiu e voltou (recarregou a página, caiu a internet...) ---------------- */
+  /** O outro avisou que (re)entrou. Quem tem a partida andando passa o estado; se eu não era o árbitro, assumo (ele perdeu o relógio). */
+  advVoltou() {
+    if (game.online !== this || this.m.over) return;
+    if (this.assistindo) this.sairDoLance();                         // o lance que eu via foi interrompido: volta para a narração
+    const andando = this.m.minute > 0 || this.ultimoSeq > 0 || (this.S && this.seq > 0);
+    if (!andando) return;                                            // início normal da partida: nada a recuperar
+    if (!this.arbitro) {
+      this.arbitro = true; this.ep++;
+      game.feed(this.m.minute, 'info', '', `${this.adv.nome} reconectou: você assume o relógio da partida.`);
+    }
+    if (!this.S) this.iniciarArbitro(true);
+    this.enviarSync();
+    const S = this.S;
+    if (S && S.fase === 'lance' && S.lance && S.lance.lado === this.ladoDele) {   // o lance dele se perdeu na queda: refaz o aviso para ele jogar de novo
+      S.ate = performance.now() + LANCE_MAX_S * 1000; this.evento({ k: 'lance', l: S.lance.lado, min: S.lance.min });
+    }
+  }
+  enviarSync() {
+    const S = this.S; if (!S) return;
+    this.enviarTatica();
+    this.enviar('sync', { ep: this.ep, seq: this.seq, min: S.min, dur: S.dur, gh: S.gh, ga: S.ga, fase: S.fase, pausas: { ...S.pausas },
+                          resta: Math.max(0, Math.round(S.ate - performance.now())) });
+  }
+  /** Recebi o estado de quem está com o relógio: acerto minuto, placar, pausas e fase e passo a só acompanhar. */
+  aplicarSync(d) {
+    const m = this.m; if (game.online !== this || m.over) return;
+    if (this.arbitro && this.S && !(d.ep > this.ep)) return;        // eu continuo mandando (a minha época é igual ou maior)
+    clearTimeout(this.tSync); this.sincronizado = true;
+    if (this.arbitro) { this.arbitro = false; this.S = null; clearInterval(this.tPlacar); }
+    this.ep = d.ep; this.ultimoSeq = Math.max(this.ultimoSeq, d.seq);
+    m.minute = Math.max(m.minute, d.min); m.clock = m.minute; if (d.dur) m.dur = d.dur;
+    m.home = this.souCasa ? d.gh : d.ga; m.away = this.souCasa ? d.ga : d.gh;
+    this.pausasRestam = { ...d.pausas };
+    if (d.fase === 'pausa' || d.fase === 'intervalo') { this.fase = d.fase; this.pausaAte = performance.now() + d.resta; m.phase = 'pause'; if (d.fase === 'intervalo') this.abrirTaticaLivre('INTERVALO'); }
+    else { this.fase = 'run'; if (m.phase !== 'prompt' && m.phase !== 'play') m.phase = 'run'; }
+    game.feed(m.minute, 'info', '', `Você reconectou: partida em ${m.minute} min, ${game.placarTxt()}.`); game._hudKey = '';
   }
   concederPausa(l) {
     const S = this.S; if (!S || S.fase !== 'run' || S.pausas[l] <= 0) return;
@@ -497,7 +556,7 @@ class PartidaPvP extends PartidaBase {
     const car = spec.attackers[0], real = Elenco.porSlot(game.lineups.us, car.pos, car.slot && car.slot.x);
     m.phase = 'prompt'; m.pauseT = CFG.BC_AUTO_DELAY;
     m.promptEl = game.feed(min, 'chance', '', game.cx.fmt(Narracao.HEAD[type] || 'É a sua chance!', { C: real ? real.nomeFalado : 'o camisa ' + car.num }), true);
-    this.snapT = 0; this.kicks = new WeakMap();
+    this.zerarFotos();
   }
   portador(spec) { const c = spec.attackers[0], r = Elenco.porSlot(game.lineups.us, c.pos, c.slot && c.slot.x); return r ? r.nomeFalado : ''; }
   minhaCobranca(p) {
@@ -507,7 +566,7 @@ class PartidaPvP extends PartidaBase {
     setTimeout(() => {
       if (game.online !== this) return;
       game.loadScenario(spec); Penaltis.porBatedor(p); game.showBanner();
-      this.m.phase = 'play'; game.view = 'play'; game.setBroadcastUI(false); this.snapT = 0; this.kicks = new WeakMap();
+      this.m.phase = 'play'; game.view = 'play'; game.setBroadcastUI(false); this.zerarFotos();
     }, 900);
   }
   golNoLance() { game.goalCounted = true; Som.gol(true); }
@@ -548,7 +607,7 @@ class PartidaPvP extends PartidaBase {
   specDele(d) {
     const m = this.m;
     if (!d.pen) game.feed(m.minute, 'opp', '', `${game.cx.club('op')} no ataque${d.carr ? `: ${d.carr} com a bola` : ''}. Assista ao lance de ${this.adv.nome}.`);
-    this.snaps = [];
+    this.snaps = []; this.relogio = null;
     setTimeout(() => { if (game.online === this && !m.over) this.entrarNoLance(d); }, d.pen ? 900 : CFG.BC_AUTO_DELAY * 1000);
   }
   entrarNoLance(d) {
@@ -561,38 +620,74 @@ class PartidaPvP extends PartidaBase {
     this.assistindo = true; this.m.phase = 'play'; game.view = 'play'; game.setBroadcastUI(false); document.getElementById('next').style.display = 'none';
   }
   sairDoLance() {
-    this.assistindo = false; this.snaps = []; game.msg = null; game.toast = null; game.timeScale = 1; document.getElementById('next').style.display = '';
+    this.assistindo = false; this.snaps = []; this.relogio = null; game.msg = null; game.toast = null; game.timeScale = 1; document.getElementById('next').style.display = '';
     game.view = 'broadcast'; game.setBroadcastUI(true);
   }
-  /** Foto do lance (quem joga manda ~12 por segundo): posições, bola, câmera lenta, mensagens e chutes. */
+  /** Foto do lance (quem joga manda ~8 por segundo, e só quando algo se move): posições, bola, câmera lenta, mensagens e chutes. */
   foto(final) {
     const g = game, b = g.ball, P = e => [r1(e.x), r1(e.y), r1(e.vx || 0), r1(e.vy || 0), Math.round((e.facing || 0) * 100) / 100, Math.round(e.gas ?? 100)];
     const k = [];
     const marca = (e, id) => { const A = e.estadoAnim; if (A && A.kick && !this.kicks.has(A.kick)) { this.kicks.set(A.kick, 1); k.push(id); } };
     g.attackers.forEach((a, i) => marca(a, 'a' + i)); g.defenders.forEach((d, i) => marca(d, 'd' + i));
     const K = g.keeper;
-    return { t: performance.now(), f: final ? 1 : 0, b: [r1(b.x), r1(b.y), r1(b.z), r1(b.rot || 0), b.state === 'carried' ? 0 : b.state === 'held' ? 2 : 1],
+    return { t: performance.now(), f: final ? 1 : 0, b: [r1(b.x), r1(b.y), r1(b.z), r1(b.rot || 0), b.state === 'carried' ? 0 : b.state === 'held' ? 2 : 1, r1(b.vx || 0), r1(b.vy || 0)],
              p: g.attackers.indexOf(g.player), A: g.attackers.map(P), D: g.defenders.map(P),
              K: [r1(K.x), r1(K.y), r1(K.vx || 0), Math.round((K.anim || 0) * 100) / 100, K.dir || 1, K.state || 'idle', Math.round((K.facing || 0) * 100) / 100],
              ts: Math.round(g.timeScale * 100) / 100, k, m: g.msg ? { text: g.msg.text, color: g.msg.color, sub: g.msg.sub || '' } : null,
              to: g.toast ? { text: g.toast.text, color: g.toast.color } : null, sc: g.scored && g.goalCounted ? 1 : 0 };
   }
+  /** Zera o controle de envio de fotos (início de cada lance meu). */
+  zerarFotos() { this.snapT = 0; this.kicks = new WeakMap(); this.ultFoto = null; this.ultEnvio = 0; }
+  /** A foto mudou o bastante em relação à última enviada? (posição de qualquer jogador/bola/goleiro, ou qualquer dado "discreto") */
+  mudou(f, u) {
+    if (!u || f.k.length || f.sc !== u.sc || f.p !== u.p || f.ts !== u.ts || f.b[4] !== u.b[4] || f.K[5] !== u.K[5]) return true;
+    if (JSON.stringify(f.m) !== JSON.stringify(u.m) || JSON.stringify(f.to) !== JSON.stringify(u.to)) return true;
+    const d = (a, b) => Math.abs(a[0] - b[0]) > SNAP_EPS || Math.abs(a[1] - b[1]) > SNAP_EPS;
+    if (d(f.b, u.b) || Math.abs(f.b[2] - u.b[2]) > SNAP_EPS || d(f.K, u.K)) return true;
+    for (let i = 0; i < f.A.length; i++) if (d(f.A[i], u.A[i])) return true;
+    for (let i = 0; i < f.D.length; i++) if (d(f.D[i], u.D[i])) return true;
+    return false;
+  }
   aposQuadro(dt) {
     if (!this.meuLance || this.assistindo || game.view !== 'play') return;
     this.snapT = (this.snapT || 0) + dt;
-    if (this.snapT >= 1 / SNAP_HZ) { this.snapT = 0; this.enviar('snap', this.foto(false)); }
+    if (this.snapT < 1 / SNAP_HZ) return;
+    this.snapT = 0;
+    const f = this.foto(false), agora = performance.now();
+    // Mudança de verdade -> manda; parado -> só uma foto "de vida" de tempos em tempos (o espectador mantém a última pose)
+    if (this.mudou(f, this.ultFoto) || agora - this.ultEnvio >= SNAP_PARADO) { this.ultFoto = f; this.ultEnvio = agora; this.enviar('snap', f); }
+  }
+  /** Chegou uma foto do outro lado: guarda e atualiza o relógio e o buffer adaptativo de quem assiste. */
+  receberFoto(d) {
+    const rx = performance.now(), S = this.snaps;
+    let R = this.relogio;
+    if (!R || rx - R.ult > 1500) R = this.relogio = { off: rx - d.t, ult: rx, media: 1000 / SNAP_HZ, desvio: 20, atraso: Math.max(ATRASO_MIN, 1.5 * (1000 / SNAP_HZ)) };
+    else {
+      // "off" = diferença entre o relógio de lá e o daqui, acompanhando as fotos mais rápidas: cai na hora quando chega uma foto
+      // mais cedo e sobe só 3% da diferença por foto, então um atraso pontual da rede não puxa o relógio, e um atraso duradouro é absorvido
+      const o = rx - d.t; R.off = o < R.off ? o : R.off + (o - R.off) * 0.03;
+      const gap = rx - R.ult;
+      if (gap < SNAP_PARADO * 1.6) { const e = Math.abs(gap - R.media); R.media += (gap - R.media) * 0.1; R.desvio += (e - R.desvio) * 0.1; }
+      R.ult = rx;
+    }
+    R.ult = rx; R.alvoAtraso = Util.clamp(1.5 * R.media + 3 * R.desvio, ATRASO_MIN, ATRASO_MAX);
+    S.push({ ...d, rx }); if (S.length > 60) S.shift();
   }
   /** Quadro de quem ASSISTE: interpola as duas fotos em volta de "agora - atraso" e aplica no campo local (sem física). */
   quadro(dt) {
-    const S = this.snaps; if (!S.length) return;
-    const ult = S[S.length - 1], alvo = ult.t + (performance.now() - ult.rx) - ATRASO_MS;
+    const S = this.snaps, R = this.relogio; if (!S.length || !R) return;
+    R.atraso += (R.alvoAtraso - R.atraso) * Math.min(1, dt * 2);      // o buffer cresce/encolhe devagar, sem pulos visíveis
+    const alvo = performance.now() - R.off - R.atraso, ultima = S[S.length - 1];
     let a = S[0], b = S[0];
     for (let i = 0; i < S.length; i++) { if (S[i].t <= alvo) a = S[i]; if (S[i].t >= alvo) { b = S[i]; break; } b = S[i]; }
     const u = b.t > a.t ? Util.clamp((alvo - a.t) / (b.t - a.t), 0, 1) : 1, L = (x, y) => x + (y - x) * u;
-    const g = game, aplica = (e, pa, pb) => { if (!e || !pa) return; pb = pb || pa; e.x = L(pa[0], pb[0]); e.y = L(pa[1], pb[1]); e.vx = L(pa[2], pb[2]); e.vy = L(pa[3], pb[3]); e.facing = pb[4]; e.gas = pb[5]; };
+    // Se a próxima foto atrasou (alvo passou da última), projeta o movimento pela velocidade por um tempinho (em segundos do jogo)
+    const ex = b === ultima && alvo > ultima.t ? Math.min(alvo - ultima.t, EXTRAPOLA_MAX) / 1000 * (ultima.ts || 1) : 0;
+    const g = game, aplica = (e, pa, pb) => { if (!e || !pa) return; pb = pb || pa; e.x = L(pa[0], pb[0]) + pb[2] * ex; e.y = L(pa[1], pb[1]) + pb[3] * ex; e.vx = L(pa[2], pb[2]); e.vy = L(pa[3], pb[3]); e.facing = pb[4]; e.gas = pb[5]; };
     g.attackers.forEach((e, i) => aplica(e, a.A[i], b.A[i])); g.defenders.forEach((e, i) => aplica(e, a.D[i], b.D[i]));
-    const K = g.keeper; K.x = L(a.K[0], b.K[0]); K.y = L(a.K[1], b.K[1]); K.vx = b.K[2]; K.anim = b.K[3]; K.dir = b.K[4]; K.state = b.K[5]; K.facing = b.K[6];
-    const bl = g.ball; bl.x = L(a.b[0], b.b[0]); bl.y = L(a.b[1], b.b[1]); bl.z = L(a.b[2], b.b[2]); bl.rot = b.b[3]; bl.state = ['carried', 'free', 'held'][b.b[4]] || 'free';
+    const K = g.keeper; K.x = L(a.K[0], b.K[0]) + b.K[2] * ex; K.y = L(a.K[1], b.K[1]); K.vx = b.K[2]; K.anim = b.K[3]; K.dir = b.K[4]; K.state = b.K[5]; K.facing = b.K[6];
+    const bl = g.ball, livre = b.b[4] === 1;
+    bl.x = L(a.b[0], b.b[0]) + (livre ? (b.b[5] || 0) * ex : 0); bl.y = L(a.b[1], b.b[1]) + (livre ? (b.b[6] || 0) * ex : 0); bl.z = L(a.b[2], b.b[2]); bl.rot = b.b[3]; bl.state = ['carried', 'free', 'held'][b.b[4]] || 'free';
     if (b.p >= 0 && g.attackers[b.p]) g.player = g.attackers[b.p];
     g.timeScale = b.ts;
     if (bl.state === 'free' && (g.path.length === 0 || Math.hypot(bl.x - g.path[g.path.length - 1].x, bl.y - g.path[g.path.length - 1].y) > 4)) g.path.push({ x: bl.x, y: bl.y });
@@ -665,10 +760,13 @@ class PartidaPvP extends PartidaBase {
   vigiar() {
     clearTimeout(this.tVigia);
     if (this.online.has(this.adv.id) || this.m.over) return;
+    clearTimeout(this.tAssiste);
+    if (this.assistindo) this.tAssiste = setTimeout(() => { if (game.online === this && this.assistindo && !this.online.has(this.adv.id)) this.sairDoLance(); }, 3000);   // não fica preso numa imagem parada
     this.tVigia = setTimeout(() => {
       if (this.online.has(this.adv.id) || this.m.over || game.online !== this) return;
+      if (this.assistindo) this.sairDoLance();
       if (!this.arbitro) {                                         // o mandante caiu: assumo o relógio de onde parou
-        this.arbitro = true; game.feed(this.m.minute, 'info', '', `${this.adv.nome} desconectou: você assume a partida e os lances dele passam a ser simulados.`);
+        this.arbitro = true; this.ep++; game.feed(this.m.minute, 'info', '', `${this.adv.nome} desconectou: você assume a partida e os lances dele passam a ser simulados.`);
         this.iniciarArbitro(true);
       } else game.feed(this.m.minute, 'info', '', `${this.adv.nome} desconectou: os lances dele passam a ser simulados.`);
     }, 8000);
