@@ -166,7 +166,7 @@ class TransmissaoMetodos {
     this.atualizarVazios();                                                   // ninguém expulso no começo
     Tactics.forms.us = us.form; Tactics.forms.opp = Elenco.FORM; Tactics.postura = us.postura || 'equilibrada';
     for (const [id, k] of [['s-fa', 'us'], ['s-fd', 'opp']]) document.getElementById(id).value = Tactics.forms[k];
-    this.forceScn = 'rand'; document.getElementById('s-scn').value = 'rand'; Scenarios.forceN = 0; this.showAids = false; document.getElementById('s-aids').checked = false;
+    this.forceScn = 'rand'; Scenarios.forceN = 0; this.showAids = false; document.getElementById('s-aids').checked = false;
     this.stash = null; Object.assign(this.attr, Elenco.attr(us, op)); syncSliders();
     document.body.classList.remove('train'); document.body.classList.add('liga'); this.$('cfg').classList.remove('open');
     this.mode = 'match'; this.started = true; this.$('next').textContent = 'Pular lance';
@@ -190,7 +190,7 @@ class TransmissaoMetodos {
     const rv = L ? { sg: L.op.sg, ...cor(L.op), nome: L.op.nome } : { sg: 'ADV', a: '#dc2626', b: '#f8fafc', nome: 'Adversário' };
     const [l, r] = this.fora ? [rv, eu] : [eu, rv], lEu = !this.fora;
     this.$('tv-ln').textContent = l.sg; this.$('tv-rn').textContent = r.sg;
-    for (const [id, t] of [['tv-ls', l], ['tv-rs', r]]) { const s = this.$(id); s.style.setProperty('--a', t.a); s.style.setProperty('--b', t.b); }
+    for (const [id, t] of [['tv-ls', l], ['tv-rs', r]]) { const s = this.$(id); s.style.setProperty('--a', t.a); s.style.setProperty('--b', t.b); s.parentNode.style.setProperty('--tc', t.a); }   // --tc: brilho na cor do time atrás do nome
     this.$('tv-l').title = l.nome; this.$('tv-r').title = r.nome;
     this.$('tv-l').className = 'tv-team home ' + (lEu ? 'me' : 'rv'); this.$('tv-r').className = 'tv-team away ' + (lEu ? 'rv' : 'me');
     this.$('h-l').textContent = L ? l.sg : (lEu ? 'MEU TIME' : 'ADVERSÁRIO'); this.$('h-r').textContent = L ? r.sg : (lEu ? 'ADVERSÁRIO' : 'MEU TIME');
@@ -305,7 +305,9 @@ class TransmissaoMetodos {
   /** MODO LANCES DE PARTIDA: devolve os atributos escolhidos pelo jogador e começa uma partida nova. */
   startMatch() {
     this.sairLiga();
-    if (this.stash) { Object.assign(this.attr, this.stash); this.stash = null; if (typeof syncSliders === 'function') syncSliders(); }
+    if (this.aoAmistoso) this.aoAmistoso();                                   // configurações de gameplay salvas no Treino (js/treino.js)
+    else if (this.stash) { Object.assign(this.attr, this.stash); this.stash = null; }
+    this.stash = null;
     this.mode = 'match'; this.started = true;
     document.body.classList.remove('train'); this.$('next').textContent = 'Pular lance';
     this.newMatch();
@@ -382,12 +384,10 @@ class TransmissaoMetodos {
   }
 
   /* ----- Interface da transmissão ----- */
-  /** Liga/desliga a tela de transmissão (fade) e leva o menu de Config junto. */
+  /** Liga/desliga a tela de transmissão (fade). As configurações de gameplay ficam no painel do Treino (js/treino.js). */
   setBroadcastUI(on) {
     document.body.classList.toggle('bc-on', on);
     document.body.classList.toggle('mplay', !on && this.mode === 'match');
-    const cfg = this.$('cfg'), host = on ? this.$('bc-cfgslot') : this.$('top');
-    if (cfg.parentNode !== host) host.appendChild(cfg);
     this.input.cancel();
   }
   /** Acrescenta uma linha na narração (minuto + texto, ícone vetorial pela classe) e rola o feed. btn = bloco de lance decisivo; time = 'us' | 'op' pinta a linha com a cor do time. */
@@ -488,7 +488,7 @@ class TransmissaoMetodos {
     this.atualizarVazios();
     Tactics.forms.us = us.form; Tactics.forms.opp = op.form || Elenco.FORM; Tactics.postura = us.postura || 'equilibrada';
     for (const [id, k] of [['s-fa', 'us'], ['s-fd', 'opp']]) document.getElementById(id).value = Tactics.forms[k];
-    this.forceScn = 'rand'; document.getElementById('s-scn').value = 'rand'; Scenarios.forceN = 0; this.showAids = false; document.getElementById('s-aids').checked = false;
+    this.forceScn = 'rand'; Scenarios.forceN = 0; this.showAids = false; document.getElementById('s-aids').checked = false;
     this.stash = null; Object.assign(this.attr, Elenco.attr(us, op)); syncSliders();
     document.body.classList.remove('train'); document.body.classList.add('liga'); this.$('cfg').classList.remove('open');
     this.mode = 'match'; this.started = true; this.speed = 1; this.$('next').textContent = 'Pular lance';
@@ -611,8 +611,9 @@ class TransmissaoMetodos {
   }
   /** Fim do lance (mensagem exibida): registra, volta suavemente para a transmissão e continua do minuto onde parou. */
   afterPlay(skipped) {
-    if (this.mode === 'train') {                                  // treino: conta e já monta o próximo lance
+    if (this.mode === 'train') {                                  // treino: conta e já monta o próximo lance (loop contínuo)
       this.trainStats.plays++; if (this.goalCounted) this.trainStats.goals++;
+      if (this.aoFimTreino) this.aoFimTreino(this.scn && this.scn.type, this.goalCounted, skipped);
       this.loadTrainingPlay(); return;
     }
     const m = this.match; if (m.over || this.view !== 'play') return;
@@ -715,7 +716,7 @@ class TransmissaoMetodos {
   updateHud() {
     if (this.mode === 'train') {
       const ts = this.trainStats, key = `T${ts.plays}|${ts.goals}`; if (key === this._hudKey) return; this._hudKey = key;
-      this.$('t-hud').textContent = `Lance ${ts.plays + 1} • Gols ${ts.goals}`; return;
+      this.$('t-hud').textContent = `Lance ${ts.plays + 1} • Gols ${ts.goals}` + (ts.plays ? ` • ${Math.round(ts.goals / ts.plays * 100)}%` : ''); return;
     }
     const m = this.match, dur = this.durMin(), min = Math.min(dur, Math.floor(m.clock));
     const key = `${m.home}x${m.away}|${min}|${m.phase}|${this.speed}|${m.plays}|${m.cards.us.y}${m.cards.us.r}${m.cards.opp.y}${m.cards.opp.r}`;

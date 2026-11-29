@@ -482,7 +482,7 @@ const Painel = {
     const cardSlot = s => {
       const p = L.slots.get(s.key), imp = Tatica.rotuloImprov(p), ex = vivo && this.expulso(p), en = Math.round(p.energia), pos = this.posCampo(s);
       const fit = selR ? (Tatica.fator(selR, s.vaga, s.pos, s.ala3) === 1 ? ' fit' : '') : '';
-      const cls = 'tt-slot' + (imp ? (imp.grave ? ' grave' : ' imp') : '') + (selP === p ? ' on' : '') + (ex ? ' exp' : '') + fit;
+      const cls = 'tt-slot s-' + p.posicao + (imp ? (imp.grave ? ' grave' : ' imp') : '') + (selP === p ? ' on' : '') + (ex ? ' exp' : '') + fit;   // s-GOL/DEF/MEI/ATA: cor do setor
       const ovr = imp ? Math.round(p.ovr * Tatica.improv(p)) : p.ovr;
       return `<button type="button" class="${cls}" data-k="${esc(s.key)}" style="left:${pos.left}%;top:${pos.top}%" aria-pressed="${selP === p}"
           aria-label="${esc(`${s.rot}: ${p.nome}, ${Tatica.rotPos(p)}, OVR ${ovr}, energia ${en}%${imp ? ', ' + imp.txt : ''}`)}">
@@ -497,7 +497,7 @@ const Painel = {
     const linhaRes = p => {
       const saiu = vivo && tj.saiu.has(p.nome), en = Math.round(p.energia), bloq = saiu || p.suspenso;
       const fit = selP && !bloq ? (Tatica.fator(p, selP.vaga, selP.slotPos, selP.slotAla3) === 1 ? ' fit' : ' nofit') : '';
-      return `<button type="button" class="tt-r${selR === p ? ' on' : ''}${bloq ? ' saiu' : ''}${fit}" data-n="${esc(p.nome)}" ${bloq ? 'disabled' : ''}>
+      return `<button type="button" class="tt-r s-${p.posicao}${selR === p ? ' on' : ''}${bloq ? ' saiu' : ''}${fit}" data-n="${esc(p.nome)}" ${bloq ? 'disabled' : ''}>
         <em class="tt-pos p-${p.posicao}">${Tatica.rotPos(p)}</em><span class="tt-rn"><b>${esc(p.nome)}</b>${cartoes(p, vivo)}</span><span class="c-ovr">${p.ovr}</span>
         <span class="c-en">${barra(en)}<small>${en}%</small></span>${p.suspenso ? '<span class="tag susp">SUSPENSO · cumpre esta rodada</span>' : saiu ? '<span class="tag">JÁ SAIU</span>' : ''}</button>`;
     };
@@ -529,15 +529,20 @@ const Painel = {
       ${this.ficha(L, vivo)}
       <div class="tt-grid">
         <section class="lg-card"><h3>Titulares <small>${L.form} · seu gol embaixo</small></h3>
-          <div class="tt-campo"><i class="tt-l meio"></i><i class="tt-l circ"></i><i class="tt-l area-a"></i><i class="tt-l area-d"></i>${Tatica.slots(L.form).map(cardSlot).join('')}</div></section>
+          <div class="tt-campo"><i class="tt-l meio"></i><i class="tt-l circ"></i><i class="tt-l ponto"></i><i class="tt-l area-a"></i><i class="tt-l area-d"></i><i class="tt-l peq-a"></i><i class="tt-l peq-d"></i><i class="tt-l lua-a"></i><i class="tt-l lua-d"></i>${Tatica.slots(L.form).map(cardSlot).join('')}</div></section>
         <section class="lg-card"><h3>Reservas <small>${res.length} disponíveis</small></h3>
           <div class="tt-res"><div class="tt-rh"><span>POS</span><span>NOME</span><span>OVR</span><span>ENERGIA</span></div>${res.map(linhaRes).join('')}</div></section>
       </div>
-      <div class="tt-foot"><p class="tt-leg"><b>Fora de posição:</b> −20% em setor vizinho (DEF↔MEI, MEI↔ATA), −30% entre defesa e ataque, goleiro improvisado −55%.
-        Na defesa: lateral do outro lado −10%, lateral de zagueiro (ou o contrário) −15%; lateral na ala do seu lado −5%.
-        <b>Energia:</b> abaixo de 60% o jogador perde velocidade, drible, marcação e reflexo; abaixo de 35% fica crítico. Fôlego alto cansa mais devagar.
-        <b>Cartões:</b> <i class="pend"></i> pendurado (2 amarelos acumulados: o 3º suspende) · <span class="cj"><i class="cj-c am"></i>34'</span> cartão nesta partida ·
-        2 amarelos no mesmo jogo = expulsão. Expulso não pode ser substituído e cumpre suspensão na rodada seguinte; mova o buraco trocando o expulso de posição com outro titular.</p>
+      <div class="tt-foot">
+        <div class="tt-regras">
+          <div class="tt-rg rg-imp"><h5>Improvisação</h5><p>−20% em setor vizinho (DEF↔MEI, MEI↔ATA), −30% entre defesa e ataque, goleiro improvisado −55%.
+            Na defesa: lateral do outro lado −10%, lateral de zagueiro (ou o contrário) −15%; lateral na ala do seu lado −5%.</p></div>
+          <div class="tt-rg rg-en"><h5>Energia</h5><p><span class="tt-en-leg"><span><i class="ok"></i>60% ou mais</span><span><i class="baixa"></i>abaixo de 60%</span><span><i class="crit"></i>abaixo de 35%</span></span>
+            Abaixo de 60% o jogador perde velocidade, drible, marcação e reflexo; abaixo de 35% fica crítico. Fôlego alto cansa mais devagar.</p></div>
+          <div class="tt-rg rg-cart"><h5>Cartões</h5><p><i class="pend"></i> pendurado (2 amarelos acumulados: o 3º suspende) · <span class="cj"><i class="cj-c am"></i>34'</span> cartão nesta partida.
+            2 amarelos no mesmo jogo = expulsão. Expulso não pode ser substituído e cumpre suspensão na rodada seguinte.</p></div>
+          <div class="tt-rg rg-sub"><h5>Substituições</h5><p>Até ${Tatica.MAX_SUBS} por partida, com o relógio pausado. Trocar formação, postura ou inverter titulares não conta. Expulso deixa um buraco: mova-o trocando de posição com outro titular.</p></div>
+        </div>
         <button type="button" class="btn lg-play" data-a="fechar">${vivo && this.volta === 'jogo' ? 'Voltar ao jogo' : (this.ctx && this.ctx.rotuloFechar) || 'Pronto'}</button></div>
     </div>`;
   },

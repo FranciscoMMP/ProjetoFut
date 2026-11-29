@@ -444,7 +444,7 @@ Escolha.el.addEventListener('change', async e => {
 
 /* ------------------------------- Central do Campeonato ------------------------------- */
 const Central = {
-  el: $id('liga'), ver: 0, armado: null,
+  el: $id('liga'), ver: 0, armado: null, aba: 'jogo',   // aba aberta da Central (só apresentação)
   aberta() { return this.el.classList.contains('show'); },
   ocultar() { this.el.classList.remove('show'); },
   /** A partida do usuário nesta rodada já está rolando (dá para retomar sem perder o placar). */
@@ -473,8 +473,8 @@ const Central = {
     const S = Liga.S, me = Liga.L[S.user], tab = Liga.tabela(), pos = i => tab.findIndex(t => t.i === i) + 1;
     const fx = Liga.jogoDoUsuario(), and = this.emAndamento(), fim = Liga.acabou, rodada = fim ? Liga.total : S.round + 1;
     let h = `<div class="lg-wrap">
-      <header class="lg-head">
-        <div class="lg-id">${strip(me.vis)}<div><span class="lg-eyebrow">${esc(Dados.json.campeonato || 'Campeonato')}</span><b class="lg-club">${esc(me.nome)}</b></div></div>
+      <header class="lg-head" style="--ca:${me.vis.a};--cb:${me.vis.b}">
+        <div class="lg-id"><i class="strip2 camisa-g" style="--a:${me.vis.a};--b:${me.vis.b}"></i><div><span class="lg-eyebrow">${esc(Dados.json.campeonato || 'Campeonato')}</span><b class="lg-club">${esc(me.nome)}</b></div></div>
         <div class="lg-round"><span>${fim ? 'ENCERRADO' : 'RODADA'}</span><b>${fim ? Liga.total + '/' + Liga.total : rodada + '/' + Liga.total}</b></div>
         <div class="lg-actions">
           <button type="button" class="btn alt sm som-btn" aria-pressed="true">SOM: ON</button>
@@ -484,13 +484,19 @@ const Central = {
         </div>
       </header>`;
     if (fim) h += this.final(tab, pos);
-    h += `<div class="lg-grid">`;
+    // Abas: Próximo jogo & rodada | Classificação | Elenco & tática (mesmos cards de antes, só reorganizados)
+    const ic = d => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+    const abas = [['jogo', fx ? '<span class="t-l">Próximo jogo &amp; rodada</span><span class="t-s">Jogo</span>' : 'Rodada', ic('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>')],
+                  ['tab', '<span class="t-l">Classificação</span><span class="t-s">Tabela</span>', ic('<path d="M8 4h8v5a4 4 0 0 1-8 0zM12 13v4M8.5 20h7"/>')],
+                  ['elenco', '<span class="t-l">Elenco &amp; tática</span><span class="t-s">Elenco</span>', ic('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16M3 12h18"/>')]];
+    if (this.aba !== 'tab') this.aba = 'jogo';       // 'Elenco & tática' abre direto a tela Tática & Elenco (não é uma aba de conteúdo)
+    h += `<nav class="lg-tabs" role="tablist">${abas.map(a => `<button type="button" role="tab" class="lg-tab${a[0] === this.aba ? ' on' : ''}" data-a="${a[0] === 'elenco' ? 'tat' : 'aba'}" data-aba="${a[0]}">${a[2]}${a[1]}</button>`).join('')}</nav>`;
+    h += `<div class="lg-pane p-jogo${this.aba === 'jogo' ? ' on' : ''}" data-aba="jogo">`;
     if (fx) h += `<section class="lg-card a-next">${this.proximo(fx, tab, pos)}</section>`;
-    h += `<section class="lg-card a-tat">${Painel.cartaoCentral()}</section>
+    h += `<section class="lg-card a-rod">${this.placar()}</section></div>
+        <div class="lg-pane p-tab${this.aba === 'tab' ? ' on' : ''}" data-aba="tab">
           <section class="lg-card a-tab">${this.classificacao(tab)}</section>
-          <section class="lg-card a-rod">${this.placar()}</section>
-          <section class="lg-card a-art">${this.artilharia()}</section>
-        </div>
+          <section class="lg-card a-art">${this.artilharia()}</section></div>
         <div class="lg-foot">${fx && !and ? '<button type="button" class="btn alt sm" data-a="sim">Simular minha partida</button>' : ''}
           <button type="button" class="btn alt sm" data-a="reset">Reiniciar campeonato</button></div>
       </div>`;
@@ -576,6 +582,11 @@ Central.el.addEventListener('click', e => {
     case 'menu': openMenu(); break;
     case 'tat': Painel.abrir('central'); break;
     case 'reset': Central.reiniciar(b); break;
+    case 'aba':                                                       // troca de aba sem refazer a tela (mantém a rolagem)
+      Central.aba = b.dataset.aba;
+      Central.el.querySelectorAll('.lg-tab').forEach(t => t.classList.toggle('on', t === b));
+      Central.el.querySelectorAll('.lg-pane').forEach(p => p.classList.toggle('on', p.dataset.aba === Central.aba));
+      break;
     case 'prev': Central.ver = Math.max(0, Central.ver - 1); Central.render(); break;
     case 'next': Central.ver = Math.min(Liga.total - 1, Central.ver + 1); Central.render(); break;
   }

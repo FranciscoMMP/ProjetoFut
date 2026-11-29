@@ -1382,7 +1382,8 @@ class Game {
     if (d < 1e-3) { dx = 0; dy = -1; } else { dx /= d; dy /= d; }      // sem direção definida: empurra para o lado do gol
     o[kx] = b.x + dx * R9; o[ky] = b.y + dy * R9;
   }
-  showBanner() { const d = this.mode === 'train' ? 4.5 : 3.2; this.banner = { name: this.scn.name, sub: this.scn.sub, tac: this.scn.tacLabel, t: d, dur: d }; }
+  showBanner() { if (this.mode !== 'train') { this.banner = null; return; }   // na partida o título do lance não aparece mais (só no treino)
+    const d = 4.5; this.banner = { name: this.scn.name, sub: this.scn.sub, tac: this.scn.tacLabel, t: d, dur: d }; }
 
   /** Botão "Reiniciar Lance": refaz o MESMO cenário, sem contar o resultado. */
   fullReset() {
@@ -1439,24 +1440,29 @@ class Game {
   }
 
   /* ----- Modos de jogo ----- */
-  /** MODO TREINO: lances fáceis em sequência (4x1), sem relógio nem placar. Guarda os atributos da partida e usa um perfil fácil. */
+  /**
+   * MODO TREINO: lances em sequência contínua (o próximo monta sozinho ao fim de cada um), sem relógio nem placar.
+   * Os tipos de lance e os atributos vêm do painel de configurações do treino (js/treino.js, ganchos aoTreinar/trainPick);
+   * sem ele, cai no tutorial 4x1 com o perfil fácil (TRAIN_ATTR).
+   */
   startTraining() {
     this.sairLiga();
-    if (this.mode !== 'train') this.stash = { ...this.attr };
-    Object.assign(this.attr, TRAIN_ATTR);
+    this.stash = null;
+    this.match = this.freshMatch();                           // uma partida encerrada antes não pode deixar o treino "pausado" (match.over)
     this.mode = 'train'; this.started = true; this.trans = null; this.trainStats = { plays: 0, goals: 0 }; this._hudKey = '';
+    if (this.aoTreinar) this.aoTreinar(); else Object.assign(this.attr, TRAIN_ATTR);
     this.$('end').classList.remove('show');
     document.body.classList.add('train'); this.$('next').textContent = 'Novo lance';
     this.view = 'play'; this.setBroadcastUI(false);          // treino: campo direto, sem transmissão
     this.loadTrainingPlay();
   }
   loadTrainingPlay() {
-    this.loadScenario(Scenarios.treino(this.trainStats.plays));
-    this.showBanner(); this.$('tip').textContent = this.scn.tip;
+    this.loadScenario(this.trainPick ? this.trainPick(this.trainStats.plays) : Scenarios.treino(this.trainStats.plays));
+    this.showBanner(); this.$('tip').textContent = this.scn.tip || '';
   }
 
-  /** Ajudas visuais (linha de impedimento, alvo do passe, zona de cancelar): sempre no treino; na partida só se ligadas nas Opções. */
-  get aids() { return this.mode === 'train' || this.showAids; }
+  /** Ajudas visuais (linha de impedimento, alvo do passe, zona de cancelar): no treino e na partida conforme as configurações de gameplay. */
+  get aids() { return this.mode === 'train' ? this.trainAids !== false : this.showAids; }
 
   /** O lance terminou (gol, fora, defesa, desarme ou impedimento): a bola não pode mais ser jogada. */
   get locked() { return this.scored || this.out || this.stopped; }
@@ -2568,4 +2574,4 @@ class Input {
 }
 
 
-export { Util, CFG, M, Tactics, Rnd, Scenarios, Game, Gen, FolegoLance, AI };
+export { Util, CFG, M, Tactics, Rnd, Scenarios, Game, Gen, FolegoLance, AI, TRAIN_ATTR };

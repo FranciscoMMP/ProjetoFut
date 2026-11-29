@@ -1,0 +1,231 @@
+/* =============================================================================
+   TELAS — menu principal e painel de configurações de gameplay do Treino (tema "dia de jogo")
+     Menu: banner de estádio (gramado + holofotes + marcações de campo) e, abaixo, 3 modos em destaque com identidade própria
+           (Online = ciano/azul, Brasileirão = verde-campo + ouro, Amistoso = laranja/âmbar) e o Treino como faixa discreta.
+     Painel (#cfg): lateral no PC, folha inferior no celular. Abrir pausa o treino.
+   ============================================================================= */
+
+/* ===== Menu principal ===== */
+#menu{position:fixed;inset:0;z-index:20;display:none;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+      background-color:var(--bg);background-image:var(--fundo);background-repeat:no-repeat}
+#menu.show{display:flex;flex-direction:column}
+
+/* Banner superior: estádio à noite sobre gramado cortado. Texto branco sobre azul-transmissão (alto contraste). */
+.mn-banner{position:relative;flex:0 0 auto;overflow:hidden;border-bottom:5px solid var(--gold);box-shadow:0 6px 0 rgba(15,23,42,.1);
+           padding:max(18px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 22px max(16px,env(safe-area-inset-left));
+           background-color:var(--verde-escuro);
+           background-image:radial-gradient(420px 220px at 12% -30%,rgba(255,255,255,.35),transparent 70%),
+                            radial-gradient(420px 220px at 88% -30%,rgba(255,255,255,.3),transparent 70%),
+                            linear-gradient(180deg,rgba(15,41,66,.9) 0,rgba(15,41,66,.55) 55%,rgba(15,41,66,.2) 100%),
+                            var(--gramado)}
+/* marcações de campo (círculo central + linha do meio) como textura sutil à direita */
+.mn-banner::before{content:"";position:absolute;right:max(2%,14px);top:50%;width:230px;height:230px;margin-top:-115px;border:4px solid rgba(255,255,255,.22);border-radius:50%;pointer-events:none}
+.mn-banner::after{content:"";position:absolute;right:calc(max(2%,14px) + 113px);top:0;bottom:0;width:4px;background:rgba(255,255,255,.22);pointer-events:none}
+.mn-banner-in{position:relative;z-index:1;width:min(1080px,100%);margin:0 auto}
+.mn-brand{display:flex;align-items:center;gap:16px}
+.mn-logo{width:60px;height:60px;flex:0 0 auto;stroke:#fff;stroke-width:1.7;fill:rgba(255,255,255,.12);filter:drop-shadow(0 3px 0 rgba(0,0,0,.3))}
+#menu h1{margin:0;font-family:var(--head);font-weight:700;font-size:38px;line-height:1;letter-spacing:.05em;text-transform:uppercase;color:#fff;text-shadow:0 3px 0 rgba(0,0,0,.28)}
+#menu h1 span{display:inline-block;margin-left:12px;color:#fde047;font-size:22px;letter-spacing:.22em;vertical-align:5px}
+#menu .sub{margin:8px 0 0;font-family:var(--head);font-weight:700;font-size:12px;color:#d6e4f0;letter-spacing:.2em;text-transform:uppercase}
+
+.mn-wrap{width:min(1080px,100%);margin:0 auto;display:flex;flex-direction:column;gap:16px;padding:20px max(14px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+
+/* Continuar (treino/partida pausados) */
+.mn-cont{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;cursor:pointer;text-align:left;color:var(--ink);
+         background:#fffbe6;border:0;border-radius:var(--r);box-shadow:inset 0 0 0 2px var(--gold),0 4px 0 #c99a06;font-family:var(--body);transition:transform .1s,box-shadow .1s}
+.mn-cont>svg{flex:0 0 auto;width:34px;height:34px;padding:8px;border-radius:50%;background:var(--gold);color:#2b1d00;fill:currentColor;stroke:none}
+.mn-cont b{display:block;font-family:var(--head);font-weight:700;font-size:17px;letter-spacing:.06em;text-transform:uppercase;color:var(--azul)}
+.mn-cont small{display:block;font-size:12.5px;color:var(--soft)}
+.mn-cont:active{transform:translateY(3px);box-shadow:inset 0 0 0 2px var(--gold),0 1px 0 #c99a06}
+
+/* Cards de modo: cartão branco tingido pela cor do modo, faixa grossa no topo, ícone, chips e chamada */
+.mn-modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:stretch}
+.mn-modes:has(.mode.aberto){align-items:start}        /* sub-opções do Brasileirão abertas: os outros cards não esticam */
+.mode{--mc:var(--grass2);--mt:var(--grass-t);position:relative;display:flex;flex-direction:column;min-width:0;border-radius:14px;
+      background:linear-gradient(180deg,color-mix(in srgb,var(--mc) 13%,#fff) 0,#fff 62%);
+      border:2px solid color-mix(in srgb,var(--mc) 35%,var(--line));
+      box-shadow:inset 0 8px 0 var(--mc),0 5px 0 rgba(15,23,42,.1);
+      transition:transform .18s ease,box-shadow .18s ease,border-color .18s}
+.md-online{--mc:#0891b2;--mt:#0e7490}
+.md-liga{--mc:#16a34a;--mt:#166534}
+.md-amistoso{--mc:#f97316;--mt:#c2410c}
+.mode-main{flex:1 1 auto;display:flex;flex-direction:column;align-items:flex-start;gap:6px;width:100%;padding:24px 18px 16px;cursor:pointer;text-align:left;
+           background:transparent;border:0;color:var(--ink);font-family:var(--body);border-radius:14px}
+.mode-ico{display:grid;place-items:center;width:48px;height:48px;border-radius:12px;font-size:24px;color:#fff;margin-bottom:4px;
+          background:var(--mc);box-shadow:0 3px 0 color-mix(in srgb,var(--mc) 60%,#000)}
+.mode-ico svg.i{width:26px;height:26px;stroke-width:1.9}
+.mode-eb{font-family:var(--head);font-weight:700;font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--mt)}
+.mode-tt{font-family:var(--head);font-weight:700;font-size:31px;line-height:1;letter-spacing:.04em;text-transform:uppercase;color:var(--azul)}
+.mode-sub{font-family:var(--head);font-weight:700;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--soft)}
+.mode-desc{font-size:13px;line-height:1.5;color:var(--mute);margin-top:2px}
+.mode-chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px}
+.mode-chips i{font-style:normal;font-family:var(--head);font-weight:700;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;padding:2px 9px;border-radius:999px;
+              color:var(--mt);background:color-mix(in srgb,var(--mc) 12%,#fff);border:1.5px solid color-mix(in srgb,var(--mc) 45%,#fff)}
+.mode-save{font-size:12px;font-weight:700;color:#6b4500;padding:5px 9px;border-radius:var(--r-sm);background:#fef9c3;border:1.5px solid var(--gold);margin-top:4px}
+.mode-save[hidden]{display:none}
+.mode-cta{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;margin-top:auto;padding-top:12px;border-top:2px solid color-mix(in srgb,var(--mc) 22%,var(--line));
+          font-family:var(--head);font-weight:700;font-size:14px;letter-spacing:.12em;text-transform:uppercase;color:var(--mt)}
+.mode-cta svg.i{transition:transform .18s ease}
+.mode-desc+.mode-chips,.mode-chips+.mode-save{margin-bottom:2px}
+.mode-main:active{transform:translateY(3px)}
+.mode.aberto{border-color:var(--gold);box-shadow:inset 0 8px 0 var(--mc),0 0 0 3px rgba(234,179,8,.4),0 5px 0 rgba(15,23,42,.1)}
+.mode.aberto .mode-cta svg.i{transform:rotate(90deg)}
+@media (hover:hover){
+  .mode:hover{transform:translateY(-5px);border-color:var(--mc);box-shadow:inset 0 8px 0 var(--mc),0 9px 0 rgba(15,23,42,.1),0 20px 28px -16px color-mix(in srgb,var(--mc) 65%,transparent)}
+  .mode:hover .mode-cta svg.i{transform:translateX(4px)}
+  .mode.aberto:hover .mode-cta svg.i{transform:rotate(90deg)}
+}
+
+/* Sub-opções do Brasileirão (continuar / novo) e aviso de perda do save, dentro do card */
+.msub{margin:0 14px 14px;padding:10px;border-radius:var(--r);background:var(--card3);border:2px solid var(--line)}
+.msub[hidden],.maviso[hidden],#menu .mbtn[hidden]{display:none}
+.mbtn{display:block;width:100%;text-align:left;margin:0 0 8px;padding:10px 12px 10px 14px;cursor:pointer;color:var(--ink);font-family:var(--body);
+      background:#fff;border:0;border-left:8px solid var(--grass2);border-radius:var(--r-sm);box-shadow:inset 0 0 0 2px var(--line),0 3px 0 rgba(15,23,42,.1);transition:transform .1s,box-shadow .1s}
+.mbtn:last-of-type{margin-bottom:0}
+.mbtn:active{transform:translateY(2px);box-shadow:inset 0 0 0 2px var(--line),0 1px 0 rgba(15,23,42,.1)}
+.mbtn b{display:block;font-family:var(--head);font-weight:700;font-size:15.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--azul)}
+.mbtn span{display:block;font-size:12px;color:var(--mute);margin-top:2px;line-height:1.4}
+#m-liga-cont{border-left-color:var(--gold)}
+.maviso{margin:8px 0 0;padding:10px 12px;background:#fef2f2;border:2px solid var(--red);border-radius:var(--r-sm)}
+.maviso p{margin:0 0 10px;font-size:13px;line-height:1.5;color:var(--ink)}
+.maviso p b{color:var(--red-t);font-family:var(--head);letter-spacing:.06em;text-transform:uppercase}
+.maviso-bt{display:flex;gap:8px;flex-wrap:wrap}
+@media (hover:hover){ .mbtn:hover{box-shadow:inset 0 0 0 2px var(--sky),0 3px 0 rgba(15,23,42,.1)} }
+
+/* Treino: faixa secundária (menos destaque que os 3 modos) */
+.mn-treino{display:flex;align-items:center;gap:12px;width:100%;padding:11px 14px;cursor:pointer;text-align:left;color:var(--ink);font-family:var(--body);
+           background:rgba(255,255,255,.7);border:2px dashed var(--line2);border-radius:var(--r);transition:border-color .15s,background .15s,transform .1s}
+.mn-treino .mode-ico{--mc:#64748b;width:36px;height:36px;border-radius:9px;margin:0;font-size:18px;box-shadow:0 2px 0 rgba(15,23,42,.25)}
+.mn-treino .mode-ico svg.i{width:19px;height:19px}
+.mn-tr-txt{flex:1 1 auto;min-width:0}
+.mn-tr-txt b{display:block;font-family:var(--head);font-weight:700;font-size:15px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft)}
+.mn-tr-txt small{display:block;font-size:12px;color:var(--mute);line-height:1.4}
+.mn-tr-go{flex:0 0 auto;color:var(--mute);font-size:18px;transition:transform .18s ease}
+.mn-treino:active{transform:translateY(2px)}
+@media (hover:hover){ .mn-treino:hover{border-style:solid;border-color:var(--sky);background:#fff} .mn-treino:hover .mn-tr-go{transform:translateX(3px);color:var(--ink)} }
+
+.mn-help{background:#fff;border:2px solid var(--line);border-radius:var(--r);padding:10px 14px;font-size:13px;color:var(--soft);line-height:1.55;box-shadow:var(--elev)}
+.mn-help summary{cursor:pointer;font-family:var(--head);font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--azul);font-size:13px}
+.mn-help ul{margin:8px 0 2px;padding-left:18px}
+.mn-help li{margin:4px 0}
+.mn-help b{color:var(--ink)}
+#menu .foot{font-size:11.5px;color:var(--mute);text-align:center}
+
+@media (max-width:900px){ .mn-modes{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px} .mode-main{padding:22px 14px 14px} .mode-tt{font-size:25px} .mode-desc{font-size:12.5px} }
+/* Celular: cards empilhados e mais compactos (ícone ao lado do título) */
+@media (max-width:760px){
+  .mn-modes{grid-template-columns:minmax(0,1fr);gap:12px}
+  .mode-main{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"ico eb" "ico tt" "sub sub" "desc desc" "chips chips" "save save" "cta cta";
+             column-gap:12px;row-gap:4px;padding:20px 14px 12px}
+  .mode-ico{grid-area:ico;margin:0;align-self:center}
+  .mode-eb{grid-area:eb;align-self:end}.mode-tt{grid-area:tt;font-size:24px}.mode-sub{grid-area:sub;margin-top:4px}.mode-desc{grid-area:desc}
+  .mode-chips{grid-area:chips}.mode-save{grid-area:save}.mode-cta{grid-area:cta;padding-top:10px;margin-top:6px}
+  .mn-brand{gap:10px}.mn-logo{width:46px;height:46px}
+  .mn-banner{padding-bottom:16px}.mn-banner::before{width:150px;height:150px;margin-top:-75px;right:-30px}.mn-banner::after{right:45px}
+  #menu h1{font-size:27px}#menu h1 span{display:block;margin:4px 0 0;font-size:16px;vertical-align:0}
+}
+@media (max-width:380px){ .mode-desc{display:none} .mode-chips i{font-size:9.5px} }
+
+/* ===== Painel de configurações de gameplay (Treino) ===== */
+.drawer{position:fixed;inset:0;z-index:18;visibility:hidden;pointer-events:none;transition:visibility 0s linear .3s}
+.drawer.open{visibility:visible;pointer-events:auto;transition:visibility 0s}
+.dr-scrim{position:absolute;inset:0;background:rgba(15,41,66,.55);opacity:0;transition:opacity .3s ease}
+.drawer.open .dr-scrim{opacity:1}
+.dr-panel{position:absolute;top:0;right:0;bottom:0;width:min(460px,100%);display:flex;flex-direction:column;
+          background:var(--bg);border-left:4px solid var(--gold);box-shadow:-18px 0 40px -18px rgba(15,41,66,.6);
+          transform:translateX(104%);transition:transform .32s cubic-bezier(.2,.8,.2,1);
+          padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) 0}
+.drawer.open .dr-panel{transform:none}
+.dr-head{--ink:#fff;--gold-t:#fde047;flex:0 0 auto;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:14px 16px 14px;color:#fff;
+         background-color:var(--verde-escuro);background-image:linear-gradient(180deg,rgba(15,41,66,.3),rgba(15,41,66,.78)),var(--gramado);position:relative}
+.dr-head h3{margin:3px 0 0;font-family:var(--head);font-weight:700;font-size:22px;letter-spacing:.05em;text-transform:uppercase;color:#fff}
+.dr-eyebrow{display:inline-flex;align-items:center;gap:6px;font-family:var(--head);font-weight:700;font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:#fde047}
+.dr-eyebrow i{width:3px;height:10px;border-radius:1px;background:#fde047;box-shadow:5px 0 0 #fde047;margin-right:8px}   /* ícone de pausa */
+.dr-x{flex:0 0 auto;display:grid;place-items:center;width:38px;height:38px;padding:0;font-size:18px;color:#fff;cursor:pointer;
+      background:rgba(255,255,255,.14);border:0;box-shadow:inset 0 0 0 1px rgba(255,255,255,.4),0 3px 0 rgba(0,0,0,.25);border-radius:var(--r-sm);transition:transform .1s}
+.dr-x:active{transform:translateY(2px)}
+.dr-x:hover{background:rgba(255,255,255,.25)}
+.dr-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:6px 14px 14px}
+.dr-foot{flex:0 0 auto;display:flex;gap:10px;justify-content:space-between;padding:10px 14px;border-top:3px solid var(--verde-campo);background:#fff}
+.dr-foot #cfg-novo{flex:1 1 auto}
+
+.sec{border:2px solid var(--line);border-radius:var(--r);padding:11px 12px 12px;margin:12px 0;background:#fff;box-shadow:var(--elev)}
+.sec h4{margin:0 0 4px;padding-left:9px;border-left:6px solid var(--grass2);font-family:var(--head);font-size:13.5px;font-weight:700;color:var(--azul);letter-spacing:.1em;text-transform:uppercase}
+.sec-amistoso h4{border-left-color:var(--orange)}
+.secd{margin:0 0 9px;font-size:12px;color:var(--mute);line-height:1.45}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px 18px}
+.ctl{display:flex;flex-direction:column;min-width:0}
+.ctl label{display:flex;justify-content:space-between;font-family:var(--head);font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ink)}
+.ctl output{color:var(--gold-t);font-variant-numeric:tabular-nums;min-width:26px;text-align:right}
+.ctl small{font-size:11.5px;color:var(--mute);line-height:1.4;margin-top:1px}
+/* slider: trilho fino + polegar grande (fácil no toque) */
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:30px;margin:0;background:transparent;touch-action:pan-y;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:linear-gradient(90deg,var(--grass) 0,var(--grass2) var(--v,50%),#d3ddd7 var(--v,50%))}
+input[type=range]::-moz-range-track{height:8px;border-radius:4px;background:#d3ddd7}
+input[type=range]::-moz-range-progress{height:8px;border-radius:4px;background:var(--grass2)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-7px;border-radius:50%;background:#fff;border:4px solid var(--grass);box-shadow:0 2px 0 rgba(15,23,42,.25)}
+input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:#fff;border:4px solid var(--grass);box-shadow:0 2px 0 rgba(15,23,42,.25)}
+select{width:100%;padding:9px 10px;border-radius:var(--r-sm);background:#fff;color:var(--ink);border:2px solid var(--line2);font-family:var(--body);font-size:13px}
+select:focus{outline:none;border-color:var(--sky);box-shadow:0 0 0 3px rgba(2,132,199,.2)}
+
+/* Sessão de treino: placar da sessão + aproveitamento por tipo */
+.sec-sessao{background:linear-gradient(180deg,#eef9f1,#fff 70%)}
+.tr-st{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0 4px}
+.tr-st div{background:#fff;border:2px solid var(--line);border-radius:var(--r-sm);padding:6px 4px;text-align:center;box-shadow:0 2px 0 rgba(15,23,42,.06)}
+.tr-st b{display:block;font-family:var(--head);font-weight:700;font-size:22px;line-height:1.1;color:var(--azul);font-variant-numeric:tabular-nums}
+.tr-st span{font-family:var(--head);font-weight:700;font-size:9.5px;letter-spacing:.12em;color:var(--mute)}
+.tr-st .ok{border-color:var(--grass2);background:#f0fdf4}.tr-st .ok b{color:var(--grass-t)}
+.tr-pt{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:5px}
+.tr-pt li{position:relative;display:flex;justify-content:space-between;gap:8px;padding:5px 8px;border-radius:5px;background:var(--card3);font-size:12px;overflow:hidden}
+.tr-pt li i{position:absolute;left:0;bottom:0;height:3px;width:var(--p);background:var(--grass2)}
+.tr-pt li b{font-family:var(--head);font-variant-numeric:tabular-nums}
+
+/* Seletor de tipos de lance: chips por grupo */
+.tr-acoes{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.chip-btn{padding:5px 11px;font-family:var(--head);font-weight:700;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);cursor:pointer;
+          background:#fff;border:0;box-shadow:inset 0 0 0 2px var(--line2),0 2px 0 rgba(15,23,42,.1);border-radius:999px}
+.chip-btn:hover{color:var(--ink);box-shadow:inset 0 0 0 2px var(--sky),0 2px 0 rgba(15,23,42,.1)}
+.chip-btn:active{transform:translateY(2px);box-shadow:inset 0 0 0 2px var(--line2)}
+.tr-grupo{margin:8px 0 0}
+.tr-gn{display:block;margin-bottom:5px;font-family:var(--head);font-weight:700;font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--mute)}
+.tr-chips{display:flex;flex-wrap:wrap;gap:6px}
+.tr-chip{position:relative;padding:6px 11px 6px 26px;cursor:pointer;font-family:var(--body);font-weight:600;font-size:12.5px;color:var(--soft);
+         background:#fff;border:2px solid var(--line2);border-radius:999px;transition:background .15s,border-color .15s,color .15s,transform .12s}
+.tr-chip::before{content:"";position:absolute;left:9px;top:50%;width:10px;height:10px;margin-top:-5px;border-radius:3px;border:2px solid var(--mute);transition:background .15s,border-color .15s}
+.tr-chip.on{color:var(--ink);background:#dcfce7;border-color:var(--grass2)}
+.tr-chip.on::before{background:var(--grass);border-color:var(--grass);box-shadow:inset 0 0 0 2px #dcfce7}
+.tr-chip.tut.on{background:#fef9c3;border-color:var(--gold)}
+.tr-chip.tut.on::before{background:var(--gold);border-color:var(--gold-t);box-shadow:inset 0 0 0 2px #fef9c3}
+.tr-chip:active{transform:scale(.97)}
+@media (hover:hover){ .tr-chip:not(.on):hover{border-color:var(--sky);color:var(--ink)} }
+.tr-desc{margin:10px 0 0;padding:8px 10px;border-radius:var(--r-sm);background:var(--card3);border:2px solid var(--line);font-size:12.5px;line-height:1.45;color:var(--soft);min-height:38px}
+.tr-desc b{color:var(--azul)}
+.tr-perfis{width:100%}
+.tr-perfis button{flex:1;padding:9px 6px}
+
+/* Interruptores (ajudas visuais) */
+.tgl{display:flex;align-items:center;gap:10px;padding:6px 0;font-size:13px;font-weight:600;cursor:pointer;color:var(--ink)}
+.tgl input{position:absolute;opacity:0;width:1px;height:1px}
+.tgl span{position:relative;flex:0 0 auto;width:42px;height:24px;border-radius:999px;background:#c3cfc8;box-shadow:inset 0 2px 0 rgba(15,23,42,.18);transition:background .18s}
+.tgl span::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 2px 0 rgba(15,23,42,.25);transition:transform .18s ease}
+.tgl input:checked+span{background:var(--grass2)}
+.tgl input:checked+span::after{transform:translateX(18px)}
+.tgl input:focus-visible+span{outline:3px solid var(--sky);outline-offset:2px}
+
+#bal{margin:10px 0 4px;display:flex;flex-direction:column;gap:6px}
+.bal-row{display:grid;grid-template-columns:1fr auto auto auto 1fr;gap:8px;align-items:center;padding:7px 10px;border-radius:var(--r-sm);background:var(--card3);border:2px solid var(--line);
+         font-family:var(--head);font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--mute)}
+.bal-row span:last-child{text-align:right}
+.bal-row b{font-size:18px;color:var(--azul);font-variant-numeric:tabular-nums}
+.bal-row em{font-style:normal;color:var(--mute)}
+
+/* Celular: folha inferior */
+@media (max-width:640px){
+  .dr-panel{top:auto;left:0;width:100%;height:88vh;height:88dvh;border-left:0;border-top:4px solid var(--gold);border-radius:18px 18px 0 0;overflow:hidden;
+            transform:translateY(104%);padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);box-shadow:0 -18px 40px -18px rgba(15,41,66,.6)}
+  .dr-head{padding-top:20px}
+  .dr-head::before{content:"";position:absolute;left:50%;top:7px;width:40px;height:4px;margin-left:-20px;border-radius:2px;background:rgba(255,255,255,.5)}
+  .dr-head h3{font-size:18px}
+  .grid{grid-template-columns:minmax(0,1fr)}
+  .dr-foot .btn{padding:10px 10px;font-size:12.5px}
+}

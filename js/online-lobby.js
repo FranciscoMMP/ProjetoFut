@@ -27,7 +27,7 @@ const posTag = pos => `<em class="tt-pos p-${GRUPO[pos] || 'MEI'}">${pos}</em>`;
 const Online = {
   el: $id('online'), vista: 'entrada', erro: '', aviso: '', ocupado: false,
   sel: null, vezAnterior: null, meuTime: null, meuSig: '', timesCache: null, timesSig: '', tRelogio: null, codigoDigitado: '',
-  verRodada: null, verSala: null, verT: null, partidaId: null,
+  verRodada: null, verSala: null, verT: null, partidaId: null, abas: {}, abasSala: null, ultSig: null,
 
   aberta() { return this.el.classList.contains('show'); },
   ocultar() { this.el.classList.remove('show'); },
@@ -193,6 +193,7 @@ const Online = {
   telaLobby() {
     const E = Sala.estado, me = Sala.euP(), lider = Sala.souHost, cfg = E.cfg, h = Sala.humanos(), bots = Math.max(0, cfg.vagas - h.length);
     const pode = Sala.podeIniciar();
+    const aba = this.abaDe('lobby', me && me.clube == null ? 'clube' : 'torneio');   // quem ainda não tem clube abre direto em "Meu clube"
     const seg = (a, itens, atual, bloq = () => false) => itens.map(([v, txt]) => `<button type="button" data-a="${a}" data-v="${v}" class="${String(v) === String(atual) ? 'on' : ''}" aria-pressed="${String(v) === String(atual)}" ${!lider || bloq(v) ? 'disabled' : ''}>${txt}</button>`).join('');
     const formatos = FORMATOS_POR_VAGAS[cfg.vagas] || ['pontos'];
     const linhaPart = p => {
@@ -220,8 +221,8 @@ const Online = {
         `<div class="on-codigo" title="Código da sala"><span>CÓDIGO</span><b>${esc(E.codigo)}</b></div>${this.selo()}`,
         `<button type="button" class="btn alt sm" data-a="copiar">Copiar convite</button><button type="button" class="btn alt sm" data-a="sair">Sair da sala</button>`)}
       ${this.avisos()}
-      <div class="on-grid">
-        <div class="on-col">
+      ${this.navAbas('lobby', aba, [['torneio', 'Torneio &amp; participantes', 'Torneio'], ['clube', 'Meu técnico &amp; clube', 'Meu clube']])}
+      ${this.paneIni('lobby', 'torneio', aba, 'on-grid')}
           <section class="lg-card"><h3>Torneio <small>${lider ? 'só o líder altera' : 'definido pelo líder'}</small></h3><div class="lg-pad">
             <div class="on-opt"><span class="on-lbl">Quantidade de times</span><div class="seg on-seg">${seg('vagas', Sala.vagasPermitidas().map(v => [v, v]), cfg.vagas, v => v < h.length)}</div></div>
             <div class="on-opt"><span class="on-lbl">Formato</span><div class="seg on-seg">${seg('formato', formatos.map(f => [f, FORMATOS[f].nome]), cfg.formato)}</div>
@@ -240,8 +241,8 @@ const Online = {
             ${h.map(linhaPart).join('')}
             ${bots ? `<div class="on-part bot"><i class="strip2 vazio"></i><span class="on-pn"><b>${bots} vaga${bots > 1 ? 's' : ''} de bot</b><small>preenchida${bots > 1 ? 's' : ''} com clubes livres quando o líder iniciar</small></span><span class="on-tags"><i class="on-tag">BOT</i></span></div>` : ''}
           </div></section>
-        </div>
-        <div class="on-col">
+      </div>
+      ${this.paneIni('lobby', 'clube', aba)}<div class="on-col">
           <section class="lg-card"><h3>Seu técnico</h3><div class="lg-pad">
             <label class="on-lbl" for="on-meu-nome">Nome</label>
             <input id="on-meu-nome" class="on-in" type="text" maxlength="${ONLINE_CFG.NOME_MAX}" value="${esc(me ? me.nome : '')}" autocomplete="nickname">
@@ -256,6 +257,13 @@ const Online = {
       </div>
     </div>`;
   },
+
+  /* ----- Abas (só apresentação): a aba aberta é lembrada por sala e por tela, e trocar de aba não refaz a tela ----- */
+  abaDe(g, padrao) { const k = Sala.estado ? Sala.estado.codigo : ''; if (this.abasSala !== k) { this.abasSala = k; this.abas = {}; } return this.abas[g] || (this.abas[g] = padrao); },
+  navAbas(g, atual, lista) {
+    return `<nav class="lg-tabs on-tabs" role="tablist">${lista.map(([id, txt, curto]) => `<button type="button" role="tab" class="lg-tab${id === atual ? ' on' : ''}" data-a="aba" data-g="${g}" data-aba="${id}" aria-selected="${id === atual}"><span class="t-l">${txt}</span><span class="t-s">${curto || txt}</span></button>`).join('')}</nav>`;
+  },
+  paneIni(g, id, atual, cls = '') { return `<div class="on-pane ${cls}${id === atual ? ' on' : ''}" data-g="${g}" data-aba="${id}" role="tabpanel">`; },
 
   /* ----- Draft ----- */
   cardJogador(e, extra = '') {
@@ -273,6 +281,18 @@ const Online = {
     if (this.sel && !D.opcoes.includes(this.sel)) this.sel = null;
     const visDe = p => p && p.clube != null ? Clubes.visual(Sala.json.clubes[p.clube].nome) : { a: '#2c343d', b: '#2c343d' };
     const ops = D.opcoes.map(k => Sala.catalogo.get(k)).filter(Boolean);
+    const sigOps = D.g + ':' + D.opcoes.join(','), novas = sigOps !== this.sigOps; this.sigOps = sigOps;   // cartas novas na mesa: animação de entrada (só uma vez)
+    const abaD = this.abaDe('draft', 'elenco');
+    // destaque da última escolha (minha ou de outro técnico): fica logo abaixo da vez, visível no celular sem rolar até o histórico
+    const ult = D.log[D.log.length - 1];
+    let blocoUlt = '';
+    if (ult && Sala.catalogo.get(ult.k)) {
+      const pu = Sala.parte(ult.id), eu_ = Sala.catalogo.get(ult.k), minhaUlt = ult.id === Sala.eu.id, novaUlt = ult.g !== this.ultSig;
+      this.ultSig = ult.g;
+      blocoUlt = `<section class="on-ult ${minhaUlt ? 'eu' : 'adv'}${novaUlt ? ' nova' : ''}" aria-live="polite">${strip(visDe(pu))}
+        <div class="on-ult-t"><span class="lg-eyebrow">ÚLTIMA ESCOLHA · #${ult.g + 1}${ult.a ? ' · AUTOMÁTICA' : ''}</span><b>${minhaUlt ? 'Você escolheu' : esc(pu ? pu.nome : '?') + ' escolheu'}</b></div>
+        <div class="on-ult-j">${posTag(eu_.pos)}<span class="on-ult-n">${esc(eu_.p.nome)}</span><span class="c-ovr">${eu_.ovr}</span></div></section>`;
+    }
     const ordemR = SnakeDraft.ordemDaRodada(D.rodada, D.ordem), feitosNaRodada = D.g % D.ordem.length;
     const meus = Sala.elencoDe(Sala.eu.id), cont = SnakeDraft.contagem(meus);
     const base = Object.entries(SnakeDraft.BASE_433).map(([pos, n]) => `<div class="${(cont[pos] || 0) >= n ? 'ok' : ''}"><span>${pos}</span><b>${cont[pos] || 0}<small>/${n}</small></b></div>`).join('');
@@ -288,26 +308,27 @@ const Online = {
       ${this.cabecalho(`SALA ${esc(E.codigo)} · SNAKE DRAFT · ${E.cfg.reservas === 'draft' ? 'DRAFT COMPLETO' : 'TITULARES + SORTEIO'}`, `Rodada ${D.rodada}<small class="on-de">/${D.rodadas}</small>`,
         `<div class="lg-round on-timer${minha ? ' meu' : ''}"><span>${vez && vez.tipo === 'bot' ? 'BOT' : 'TEMPO'}</span><b id="on-timer">--</b><i class="on-tbar"><i id="on-tfill"></i></i></div>`,
         `<button type="button" class="btn alt sm" data-a="sair">Sair da sala</button>`)}
-      <section class="on-vez${minha ? ' meu' : ''}">${strip(visDe(vez))}
+      <section class="on-vez${minha ? ' meu' : ''}${novas && minha ? ' chegou' : ''}">${strip(visDe(vez))}
         <div><span class="lg-eyebrow">ESCOLHA ${D.g + 1} DE ${D.total} · ${D.rodada % 2 ? '1 → N' : 'N → 1'}</span>
         <b>${minha ? 'Sua vez de escolher' : vez ? `Vez de ${esc(vez.nome)}` : ''}</b>
         <small>${minha ? 'Toque em um jogador e confirme (ou toque nele de novo). Sem escolha até o fim do tempo, fica o de maior OVR.' : vez && vez.tipo === 'bot' ? 'O bot prioriza as vagas vazias do 4-3-3 dele.' : vez && !vez.online ? 'Técnico desconectado: o sistema escolhe por ele.' : 'Aguarde a sua vez. As opções da mesa aparecem para todos.'}</small></div>
       </section>
+      ${blocoUlt}
       <section class="lg-card on-mesa"><h3>${minha ? 'Suas opções' : 'Opções na mesa'} <small>4 sorteadas do pool livre</small></h3>
-        <div class="on-ops">${ops.map(e => `<button type="button" class="on-op${this.sel === e.k ? ' on' : ''}" data-a="op" data-k="${e.k}" ${minha ? '' : 'disabled'} aria-pressed="${this.sel === e.k}">${this.cardJogador(e)}</button>`).join('')}</div>
+        <div class="on-ops${novas ? ' novas' : ''}">${ops.map(e => `<button type="button" class="on-op s-${GRUPO[e.pos] || 'MEI'}${this.sel === e.k ? ' on' : ''}" data-a="op" data-k="${e.k}" ${minha ? '' : 'disabled'} aria-pressed="${this.sel === e.k}">${this.cardJogador(e)}</button>`).join('')}</div>
         ${minha ? `<div class="on-conf"><button type="button" class="btn lg-play" data-a="confirmar" ${this.sel ? '' : 'disabled'}>${this.sel ? 'Confirmar ' + esc(Sala.catalogo.get(this.sel).p.nome) : 'Escolha um jogador'}</button></div>` : ''}
       </section>
       <section class="lg-card on-ordem"><h3>Ordem da rodada ${D.rodada} <small>${D.rodada % 2 ? 'ida' : 'volta'}</small></h3>
         <div class="on-fila">${ordemR.map((id, i) => { const p = Sala.parte(id); return `<span class="on-fi${id === D.vez ? ' vez' : ''}${i < feitosNaRodada ? ' foi' : ''}${id === Sala.eu.id ? ' eu' : ''}">${strip(visDe(p))}<b>${i + 1}</b>${esc(p.nome)}</span>`; }).join('')}</div></section>
-      <div class="on-grid">
+      ${this.navAbas('draft', abaD, [['elenco', 'Meu elenco'], ['ultimas', 'Últimas escolhas', 'Últimas'], ['times', 'Times da sala', 'Times']])}
+      ${this.paneIni('draft', 'elenco', abaD)}
         <section class="lg-card"><h3>Seu elenco <small>${meus.length}/${D.rodadas}</small></h3><div class="lg-pad">
           <div class="on-base" title="Vagas do 4-3-3 cobertas">${base}</div>
           <div class="on-lista">${meus.slice().sort((a, b) => ORDEM_POS.indexOf(a.pos) - ORDEM_POS.indexOf(b.pos) || b.ovr - a.ovr).map(e => `<div class="on-li">${posTag(e.pos)}<span>${esc(e.p.nome)}</span><span class="c-ovr">${e.ovr}</span></div>`).join('') || '<p class="lg-msg">Suas escolhas aparecem aqui.</p>'}</div>
           ${me && E.cfg.reservas === 'sorteio' ? `<p class="tt-d">Ao fim da 11ª rodada o sistema sorteia seus 9 reservas (OVR até ${ONLINE_CFG.RESERVA_OVR_MAX}).</p>` : ''}
-        </div></section>
-        <section class="lg-card"><h3>Últimas escolhas</h3><div class="on-logs">${ultimas}</div></section>
-        <section class="lg-card"><h3>Times da sala <small>OVR médio do que já escolheram</small></h3><div class="tbl-w"><table class="tbl"><thead><tr><th class="cl">Técnico</th><th>JOG</th><th>OVR</th></tr></thead><tbody>${resumoTimes}</tbody></table></div></section>
-      </div>
+        </div></section></div>
+      ${this.paneIni('draft', 'ultimas', abaD)}<section class="lg-card"><h3>Últimas escolhas</h3><div class="on-logs">${ultimas}</div></section></div>
+      ${this.paneIni('draft', 'times', abaD)}<section class="lg-card"><h3>Times da sala <small>OVR médio do que já escolheram</small></h3><div class="tbl-w"><table class="tbl"><thead><tr><th class="cl">Técnico</th><th>JOG</th><th>OVR</th></tr></thead><tbody>${resumoTimes}</tbody></table></div></section></div>
     </div>`;
   },
 
@@ -383,6 +404,7 @@ const Online = {
         <div class="on-lista"><span class="on-sub">TITULARES</span>${Tm.elenco.filter(j => j.slotKey).sort(sort).map(linha).join('')}
         <span class="on-sub">RESERVAS</span>${Tm.elenco.filter(j => !j.slotKey).sort(sort).map(linha).join('')}</div></details>`;
     };
+    const abaC = this.abaDe('central', 'time');
     const mj = this.meuJogo(), feitos = (T.jogos || []).filter(x => x.fim).length, tot = (T.jogos || []).length;
     const fimPrep = T.etapa === 'fim' ? `<p class="on-alerta ok"><b>Torneio encerrado.</b> Campeão: ${T.campeao ? `<b>${esc(this.nomeClube(T.campeao))}</b> (${esc(Sala.parte(T.campeao).nome)})` : 'definido pela classificação'}.</p>`
       : T.etapa === 'uni' ? `<p class="on-alerta ok">Escolha dos uniformes em andamento${mj ? '' : ': você não joga esta rodada, acompanhe pela tabela'}.</p>`
@@ -391,7 +413,8 @@ const Online = {
       ${this.cabecalho(`SALA ${esc(E.codigo)} · ${esc(FORMATOS[T.formato].nome.toUpperCase())}${turnos} · ${E.part.length} TIMES`, 'Central do Torneio', relogio,
         `<button type="button" class="btn alt sm" data-a="sair">Sair da sala</button>`)}
       ${fimPrep}${this.avisos()}
-      <div class="on-grid on-central">
+      ${this.navAbas('central', abaC, [['time', 'Meu time &amp; rodada', 'Meu time'], ['tabela', T.rodadas ? 'Classificação' : T.grupos ? 'Grupos &amp; chave' : 'Chaveamento', T.rodadas ? 'Tabela' : 'Chave'], ['salas', 'Técnicos &amp; elencos', 'Elencos']])}
+      ${this.paneIni('central', 'time', abaC, 'on-grid on-central')}
         ${L ? `<section class="lg-card on-meu"><h3>Seu time titular <span class="badge casa">${L.form}</span></h3><div class="lg-pad">
           <div class="on-meu-id">${strip(L.vis)}<div><b>${esc(L.nome)}</b><small>${esc(me.nome)} · ${esc(P.nome)} · OVR ${L.ovr.toFixed(1)}${R.improv ? ` · ${R.improv} improvisado${R.improv > 1 ? 's' : ''}` : ''}</small></div></div>
           <div class="on-lista on-xi">${titulares}</div>
@@ -401,12 +424,12 @@ const Online = {
         </div></section>` : ''}
         <section class="lg-card on-rodada">${this.cardRodada(T)}</section>
       </div>
-      ${tabela}
-      <section class="lg-card on-tecs"><h3>Técnicos <small>${prontos}/${h.length} prontos</small></h3><div class="on-parts">
+      ${this.paneIni('central', 'tabela', abaC)}${tabela}</div>
+      ${this.paneIni('central', 'salas', abaC)}<section class="lg-card on-tecs"><h3>Técnicos <small>${prontos}/${h.length} prontos</small></h3><div class="on-parts">
         ${E.part.map(p => `<div class="on-part${p.id === Sala.eu.id ? ' eu' : ''}${p.online ? '' : ' off'}">${strip(this.visDe(p.id))}<span class="on-pn"><b>${esc(p.nome)}</b><small>${esc(this.nomeClube(p.id))}</small></span>
           <span class="on-tags">${p.id === E.hostId ? '<i class="on-tag lider">LÍDER</i>' : ''}${p.online ? '' : '<i class="on-tag off">DESCONECTADO</i>'}${estadoTec(p)}</span></div>`).join('')}
       </div></section>
-      <section class="lg-card on-elencos"><h3>Elencos da sala <small>toque para abrir</small></h3><div class="on-times">${times.map(elencoCard).join('')}</div></section>
+      <section class="lg-card on-elencos"><h3>Elencos da sala <small>toque para abrir</small></h3><div class="on-times">${times.map(elencoCard).join('')}</div></section></div>
       <div class="pk-foot on-foot">
         <span class="on-status">${aberta ? (me && me.confirmado ? `<b>Pronto.</b> Aguardando ${h.length - prontos} técnico${h.length - prontos === 1 ? '' : 's'}. Quem não marcar até o fim do tempo entra pronto automaticamente.` : (T.rodada ? 'Ajuste o time para a próxima rodada e marque PRONTO.' : 'Ajuste o time inicial e marque PRONTO.') + ' No fim do tempo, quem não marcou entra pronto automaticamente.') : `<b>Rodada ${Math.min(T.rodada + 1, total)}.</b> ${T.etapa === 'fim' ? 'Fim do torneio.' : 'Os jogos acontecem pela tela de partida; você volta para cá no fim.'}`}</span>
         ${aberta ? `<button type="button" class="btn lg-play ${me && me.confirmado ? 'warn' : ''}" data-a="pronto-torneio" aria-pressed="${!!(me && me.confirmado)}">${me && me.confirmado ? 'Pronto' : 'Marcar pronto'}</button>` : ''}
@@ -515,6 +538,13 @@ Online.el.addEventListener('click', e => {
     case 'confirmar': Online.confirmarOpcao(); break;
     case 'tatica': Online.abrirTatica(); break;
     case 'pronto-torneio': Online.alternarPronto(); break;
+    case 'aba': {                                                                  // troca de aba sem refazer a tela (mantém rolagem e foco)
+      const g = b.dataset.g; Online.abas[g] = b.dataset.aba;
+      const w = b.closest('.on-wrap') || Online.el;
+      w.querySelectorAll(`.lg-tab[data-g="${g}"]`).forEach(t => { t.classList.toggle('on', t === b); t.setAttribute('aria-selected', t === b); });
+      w.querySelectorAll(`.on-pane[data-g="${g}"]`).forEach(p => p.classList.toggle('on', p.dataset.aba === b.dataset.aba));
+      break;
+    }
     case 'uni': Sala.acao({ tipo: 'uniforme', i: +b.dataset.i }); Som.clique(); break;
     case 'uni-ok': Sala.acao({ tipo: 'uniOk' }); Som.clique(); break;
     case 'entrar-jogo': { const j = Online.meuJogo(); if (j && !j.fim) { Online.partidaId = null; Online.verificarPartida(); } break; }
