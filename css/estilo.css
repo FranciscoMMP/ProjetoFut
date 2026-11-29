@@ -919,3 +919,16 @@ body.liga #bc-tat{display:inline-flex}
 .on-ult-n{font-family:var(--head);font-weight:700;font-size:15px;color:var(--azul);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .on-ult-j .c-ovr{font-size:22px;color:var(--azul)}
 @media (max-width:560px){ .on-ult{flex-wrap:wrap;gap:8px 12px;padding:10px 12px} .on-ult-j{flex:1 1 100%} .on-ult-t b{font-size:15.5px} }
+
+/* Convite (link da sala): tela enxuta, um cartão central só com apelido e botão de entrar */
+.on-conv{max-width:520px;margin:28px auto 0;border-top:0}
+.on-conv-top{display:flex;align-items:center;gap:16px;padding:18px 18px 14px;background:linear-gradient(180deg,#eef9f1,#fff)}
+.on-conv-top .strip2{width:64px;height:64px}
+.on-conv-cod{display:inline-block;margin-top:6px;padding:4px 16px 6px;box-shadow:inset 0 0 0 2px var(--gold),0 3px 0 rgba(15,23,42,.12)}
+.on-conv-cod b{font-size:32px}
+.on-conv .lg-pad{padding:6px 18px 18px}
+.on-conv .on-in{font-size:17px;padding:12px 14px}
+.on-conv-go{width:100%;margin-top:12px;padding:15px 12px;font-size:18px}
+.on-conv .lg-msg{text-align:center;margin:12px 0 4px}
+.on-conv-outras{display:block;margin:6px auto 0;padding:8px 10px;background:none;border:0;cursor:pointer;font-family:var(--head);font-weight:700;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--sky-t);text-decoration:underline;text-underline-offset:3px}
+@media (max-width:560px){ .on-conv{margin-top:14px} .on-conv-top{padding:14px} .on-conv-top .strip2{width:52px;height:52px} .on-conv-cod b{font-size:28px} }

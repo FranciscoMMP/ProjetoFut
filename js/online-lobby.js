@@ -27,7 +27,7 @@ const posTag = pos => `<em class="tt-pos p-${GRUPO[pos] || 'MEI'}">${pos}</em>`;
 const Online = {
   el: $id('online'), vista: 'entrada', erro: '', aviso: '', ocupado: false,
   sel: null, vezAnterior: null, meuTime: null, meuSig: '', timesCache: null, timesSig: '', tRelogio: null, codigoDigitado: '',
-  verRodada: null, verSala: null, verT: null, partidaId: null, abas: {}, abasSala: null, ultSig: null,
+  verRodada: null, verSala: null, verT: null, partidaId: null, abas: {}, abasSala: null, ultSig: null, semConvite: false,
 
   aberta() { return this.el.classList.contains('show'); },
   ocultar() { this.el.classList.remove('show'); },
@@ -49,6 +49,8 @@ const Online = {
   /** Código de convite na URL (?sala=ABCDE). */
   convite() { try { return Sala.normalizarCodigo(new URLSearchParams(location.search).get('sala') || ''); } catch (_) { return ''; } },
   temConvite() { return this.convite().length === ONLINE_CFG.TAM_CODIGO; },
+  /** Entrou pelo link da sala e ainda não está nela: mostra a tela enxuta (só apelido + entrar) em vez do lobby geral. */
+  emConvite() { return this.temConvite() && !this.semConvite; },
 
   /* ------------------------------ Ações ------------------------------ */
   nomeDigitado() { const n = $id('on-nome'); return n ? n.value : Sala.nomeSalvo(); },
@@ -71,7 +73,7 @@ const Online = {
     catch (e) { this.erro = e.message || String(e); this.vista = 'entrada'; }
     this.ocupado = false; this.render();
   },
-  sairDaSala() { Sala.sair(); this.vista = 'entrada'; this.meuTime = null; this.timesCache = null; this.render(); },
+  sairDaSala() { this.semConvite = true; Sala.sair(); this.vista = 'entrada'; this.meuTime = null; this.timesCache = null; this.render(); },
   copiarConvite() {
     const local = modoRede() === 'local' ? '&local=1' : '';
     const url = `${location.origin}${location.pathname}?sala=${Sala.codigo}${local}`;
@@ -138,7 +140,7 @@ const Online = {
     if (this.vista === 'carregando') h = this.telaMsg('Carregando elencos do Brasileirão...');
     else if (this.vista === 'semdados') h = this.telaMsg(`Não consegui abrir <b>${esc(Dados.URL)}</b>. Abra o Campeonato Brasileiro uma vez para escolher o arquivo (ele fica guardado no navegador) ou rode o jogo por um servidor local.`);
     else if (this.vista === 'conectando') h = this.telaMsg(modoRede() === 'supabase' ? 'Conectando ao servidor da sala...' : 'Abrindo a sala na simulação local...');
-    else if (this.vista === 'entrada' || !Sala.conectado()) { this.vista = 'entrada'; h = this.telaEntrada(); }
+    else if (this.vista === 'entrada' || !Sala.conectado()) { this.vista = 'entrada'; h = this.emConvite() ? this.telaConvite() : this.telaEntrada(); }
     else {
       const f = Sala.estado.fase;
       h = f === 'lobby' ? this.telaLobby() : f === 'draft' ? this.telaDraft() : f === 'torneio' && Sala.estado.torneio ? (Sala.estado.torneio.etapa === 'uni' && this.meuJogo() ? this.telaUniforme() : this.telaCentral())
@@ -159,6 +161,26 @@ const Online = {
   telaMsg(txt) { return `<div class="lg-wrap on-wrap">${this.cabecalho('MODO ONLINE · DRAFT RÁPIDO', 'Online')}<section class="lg-card"><div class="lg-pad"><p class="lg-msg">${txt}</p></div></section></div>`; },
   avisos() {
     return (this.erro ? `<p class="on-alerta err" role="alert">${esc(this.erro)}</p>` : '') + (this.aviso ? `<p class="on-alerta ok" role="status">${esc(this.aviso)}</p>` : '');
+  },
+
+  /* ----- Convite: tela enxuta para quem chegou pelo link (?sala=CODIGO) ----- */
+  telaConvite() {
+    const cod = this.convite();
+    return `<div class="lg-wrap on-wrap on-conv-wrap">
+      ${this.cabecalho('CONVITE PARA O DRAFT', 'Entrar na sala', this.selo())}
+      ${this.avisos()}
+      <section class="lg-card on-conv">
+        <div class="on-conv-top"><i class="strip2 camisa-g" style="--a:#16a34a;--b:#eab308"></i>
+          <div><span class="lg-eyebrow">VOCÊ FOI CONVIDADO PARA A SALA</span><div class="on-codigo on-conv-cod" title="Código da sala"><b>${esc(cod)}</b></div></div></div>
+        <div class="lg-pad">
+          <label class="on-lbl" for="on-nome">Como você quer ser chamado?</label>
+          <input id="on-nome" class="on-in" type="text" maxlength="${ONLINE_CFG.NOME_MAX}" autocomplete="nickname" placeholder="Seu apelido" value="${esc(Sala.nomeSalvo())}" ${this.ocupado ? 'disabled' : ''}>
+          <button type="button" class="btn lg-play on-conv-go" data-a="entrar-convite" data-c="${esc(cod)}">Entrar na sala</button>
+          <p class="lg-msg">Depois de entrar, você escolhe o clube e marca PRONTO. O líder da sala começa o draft.</p>
+          <button type="button" class="on-conv-outras" data-a="convite-off">Ver todas as opções do modo online</button>
+        </div>
+      </section>
+    </div>`;
   },
 
   /* ----- Entrada ----- */
@@ -523,6 +545,8 @@ Online.el.addEventListener('click', e => {
     case 'entrar': Online.entrar(); break;
     case 'voltar': Online.entrar(b.dataset.c); break;
     case 'sair': Online.sairDaSala(); break;
+    case 'entrar-convite': Online.entrar(b.dataset.c); break;
+    case 'convite-off': Online.semConvite = true; Online.render(); break;
     case 'copiar': Online.copiarConvite(); break;
     case 'vagas': Sala.acao({ tipo: 'cfg', vagas: +v }); break;
     case 'formato': Sala.acao({ tipo: 'cfg', formato: v }); break;
@@ -560,7 +584,7 @@ Online.el.addEventListener('input', e => { if (e.target.id === 'on-cod') { const
 Online.el.addEventListener('keydown', e => {
   if (e.key !== 'Enter') return;
   if (e.target.id === 'on-cod') Online.entrar();
-  else if (e.target.id === 'on-nome') { Sala.salvarNome(e.target.value.trim()); e.target.blur(); }
+  else if (e.target.id === 'on-nome') { if (Online.emConvite()) return Online.entrar(Online.convite()); Sala.salvarNome(e.target.value.trim()); e.target.blur(); }
   else if (e.target.id === 'on-meu-nome') e.target.blur();
 });
 
