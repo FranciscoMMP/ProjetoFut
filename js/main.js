@@ -109,7 +109,6 @@ document.getElementById('m-train').addEventListener('click', () => { Central.ocu
 document.getElementById('m-match').addEventListener('click', () => { Central.ocultar(); Escolha.ocultar(); Online.ocultar(); Treino.fechar(); game.startMatch(); closeMenu(); });
 // Modo online: lobby + snake draft (a sala continua conectada se você voltar ao menu)
 $m('m-online').addEventListener('click', () => { menuEl.classList.remove('show'); Online.abrir(); });
-document.getElementById('m-liga').addEventListener('click', () => ligaMenu($m('m-liga-op').hidden));
 $m('m-liga-cont').addEventListener('click', () => { menuEl.classList.remove('show'); Online.ocultar(); continuarCampeonato(); });
 $m('m-liga-novo').addEventListener('click', () => {
   if (Liga.resumoSalvo()) { $m('m-liga-aviso').hidden = false; $m('m-liga-sim').focus(); }      // há save: confirma antes de apagar
