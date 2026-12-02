@@ -568,6 +568,14 @@ const Central = {
       <ol class="pf-tbody">${rows}</ol>`;
   },
 
+  /** Troca de rodada: redesenha SÓ o painel "Placar da rodada" (o resto da Central, a rolagem e as animações não são tocados). */
+  atualizarPlacar() {
+    const sec = this.el.querySelector('.pf-a-res > section');
+    if (!sec) return this.render();
+    const foco = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.a : null;
+    sec.innerHTML = this.placar();
+    if (foco) { const b = sec.querySelector(`[data-a="${foco}"]:not([disabled])`); if (b) b.focus({ preventScroll: true }); }   // o teclado continua na seta usada
+  },
   /** Placar da rodada (com os autores dos gols); as setas navegam entre as rodadas (data-a prev / next). */
   placar() {
     const r = this.ver, rod = Liga.S.fx[r].slice(), u = Liga.S.user;
@@ -622,8 +630,8 @@ Central.el.addEventListener('click', e => {
       Central.el.querySelectorAll('.lg-tab').forEach(t => t.classList.toggle('on', t === b));
       Central.el.querySelectorAll('.lg-pane').forEach(p => p.classList.toggle('on', p.dataset.aba === Central.aba));
       break;
-    case 'prev': Central.ver = Math.max(0, Central.ver - 1); Central.render(); break;
-    case 'next': Central.ver = Math.min(Liga.total - 1, Central.ver + 1); Central.render(); break;
+    case 'prev': Central.ver = Math.max(0, Central.ver - 1); Central.atualizarPlacar(); break;
+    case 'next': Central.ver = Math.min(Liga.total - 1, Central.ver + 1); Central.atualizarPlacar(); break;
   }
 });
 
