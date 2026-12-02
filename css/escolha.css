@@ -36,7 +36,7 @@
 .pk-kit{ grid-area:k; display:flex; align-items:center; justify-content:center; width:46px; height:46px; background:var(--out); border:var(--stroke-firm) solid var(--out); border-radius:6px; }
 .pk-kit .pf-kit{ width:32px; flex:none; }
 .pk-id{ grid-area:i; display:flex; flex-direction:column; gap:3px; min-width:0; }
-.pk-n{ font:800 17px/1.05 var(--font-display); letter-spacing:.03em; text-transform:uppercase; color:var(--chalk); overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow-wrap:normal; word-break:normal; }
+.pk-n{ font:800 16px/1.05 var(--font-display); letter-spacing:.03em; text-transform:uppercase; color:var(--chalk); overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow-wrap:normal; word-break:normal; }
 .pk-sg{ font:700 12px/1 var(--font-display); letter-spacing:.2em; font-style:normal; color:var(--chalk-muted); }
 .pk-ovr{ grid-area:o; text-align:right; margin-top:10px; }
 .pk-ovr b{ display:block; font:800 28px/1 var(--font-display); color:var(--gold); font-variant-numeric:tabular-nums; }
