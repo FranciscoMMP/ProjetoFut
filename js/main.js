@@ -1,6 +1,7 @@
 import { instalarTransmissao } from './transmissao.js';
 import { Game } from './motor-campo.js';
-import { Central, Escolha, Uniformes, Liga, continuarCampeonato, novoCampeonato } from './campeonato.js';
+import { Central, Escolha, Uniformes, Liga, Clubes, continuarCampeonato, novoCampeonato } from './campeonato.js';
+import { miniCamisa } from './camisa.js';
 import { Painel } from './tatica.js';
 import { Som } from './audio.js';
 import { Online } from './online-lobby.js';
@@ -76,22 +77,30 @@ function openMenu() {
   const canResume = !tela && game.started && !(game.mode === 'match' && game.match.over);
   document.getElementById('m-cont').style.display = canResume ? '' : 'none';
   document.getElementById('m-cont-t').textContent = game.mode === 'train' ? 'Continuar treino' : 'Continuar partida';
-  ligaMenu(false);
+  ligaMenu(true);                              // o card do Brasileirão abre sempre com Continuar / Novo campeonato visíveis
   menuEl.classList.add('show');
 }
-/** Sub-opções do Campeonato Brasileiro no menu: Continuar (se houver save) e Novo (com aviso de perda do save). */
+/** Card do Brasileirão 2026 no menu: save (mini-camisa + posição), Continuar (se houver save) e Novo (com aviso de perda do save). */
 const $m = id => document.getElementById(id);
+const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function ligaMenu(aberto) {
   const r = Liga.resumoSalvo();
   $m('m-liga').setAttribute('aria-expanded', aberto ? 'true' : 'false');
-  $m('m-liga').closest('.mode').classList.toggle('aberto', aberto);
+  const card = $m('m-liga').closest('.mode');
+  card.classList.toggle('aberto', aberto); card.classList.toggle('tem-save', !!r);
   $m('m-liga-op').hidden = !aberto; $m('m-liga-aviso').hidden = true;
-  $m('m-liga-cont').hidden = !r; $m('m-liga-save').hidden = !r;
+  $m('m-liga-cont').hidden = !r; $m('m-liga-save').hidden = !r || !aberto;
+  $m('m-liga-vazio').hidden = !!r || !aberto;
   if (r) {
+    const fase = r.acabou ? 'Campeonato encerrado' : `Rodada ${r.rodada} de ${r.total}`;
     const txt = `${r.clube} · ${r.acabou ? 'campeonato encerrado' : 'rodada ' + r.rodada + ' de ' + r.total} · ${r.pts} ponto${r.pts === 1 ? '' : 's'}`;
-    $m('m-liga-info').textContent = txt; $m('m-liga-perde').textContent = txt;
-    $m('m-liga-save').textContent = 'Salvo: ' + txt;
-  }
+    $m('m-liga-info').textContent = fase; $m('m-liga-perde').textContent = txt;
+    // mini-camisa com o uniforme titular real do clube (Clubes.VIS, temporada 2026)
+    $m('m-liga-save').innerHTML =
+      `<div class="pf-save__kitbox">${miniCamisa(Clubes.visual(r.clube), r.clube)}</div>` +
+      `<div><div class="pf-save__club">${esc(r.clube)}</div>` +
+      `<div class="pf-save__meta">${fase} · ${r.pos}º lugar · ${r.pts} pt${r.pts === 1 ? '' : 's'}</div></div>`;
+  } else $m('m-liga-save').textContent = '';
 }
 function closeMenu() { game.menuOpen = telaAberta(); menuEl.classList.remove('show'); }
 document.getElementById('menu-btn').addEventListener('click', openMenu);
@@ -109,6 +118,14 @@ $m('m-liga-novo').addEventListener('click', () => {
 $m('m-liga-sim').addEventListener('click', () => { menuEl.classList.remove('show'); Online.ocultar(); novoCampeonato(); });
 $m('m-liga-nao').addEventListener('click', () => { $m('m-liga-aviso').hidden = true; });
 
+
+// ----- Modal "Como jogar" (menu): abre pelo botão do rodapé; fecha no X, no botão, fora da caixa ou com Esc -----
+const ajudaEl = $m('ajuda');
+function abrirAjuda() { ajudaEl.hidden = false; $m('ajuda-x').focus(); }
+function fecharAjuda() { if (ajudaEl.hidden) return; ajudaEl.hidden = true; $m('m-ajuda').focus(); }
+$m('m-ajuda').addEventListener('click', abrirAjuda);
+ajudaEl.addEventListener('click', e => { if (e.target.closest('[data-a="fechar-ajuda"]')) fecharAjuda(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') fecharAjuda(); });
 
 // ----- Áudio: efeitos 16 bits + torcida (destrava no 1º clique/toque); botões SOM: ON/OFF na transmissão e na Central -----
 Som.init();

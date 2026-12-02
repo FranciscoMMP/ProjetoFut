@@ -190,7 +190,9 @@ class TransmissaoMetodos {
     const rv = L ? { sg: L.op.sg, ...cor(L.op), nome: L.op.nome } : { sg: 'ADV', a: '#dc2626', b: '#f8fafc', nome: 'Adversário' };
     const [l, r] = this.fora ? [rv, eu] : [eu, rv], lEu = !this.fora;
     this.$('tv-ln').textContent = l.sg; this.$('tv-rn').textContent = r.sg;
-    for (const [id, t] of [['tv-ls', l], ['tv-rs', r]]) { const s = this.$(id); s.style.setProperty('--a', t.a); s.style.setProperty('--b', t.b); s.parentNode.style.setProperty('--tc', t.a); }   // --tc: brilho na cor do time atrás do nome
+    for (const [id, t] of [['tv-ls', l], ['tv-rs', r]]) { const s = this.$(id); s.style.setProperty('--a', t.a); s.style.setProperty('--b', t.b); const pn = s.parentNode; pn.style.setProperty('--tc', t.a);
+      pn.style.setProperty('--tf', Cores.lum(t.a) > 0.55 ? '#0A0F0C' : '#F8FAFC');                                        // texto legível sobre a cor do clube
+      pn.style.setProperty('--tb', Elenco.dist(t.a, t.b) > 90 ? t.b : '#F8FAFC'); }               // faixa lateral: 2ª cor da camisa (ou branco se for parecida)   // --tc: brilho na cor do time atrás do nome
     this.$('tv-l').title = l.nome; this.$('tv-r').title = r.nome;
     this.$('tv-l').className = 'tv-team home ' + (lEu ? 'me' : 'rv'); this.$('tv-r').className = 'tv-team away ' + (lEu ? 'rv' : 'me');
     this.$('h-l').textContent = L ? l.sg : (lEu ? 'MEU TIME' : 'ADVERSÁRIO'); this.$('h-r').textContent = L ? r.sg : (lEu ? 'ADVERSÁRIO' : 'MEU TIME');
@@ -405,9 +407,7 @@ class TransmissaoMetodos {
       const pr = document.createElement('div'); pr.className = 'prep';
       pr.innerHTML = '<span>Prepare-se · começa em <b class="cd">' + Math.ceil(CFG.BC_AUTO_DELAY) + '</b>s</span><i class="pbar"></i>';
       pr.querySelector('.pbar').style.setProperty('--d', CFG.BC_AUTO_DELAY + 's');
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'btn bc-play'; b.textContent = 'Entrar no lance';
-      b.addEventListener('click', () => this.startPlay());
-      row.append(pr, b); row.classList.add('live');
+      row.append(pr); row.classList.add('live');           // sem botão: o campo abre sozinho quando a contagem termina
     } else row.append(mm, tx);
     box.appendChild(row);
     while (box.children.length > 220) box.removeChild(box.firstChild);

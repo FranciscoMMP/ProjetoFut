@@ -1,130 +1,161 @@
 /* =============================================================================
-   TELAS — menu principal e painel de configurações de gameplay do Treino (tema "dia de jogo")
-     Menu: banner de estádio (gramado + holofotes + marcações de campo) e, abaixo, 3 modos em destaque com identidade própria
-           (Online = ciano/azul, Brasileirão = verde-campo + ouro, Amistoso = laranja/âmbar) e o Treino como faixa discreta.
-     Painel (#cfg): lateral no PC, folha inferior no celular. Abrir pausa o treino.
+   TELAS — tela inicial (hub), modal Como jogar e painel Treino & Ajustes (#cfg) · tema escuro de estádio (Passo 1/4)
+     Hub: hero em pixel art + selo DECISIVO, card Brasileirão 2026 (mini-camisa e posição do save), Online e Amistoso lado a lado e rodapé.
+     Painel (#cfg): lateral no PC, folha inferior no celular. Abrir pausa o treino. Marcação e ids intactos: só os tokens mudam.
    ============================================================================= */
 
-/* ===== Menu principal ===== */
+/* ===== Tokens escuros de estádio: tela inicial, modal Como jogar e painel Treino & Ajustes =====
+   Os componentes legados do painel (.sec, .ctl, .btn...) leem estes tokens, então herdam o tema sem mudar de marcação. */
+:is(#menu,.drawer,.pf-modal,#liga,#tatica,#online){
+  --bg:var(--pitch-900); --bg2:var(--pitch-800); --card:var(--board-green); --card2:var(--pitch-800); --card3:var(--pitch-800);
+  --line:var(--line-green); --line2:#3F7F58; --ink:var(--chalk); --mute:var(--chalk-muted); --soft:#DDE7E0;
+  --azul:var(--chalk); --azul2:var(--board-green); --grass-t:var(--mint-300); --gold-t:var(--gold); --red-t:#FCA5A5; --amber-t:#FCD34D;
+  --sky:var(--gold); --sky-t:var(--gold); --cyan:var(--emerald); --shadow:rgba(0,0,0,.5); --elev:var(--shadow-card);
+  --ctx:var(--gold); color:var(--chalk); font-family:var(--font-body);
+}
+#menu [hidden],.pf-modal[hidden]{display:none !important}
+.pf-ico{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:miter;stroke-linecap:square}
+
+/* ===== Tela inicial (hub) ===== */
 #menu{position:fixed;inset:0;z-index:20;display:none;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
-      background-color:var(--bg);background-image:var(--fundo);background-repeat:no-repeat}
-#menu.show{display:flex;flex-direction:column}
+      background-color:var(--pitch-900);background-image:var(--estadio);font-size:15px;line-height:21px;-webkit-font-smoothing:antialiased}
+#menu.show{display:block}
+.pf-title{min-height:100%;display:flex;flex-direction:column}
+.pf-pitch{display:block;width:100%;height:auto;image-rendering:pixelated}
+.pf-hero{position:relative}
+.pf-hero__frame{border-bottom:var(--stroke-firm) solid var(--out);background:var(--pitch-900)}
+.pf-hero__emblem{position:relative;margin:-24px var(--space-4) 0;z-index:1}
 
-/* Banner superior: estádio à noite sobre gramado cortado. Texto branco sobre azul-transmissão (alto contraste). */
-.mn-banner{position:relative;flex:0 0 auto;overflow:hidden;border-bottom:5px solid var(--gold);box-shadow:0 6px 0 rgba(15,23,42,.1);
-           padding:max(18px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 22px max(16px,env(safe-area-inset-left));
-           background-color:var(--verde-escuro);
-           background-image:radial-gradient(420px 220px at 12% -30%,rgba(255,255,255,.35),transparent 70%),
-                            radial-gradient(420px 220px at 88% -30%,rgba(255,255,255,.3),transparent 70%),
-                            linear-gradient(180deg,rgba(15,41,66,.9) 0,rgba(15,41,66,.55) 55%,rgba(15,41,66,.2) 100%),
-                            var(--gramado)}
-/* marcações de campo (círculo central + linha do meio) como textura sutil à direita */
-.mn-banner::before{content:"";position:absolute;right:max(2%,14px);top:50%;width:230px;height:230px;margin-top:-115px;border:4px solid rgba(255,255,255,.22);border-radius:50%;pointer-events:none}
-.mn-banner::after{content:"";position:absolute;right:calc(max(2%,14px) + 113px);top:0;bottom:0;width:4px;background:rgba(255,255,255,.22);pointer-events:none}
-.mn-banner-in{position:relative;z-index:1;width:min(1080px,100%);margin:0 auto}
-.mn-brand{display:flex;align-items:center;gap:16px}
-.mn-logo{width:60px;height:60px;flex:0 0 auto;stroke:#fff;stroke-width:1.7;fill:rgba(255,255,255,.12);filter:drop-shadow(0 3px 0 rgba(0,0,0,.3))}
-#menu h1{margin:0;font-family:var(--head);font-weight:700;font-size:38px;line-height:1;letter-spacing:.05em;text-transform:uppercase;color:#fff;text-shadow:0 3px 0 rgba(0,0,0,.28)}
-#menu h1 span{display:inline-block;margin-left:12px;color:#fde047;font-size:22px;letter-spacing:.22em;vertical-align:5px}
-#menu .sub{margin:8px 0 0;font-family:var(--head);font-weight:700;font-size:12px;color:#d6e4f0;letter-spacing:.2em;text-transform:uppercase}
+/* Selo DECISIVO */
+.pf-emblem{display:flex;align-items:stretch;box-shadow:var(--shadow-card);border-radius:var(--radius-sm);overflow:hidden;border:var(--stroke-firm) solid var(--out);width:max-content;max-width:100%}
+.pf-emblem__badge{display:grid;place-items:center;width:64px;background:var(--gold);color:var(--out)}
+.pf-emblem__badge .pf-ico{width:36px;height:36px;stroke-width:2.2}
+.pf-emblem__text{background:var(--board-warm);display:flex;align-items:center;min-width:0;border-bottom:4px solid var(--gold)}
+.pf-emblem__name{margin:0;font-family:var(--font-display);font-weight:800;font-style:italic;font-size:clamp(34px,10vw,48px);line-height:.9;letter-spacing:.01em;padding:12px 20px 10px 16px;color:var(--chalk);white-space:nowrap}
 
-.mn-wrap{width:min(1080px,100%);margin:0 auto;display:flex;flex-direction:column;gap:16px;padding:20px max(14px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+/* Botões de jogo: sombra dura que afunda */
+.pf-btn{appearance:none;display:flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:var(--tap-min);padding:0 var(--space-4);width:100%;
+        font-family:var(--font-display);font-weight:800;font-size:20px;letter-spacing:.06em;text-transform:uppercase;color:var(--out);background:var(--gold);
+        border:var(--stroke-firm) solid var(--out);border-radius:var(--radius-md);box-shadow:var(--shadow-press);cursor:pointer;text-decoration:none;white-space:nowrap;
+        transition:transform 60ms steps(1),box-shadow 60ms steps(1);-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.pf-btn:hover{filter:brightness(1.08)}
+.pf-btn:active{transform:translateY(4px);box-shadow:var(--shadow-pressed)}
+.pf-btn:focus-visible,.pf-btn-alt:focus-visible,.pf-foot__btn:focus-visible,.pf-resume:focus-visible,.pf-mode__head:focus-visible,.pf-modal__x:focus-visible{outline:3px solid var(--chalk);outline-offset:3px}
+.pf-btn small{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}   /* resumo do save: só para leitor de tela (o card já mostra rodada e posição) */
+.pf-btn--ice{background:var(--ice)}
+.pf-btn--amber{background:var(--amber-500)}
+.pf-btn--red{background:var(--red-card);color:var(--chalk)}
+.pf-btn[disabled]{opacity:.4;pointer-events:none}
+.pf-btn-alt{appearance:none;display:flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:44px;padding:0 var(--space-4);width:100%;white-space:nowrap;cursor:pointer;
+            font-family:var(--font-display);font-weight:700;font-size:16px;letter-spacing:.08em;text-transform:uppercase;color:var(--gold);background:rgba(11,25,18,.55);
+            border:var(--stroke-firm) solid var(--gold);border-radius:var(--radius-sm);box-shadow:0 3px 0 rgba(0,0,0,.45);-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.pf-btn-alt .pf-ico{width:18px;height:18px}
+.pf-btn-alt:hover{background:rgba(250,204,21,.12)}
+.pf-btn-alt:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.45)}
 
-/* Continuar (treino/partida pausados) */
-.mn-cont{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;cursor:pointer;text-align:left;color:var(--ink);
-         background:#fffbe6;border:0;border-radius:var(--r);box-shadow:inset 0 0 0 2px var(--gold),0 4px 0 #c99a06;font-family:var(--body);transition:transform .1s,box-shadow .1s}
-.mn-cont>svg{flex:0 0 auto;width:34px;height:34px;padding:8px;border-radius:50%;background:var(--gold);color:#2b1d00;fill:currentColor;stroke:none}
-.mn-cont b{display:block;font-family:var(--head);font-weight:700;font-size:17px;letter-spacing:.06em;text-transform:uppercase;color:var(--azul)}
-.mn-cont small{display:block;font-size:12.5px;color:var(--soft)}
-.mn-cont:active{transform:translateY(3px);box-shadow:inset 0 0 0 2px var(--gold),0 1px 0 #c99a06}
+/* Continuar treino/partida pausados (só aparece quando há algo a retomar) */
+.pf-resume{appearance:none;display:flex;align-items:center;gap:var(--space-3);width:100%;min-height:var(--tap-min);padding:var(--space-2) var(--space-4);cursor:pointer;text-align:left;
+           color:var(--chalk);background:var(--board-warm);border:var(--stroke-firm) solid var(--gold);border-radius:var(--radius-md);box-shadow:var(--shadow-press);touch-action:manipulation}
+.pf-resume .pf-ico{width:34px;height:34px;padding:7px;background:var(--gold);color:var(--out);fill:currentColor;stroke:none}
+.pf-resume b{display:block;font-family:var(--font-display);font-weight:800;font-size:20px;letter-spacing:.06em;text-transform:uppercase}
+.pf-resume small{display:block;font-size:12.5px;color:var(--chalk-muted)}
+.pf-resume:active{transform:translateY(4px);box-shadow:var(--shadow-pressed)}
 
-/* Cards de modo: cartão branco tingido pela cor do modo, faixa grossa no topo, ícone, chips e chamada */
-.mn-modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:stretch}
-.mn-modes:has(.mode.aberto){align-items:start}        /* sub-opções do Brasileirão abertas: os outros cards não esticam */
-.mode{--mc:var(--grass2);--mt:var(--grass-t);position:relative;display:flex;flex-direction:column;min-width:0;border-radius:14px;
-      background:linear-gradient(180deg,color-mix(in srgb,var(--mc) 13%,#fff) 0,#fff 62%);
-      border:2px solid color-mix(in srgb,var(--mc) 35%,var(--line));
-      box-shadow:inset 0 8px 0 var(--mc),0 5px 0 rgba(15,23,42,.1);
-      transition:transform .18s ease,box-shadow .18s ease,border-color .18s}
-.md-online{--mc:#0891b2;--mt:#0e7490}
-.md-liga{--mc:#16a34a;--mt:#166534}
-.md-amistoso{--mc:#f97316;--mt:#c2410c}
-.mode-main{flex:1 1 auto;display:flex;flex-direction:column;align-items:flex-start;gap:6px;width:100%;padding:24px 18px 16px;cursor:pointer;text-align:left;
-           background:transparent;border:0;color:var(--ink);font-family:var(--body);border-radius:14px}
-.mode-ico{display:grid;place-items:center;width:48px;height:48px;border-radius:12px;font-size:24px;color:#fff;margin-bottom:4px;
-          background:var(--mc);box-shadow:0 3px 0 color-mix(in srgb,var(--mc) 60%,#000)}
-.mode-ico svg.i{width:26px;height:26px;stroke-width:1.9}
-.mode-eb{font-family:var(--head);font-weight:700;font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--mt)}
-.mode-tt{font-family:var(--head);font-weight:700;font-size:31px;line-height:1;letter-spacing:.04em;text-transform:uppercase;color:var(--azul)}
-.mode-sub{font-family:var(--head);font-weight:700;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--soft)}
-.mode-desc{font-size:13px;line-height:1.5;color:var(--mute);margin-top:2px}
-.mode-chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px}
-.mode-chips i{font-style:normal;font-family:var(--head);font-weight:700;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;padding:2px 9px;border-radius:999px;
-              color:var(--mt);background:color-mix(in srgb,var(--mc) 12%,#fff);border:1.5px solid color-mix(in srgb,var(--mc) 45%,#fff)}
-.mode-save{font-size:12px;font-weight:700;color:#6b4500;padding:5px 9px;border-radius:var(--r-sm);background:#fef9c3;border:1.5px solid var(--gold);margin-top:4px}
-.mode-save[hidden]{display:none}
-.mode-cta{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;margin-top:auto;padding-top:12px;border-top:2px solid color-mix(in srgb,var(--mc) 22%,var(--line));
-          font-family:var(--head);font-weight:700;font-size:14px;letter-spacing:.12em;text-transform:uppercase;color:var(--mt)}
-.mode-cta svg.i{transition:transform .18s ease}
-.mode-desc+.mode-chips,.mode-chips+.mode-save{margin-bottom:2px}
-.mode-main:active{transform:translateY(3px)}
-.mode.aberto{border-color:var(--gold);box-shadow:inset 0 8px 0 var(--mc),0 0 0 3px rgba(234,179,8,.4),0 5px 0 rgba(15,23,42,.1)}
-.mode.aberto .mode-cta svg.i{transform:rotate(90deg)}
-@media (hover:hover){
-  .mode:hover{transform:translateY(-5px);border-color:var(--mc);box-shadow:inset 0 8px 0 var(--mc),0 9px 0 rgba(15,23,42,.1),0 20px 28px -16px color-mix(in srgb,var(--mc) 65%,transparent)}
-  .mode:hover .mode-cta svg.i{transform:translateX(4px)}
-  .mode.aberto:hover .mode-cta svg.i{transform:rotate(90deg)}
+/* Cards de modo */
+.pf-title__modes{display:flex;flex-direction:column;gap:var(--space-4);padding:var(--space-5) var(--space-4) var(--space-4)}
+.pf-mode{position:relative;display:flex;flex-direction:column;gap:var(--space-3);padding:var(--space-4);min-width:0;
+         border:var(--stroke-firm) solid var(--mode,var(--line-green));border-radius:var(--radius-lg);background:var(--board-green);box-shadow:var(--shadow-card)}
+.pf-mode__head{display:flex;align-items:center;gap:var(--space-2);color:var(--mode,var(--chalk));margin:0}
+.pf-mode__head .pf-ico{width:28px;height:28px}
+.pf-mode__title{margin:0;font:800 28px/1 var(--font-display);letter-spacing:.02em;text-transform:uppercase}
+.pf-mode__title small{font-size:1em;color:var(--chalk)}
+.pf-mode__copy{margin:0;color:var(--chalk-muted);max-width:34ch}
+.pf-mode--online .pf-btn,.pf-mode--friendly .pf-btn{margin-top:auto}
+.pf-mode--online{--mode:var(--ice);background:var(--board-warm)}
+.pf-mode--friendly{--mode:var(--amber-500);background:var(--board-green)}
+/* Brasileirão: cabeçalho dourado de ponta a ponta (é o botão que recolhe/expande as ações) */
+.pf-mode--league{--mode:var(--gold);background:var(--grass-700);padding-top:0;overflow:hidden}
+.pf-mode--league .pf-mode__head{appearance:none;width:calc(100% + 2 * var(--space-4));margin:0 calc(-1 * var(--space-4));padding:var(--space-3) var(--space-4);min-height:48px;
+  background:var(--gold);color:var(--out);border:0;border-bottom:var(--stroke-firm) solid var(--out);cursor:pointer;text-align:left;touch-action:manipulation}
+.pf-mode--league .pf-mode__title small{color:var(--out)}
+.pf-mode__chev{margin-left:auto;width:22px !important;height:22px !important;transition:transform .18s ease}
+.pf-mode--league .pf-mode__head[aria-expanded="false"] .pf-mode__chev{transform:rotate(-90deg)}
+.pf-save{display:grid;grid-template-columns:auto 1fr;gap:var(--space-3) var(--space-4);align-items:center;background:var(--pitch-900);border:var(--stroke-firm) solid var(--out);border-radius:var(--radius-sm);padding:var(--space-3)}
+.pf-save__kitbox{width:72px;height:72px;display:grid;place-items:center;background:var(--pitch-800);border-radius:var(--radius-sm);border:var(--stroke-firm) solid var(--line-green)}
+.pf-save__club{font:800 26px/1 var(--font-display);letter-spacing:.02em;text-transform:uppercase;overflow-wrap:anywhere}
+.pf-save__meta{margin-top:4px;font:700 13px/16px var(--font-display);letter-spacing:.12em;color:var(--gold);text-transform:uppercase}
+.pf-mode__actions{display:flex;flex-direction:column;align-items:stretch;gap:var(--space-3)}
+/* sem save: "Novo campeonato" vira o botão principal */
+.pf-mode--league:not(.tem-save) #m-liga-novo{min-height:var(--tap-min);font-weight:800;font-size:20px;letter-spacing:.06em;color:var(--out);background:var(--gold);border-color:var(--out);border-radius:var(--radius-md);box-shadow:var(--shadow-press)}
+.pf-mode--league:not(.tem-save) #m-liga-novo:active{box-shadow:var(--shadow-pressed);transform:translateY(4px)}
+.pf-mode--league:not(.tem-save) #m-liga-novo .pf-ico{width:22px;height:22px;stroke-width:2.5}
+.pf-aviso{padding:var(--space-3);background:#2A1212;border:var(--stroke-firm) solid var(--red-card);border-radius:var(--radius-sm)}
+.pf-aviso p{margin:0 0 var(--space-3);font-size:14px;line-height:1.45;color:var(--chalk)}
+.pf-aviso p b{color:#FCA5A5;font-family:var(--font-display);font-size:16px;letter-spacing:.06em;text-transform:uppercase}
+.pf-aviso__bt{display:flex;flex-direction:column;gap:var(--space-2)}
+.pf-aviso .pf-btn{font-size:17px;min-height:48px}
+
+/* Mini-camisa (pixel art, cores reais do clube): contorno claro para não sumir sobre o fundo escuro */
+.pf-kit{width:56px;height:auto;display:block;image-rendering:pixelated;
+        filter:drop-shadow(1px 0 0 rgba(248,250,252,.7)) drop-shadow(-1px 0 0 rgba(248,250,252,.7)) drop-shadow(0 1px 0 rgba(248,250,252,.7)) drop-shadow(0 -1px 0 rgba(248,250,252,.7))}
+.pf-kit rect{shape-rendering:crispEdges}
+
+/* Faixa secundária (rodapé) */
+.pf-title__foot{margin-top:auto;padding:var(--space-3) var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom));border-top:var(--stroke-firm) solid var(--out);background:var(--board-green)}
+.pf-foot{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-2)}
+.pf-foot__btn{appearance:none;display:flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:48px;padding:0 var(--space-3);background:var(--pitch-800);color:var(--chalk);
+              border:var(--stroke-firm) solid var(--line-green);border-radius:var(--radius-sm);box-shadow:0 3px 0 rgba(0,0,0,.45);cursor:pointer;
+              font:700 15px/1 var(--font-display);letter-spacing:.08em;text-transform:uppercase;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.pf-foot__btn .pf-ico{width:20px;height:20px;color:var(--chalk-muted)}
+.pf-foot__btn:hover{border-color:var(--chalk-muted)}
+.pf-foot__btn:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.45)}
+.pf-ver{grid-column:1 / -1;text-align:center;font:600 12px/16px var(--font-body);color:var(--chalk-muted);opacity:.8;padding-top:var(--space-1)}
+
+@media (min-width:560px){
+  .pf-emblem__name{font-size:60px}
+  .pf-title__modes{display:grid;grid-template-columns:1fr 1fr}
+  .pf-title__modes>.pf-resume,.pf-mode--league{grid-column:1 / -1}
+  .pf-mode__copy{min-height:42px}
+  /* Brasileirão em linha: grid de 2 colunas (Continuar | Novo); o aviso de apagar save ocupa sempre a linha inteira de baixo */
+  .pf-mode--league .pf-mode__actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:stretch;gap:var(--space-4)}   /* 1:1 e mesmo gap dos cards Online | Amistoso: o vão fica alinhado */
+  .pf-mode--league .pf-mode__actions>.pf-btn,.pf-mode--league .pf-mode__actions>.pf-btn-alt{width:100%;min-width:0}
+  .pf-mode--league .pf-mode__actions>.pf-btn-alt,.pf-mode--league:not(.tem-save) #m-liga-novo{min-height:var(--tap-min);padding:0 var(--space-3);letter-spacing:.05em}
+  .pf-mode--league .pf-mode__actions>.pf-aviso{grid-column:1 / -1}
+  .pf-mode--league:not(.tem-save) .pf-mode__actions{grid-template-columns:minmax(0,1fr)}
+  .pf-aviso__bt{flex-direction:row}
 }
-
-/* Sub-opções do Brasileirão (continuar / novo) e aviso de perda do save, dentro do card */
-.msub{margin:0 14px 14px;padding:10px;border-radius:var(--r);background:var(--card3);border:2px solid var(--line)}
-.msub[hidden],.maviso[hidden],#menu .mbtn[hidden]{display:none}
-.mbtn{display:block;width:100%;text-align:left;margin:0 0 8px;padding:10px 12px 10px 14px;cursor:pointer;color:var(--ink);font-family:var(--body);
-      background:#fff;border:0;border-left:8px solid var(--grass2);border-radius:var(--r-sm);box-shadow:inset 0 0 0 2px var(--line),0 3px 0 rgba(15,23,42,.1);transition:transform .1s,box-shadow .1s}
-.mbtn:last-of-type{margin-bottom:0}
-.mbtn:active{transform:translateY(2px);box-shadow:inset 0 0 0 2px var(--line),0 1px 0 rgba(15,23,42,.1)}
-.mbtn b{display:block;font-family:var(--head);font-weight:700;font-size:15.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--azul)}
-.mbtn span{display:block;font-size:12px;color:var(--mute);margin-top:2px;line-height:1.4}
-#m-liga-cont{border-left-color:var(--gold)}
-.maviso{margin:8px 0 0;padding:10px 12px;background:#fef2f2;border:2px solid var(--red);border-radius:var(--r-sm)}
-.maviso p{margin:0 0 10px;font-size:13px;line-height:1.5;color:var(--ink)}
-.maviso p b{color:var(--red-t);font-family:var(--head);letter-spacing:.06em;text-transform:uppercase}
-.maviso-bt{display:flex;gap:8px;flex-wrap:wrap}
-@media (hover:hover){ .mbtn:hover{box-shadow:inset 0 0 0 2px var(--sky),0 3px 0 rgba(15,23,42,.1)} }
-
-/* Treino: faixa secundária (menos destaque que os 3 modos) */
-.mn-treino{display:flex;align-items:center;gap:12px;width:100%;padding:11px 14px;cursor:pointer;text-align:left;color:var(--ink);font-family:var(--body);
-           background:rgba(255,255,255,.7);border:2px dashed var(--line2);border-radius:var(--r);transition:border-color .15s,background .15s,transform .1s}
-.mn-treino .mode-ico{--mc:#64748b;width:36px;height:36px;border-radius:9px;margin:0;font-size:18px;box-shadow:0 2px 0 rgba(15,23,42,.25)}
-.mn-treino .mode-ico svg.i{width:19px;height:19px}
-.mn-tr-txt{flex:1 1 auto;min-width:0}
-.mn-tr-txt b{display:block;font-family:var(--head);font-weight:700;font-size:15px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft)}
-.mn-tr-txt small{display:block;font-size:12px;color:var(--mute);line-height:1.4}
-.mn-tr-go{flex:0 0 auto;color:var(--mute);font-size:18px;transition:transform .18s ease}
-.mn-treino:active{transform:translateY(2px)}
-@media (hover:hover){ .mn-treino:hover{border-style:solid;border-color:var(--sky);background:#fff} .mn-treino:hover .mn-tr-go{transform:translateX(3px);color:var(--ink)} }
-
-.mn-help{background:#fff;border:2px solid var(--line);border-radius:var(--r);padding:10px 14px;font-size:13px;color:var(--soft);line-height:1.55;box-shadow:var(--elev)}
-.mn-help summary{cursor:pointer;font-family:var(--head);font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--azul);font-size:13px}
-.mn-help ul{margin:8px 0 2px;padding-left:18px}
-.mn-help li{margin:4px 0}
-.mn-help b{color:var(--ink)}
-#menu .foot{font-size:11.5px;color:var(--mute);text-align:center}
-
-@media (max-width:900px){ .mn-modes{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px} .mode-main{padding:22px 14px 14px} .mode-tt{font-size:25px} .mode-desc{font-size:12.5px} }
-/* Celular: cards empilhados e mais compactos (ícone ao lado do título) */
-@media (max-width:760px){
-  .mn-modes{grid-template-columns:minmax(0,1fr);gap:12px}
-  .mode-main{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"ico eb" "ico tt" "sub sub" "desc desc" "chips chips" "save save" "cta cta";
-             column-gap:12px;row-gap:4px;padding:20px 14px 12px}
-  .mode-ico{grid-area:ico;margin:0;align-self:center}
-  .mode-eb{grid-area:eb;align-self:end}.mode-tt{grid-area:tt;font-size:24px}.mode-sub{grid-area:sub;margin-top:4px}.mode-desc{grid-area:desc}
-  .mode-chips{grid-area:chips}.mode-save{grid-area:save}.mode-cta{grid-area:cta;padding-top:10px;margin-top:6px}
-  .mn-brand{gap:10px}.mn-logo{width:46px;height:46px}
-  .mn-banner{padding-bottom:16px}.mn-banner::before{width:150px;height:150px;margin-top:-75px;right:-30px}.mn-banner::after{right:45px}
-  #menu h1{font-size:27px}#menu h1 span{display:block;margin:4px 0 0;font-size:16px;vertical-align:0}
+@media (min-width:980px){
+  .pf-title{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);grid-template-rows:1fr auto;max-width:1240px;margin:0 auto;padding:var(--space-6);gap:0 var(--space-6);align-content:center}
+  .pf-hero{grid-row:1;align-self:center}
+  .pf-hero__frame{border:var(--stroke-firm) solid var(--out);border-radius:var(--radius-lg);overflow:hidden;box-shadow:var(--shadow-card)}
+  .pf-hero__emblem{margin:-44px var(--space-5) 0}
+  .pf-emblem__name{font-size:72px}
+  .pf-title__modes{padding:0;align-self:center}
+  .pf-mode{padding:var(--space-5)}
+  .pf-mode--league{padding-top:0}
+  .pf-mode--league .pf-mode__head{width:calc(100% + 2 * var(--space-5));margin:0 calc(-1 * var(--space-5));padding:var(--space-3) var(--space-5)}
+  .pf-title__foot{grid-column:1 / -1;margin-top:var(--space-6);border:var(--stroke-firm) solid var(--out);border-radius:var(--radius-lg)}
+  .pf-foot{grid-template-columns:1fr 1fr auto;align-items:center}
+  .pf-ver{grid-column:auto;padding:0 var(--space-3)}
 }
-@media (max-width:380px){ .mode-desc{display:none} .mode-chips i{font-size:9.5px} }
+@media (max-width:480px){ .pf-mode--league .pf-mode__title{font-size:25px;white-space:nowrap} .pf-save__meta{letter-spacing:.06em} }
+@media (max-width:380px){ .pf-save{grid-template-columns:1fr} .pf-save__kitbox{width:64px;height:64px} .pf-mode__title{font-size:25px} }
+
+/* ===== Modal "Como jogar" ===== */
+.pf-modal{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;padding:max(var(--space-3),env(safe-area-inset-top)) max(var(--space-3),env(safe-area-inset-right)) max(var(--space-3),env(safe-area-inset-bottom)) max(var(--space-3),env(safe-area-inset-left))}
+.pf-modal__scrim{position:absolute;inset:0;background:rgba(5,12,8,.78)}
+.pf-modal__box{position:relative;display:flex;flex-direction:column;width:min(600px,100%);max-height:100%;background:var(--board-green);border:var(--stroke-firm) solid var(--gold);border-radius:var(--radius-lg);box-shadow:var(--shadow-card);overflow:hidden}
+.pf-modal__head{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);padding:var(--space-3) var(--space-4);background:var(--gold);color:var(--out);border-bottom:var(--stroke-firm) solid var(--out)}
+.pf-modal__head h3{margin:0;font:800 26px/1 var(--font-display);letter-spacing:.04em;text-transform:uppercase}
+.pf-modal__x{appearance:none;display:grid;place-items:center;width:44px;height:44px;padding:0;cursor:pointer;color:var(--out);background:rgba(10,15,12,.1);border:var(--stroke-firm) solid var(--out);border-radius:var(--radius-sm);box-shadow:0 3px 0 rgba(0,0,0,.45);touch-action:manipulation}
+.pf-modal__x .pf-ico{width:20px;height:20px;stroke-width:2.5}
+.pf-modal__x:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.45)}
+.pf-modal__body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:var(--space-3) var(--space-4)}
+.pf-modal__foot{flex:0 0 auto;padding:var(--space-3) var(--space-4);border-top:var(--stroke-firm) solid var(--line-green);background:var(--pitch-800)}
+.pf-how{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--space-2);counter-reset:how}
+.pf-how li{position:relative;counter-increment:how;padding:var(--space-2) var(--space-3) var(--space-2) 46px;font-size:14px;line-height:1.5;color:var(--soft);background:var(--pitch-800);border:var(--stroke-firm) solid var(--line-green);border-radius:var(--radius-sm)}
+.pf-how li::before{content:counter(how);position:absolute;left:var(--space-2);top:var(--space-2);display:grid;place-items:center;width:26px;height:26px;font:800 15px/1 var(--font-display);color:var(--out);background:var(--gold);border-radius:var(--radius-sm)}
+.pf-how b{color:var(--chalk)}
 
 /* ===== Painel de configurações de gameplay (Treino) ===== */
 .drawer{position:fixed;inset:0;z-index:18;visibility:hidden;pointer-events:none;transition:visibility 0s linear .3s}
@@ -228,4 +259,60 @@ select:focus{outline:none;border-color:var(--sky);box-shadow:0 0 0 3px rgba(2,13
   .dr-head h3{font-size:18px}
   .grid{grid-template-columns:minmax(0,1fr)}
   .dr-foot .btn{padding:10px 10px;font-size:12.5px}
+}
+
+/* ===== Painel Treino & Ajustes (#cfg): tema escuro de estádio =====
+   Mesmos seletores do painel claro; aqui só trocamos o que estava fixo em branco/azul. Vem depois das regras base de propósito. */
+.dr-scrim{background:rgba(5,12,8,.78)}
+.dr-panel{background-color:var(--pitch-900);background-image:var(--estadio);border-left:var(--stroke-firm) solid var(--gold);box-shadow:-10px 0 0 rgba(0,0,0,.45)}
+.dr-head{background:var(--gold);background-image:none;color:var(--out);border-bottom:var(--stroke-firm) solid var(--out)}
+.dr-head h3{color:var(--out);font-weight:800;font-size:26px;letter-spacing:.04em}
+.dr-eyebrow{color:var(--out)}
+.dr-eyebrow i,.dr-eyebrow i::after{background:var(--out);box-shadow:5px 0 0 var(--out)}
+.dr-x{color:var(--out);background:rgba(10,15,12,.1);box-shadow:0 3px 0 rgba(0,0,0,.45);border:var(--stroke-firm) solid var(--out);width:44px;height:44px}
+.dr-x:hover{background:rgba(10,15,12,.2)}
+.dr-foot{background:var(--board-green);border-top:var(--stroke-firm) solid var(--line-green)}
+.drawer .btn{min-height:44px;color:var(--out);background:var(--gold);border:var(--stroke-firm) solid var(--out);box-shadow:var(--shadow-press);font-family:var(--font-display);font-weight:800;font-size:16px;letter-spacing:.06em}
+.drawer .btn:active{transform:translateY(4px);box-shadow:var(--shadow-pressed)}
+.drawer .btn.alt{color:var(--gold);background:rgba(11,25,18,.55);border-color:var(--gold);box-shadow:0 3px 0 rgba(0,0,0,.45)}
+.drawer .btn.alt:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.45)}
+.drawer .btn.sm{font-size:14px}
+.sec{background:var(--board-green);border-color:var(--line-green);box-shadow:var(--shadow-card)}
+.sec h4{border-left-color:var(--gold);color:var(--chalk);font-weight:800;font-size:15px}
+.sec-amistoso h4{border-left-color:var(--amber-500)}
+.sec-sessao{background:linear-gradient(180deg,var(--grass-700),var(--board-green) 75%)}
+.tr-st div{background:var(--pitch-800);border-color:var(--line-green);box-shadow:0 2px 0 rgba(0,0,0,.45)}
+.tr-st b{color:var(--chalk)}
+.tr-st .ok{border-color:var(--field-green);background:var(--grass-700)}
+.tr-st .ok b{color:var(--mint-300)}
+.tr-pt li i{background:var(--field-green)}
+input[type=range]::-webkit-slider-runnable-track{background:linear-gradient(90deg,var(--grass-600) 0,var(--field-green) var(--v,50%),#2A3B33 var(--v,50%))}
+input[type=range]::-moz-range-track{background:#2A3B33}
+input[type=range]::-moz-range-progress{background:var(--field-green)}
+input[type=range]::-webkit-slider-thumb{background:var(--gold);border:3px solid var(--out);box-shadow:0 2px 0 rgba(0,0,0,.45)}
+input[type=range]::-moz-range-thumb{background:var(--gold);border:3px solid var(--out);box-shadow:0 2px 0 rgba(0,0,0,.45)}
+select{background:var(--pitch-800);color:var(--chalk);border-color:var(--line-green)}
+select:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(250,204,21,.25)}
+.chip-btn{background:var(--pitch-800);color:var(--chalk-muted);box-shadow:inset 0 0 0 2px var(--line-green),0 2px 0 rgba(0,0,0,.45)}
+.chip-btn:hover{color:var(--chalk);box-shadow:inset 0 0 0 2px var(--gold),0 2px 0 rgba(0,0,0,.45)}
+.tr-chip{background:var(--pitch-800);border-color:var(--line-green);color:var(--soft)}
+.tr-chip.on{color:var(--chalk);background:var(--grass-700);border-color:var(--field-green)}
+.tr-chip.on::before{background:var(--field-green);border-color:var(--field-green);box-shadow:inset 0 0 0 2px var(--grass-700)}
+.tr-chip.tut.on{background:rgba(250,204,21,.16);border-color:var(--gold)}
+.tr-chip.tut.on::before{background:var(--gold);border-color:var(--gold);box-shadow:inset 0 0 0 2px #2b2a0c}
+@media (hover:hover){ .tr-chip:not(.on):hover{border-color:var(--gold);color:var(--chalk)} }
+.tr-desc{background:var(--pitch-800);border-color:var(--line-green);color:var(--soft)}
+.tr-desc b{color:var(--gold)}
+.tgl span{background:#3A4A41;box-shadow:inset 0 2px 0 rgba(0,0,0,.35)}
+.tgl span::after{background:var(--chalk);box-shadow:0 2px 0 rgba(0,0,0,.45)}
+.tgl input:checked+span{background:var(--field-green)}
+.bal-row{background:var(--pitch-800);border-color:var(--line-green)}
+.bal-row b{color:var(--chalk)}
+.drawer .seg{background:var(--pitch-800);box-shadow:inset 0 0 0 2px var(--line-green),0 3px 0 rgba(0,0,0,.45)}
+.drawer .seg button{color:var(--chalk-muted)}
+.drawer .seg button.on{background:var(--gold);color:var(--out)}
+@media (max-width:640px){
+  .dr-panel{border-left:0;border-top:var(--stroke-firm) solid var(--gold);box-shadow:0 -8px 0 rgba(0,0,0,.45)}
+  .dr-head::before{background:rgba(10,15,12,.45)}
+  .dr-head h3{font-size:22px}
 }

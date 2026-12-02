@@ -3,6 +3,7 @@ import { Rnd, Gen } from './motor-campo.js';
 import { Som } from './audio.js';
 import { game, openMenu } from './main.js';
 import { Tatica, Painel } from './tatica.js';
+import { miniCamisa } from './camisa.js';
 
 /* =============================================================================
    MODO CAMPEONATO BRASILEIRO SÉRIE A (OFFLINE, 38 RODADAS)
@@ -318,11 +319,16 @@ const Liga = {
     try {
       const o = JSON.parse(localStorage.getItem(this.KEY) || 'null');
       if (!o || o.v !== 1 || !Array.isArray(o.fx) || !Array.isArray(o.nomes) || !o.nomes[o.user]) return null;
-      let pts = 0;
-      for (const r of o.fx) for (const f of r) if (f.hg !== null && (f.h === o.user || f.a === o.user)) {
-        const [g, c] = f.h === o.user ? [f.hg, f.ag] : [f.ag, f.hg]; pts += g > c ? 3 : g === c ? 1 : 0;
+      // Classificação geral (mesmos critérios de tabela(): pontos, vitórias, saldo, gols pró, nome) para mostrar a posição no menu
+      const t = o.nomes.map((nome, i) => ({ i, nome, P: 0, V: 0, GP: 0, GC: 0 }));
+      for (const r of o.fx) for (const f of r) if (f.hg !== null) {
+        const H = t[f.h], A = t[f.a];
+        H.GP += f.hg; H.GC += f.ag; A.GP += f.ag; A.GC += f.hg;
+        if (f.hg > f.ag) { H.V++; H.P += 3; } else if (f.hg < f.ag) { A.V++; A.P += 3; } else { H.P++; A.P++; }
       }
-      return { clube: o.nomes[o.user], rodada: Math.min(o.round + 1, o.fx.length), total: o.fx.length, pts, acabou: o.round >= o.fx.length };
+      t.sort((u, v) => v.P - u.P || v.V - u.V || (v.GP - v.GC) - (u.GP - u.GC) || v.GP - u.GP || u.nome.localeCompare(v.nome, 'pt-BR'));
+      const pts = t.find(x => x.i === o.user).P, pos = t.findIndex(x => x.i === o.user) + 1;
+      return { clube: o.nomes[o.user], rodada: Math.min(o.round + 1, o.fx.length), total: o.fx.length, pts, pos, acabou: o.round >= o.fx.length };
     } catch (_) { return null; }
   },
   get total() { return this.S.fx.length; },
@@ -390,6 +396,7 @@ const Liga = {
    ============================================================================= */
 const $id = id => document.getElementById(id);
 const esc = Clubes.esc;
+const kit = (v, cls = '') => miniCamisa(v).replace('class="pf-kit"', `class="pf-kit ${cls}"`);   // mini-camisa pixel art do clube (cores reais)
 const strip = v => `<i class="strip2" style="--a:${v.a};--b:${v.b}"></i>`;
 const nomeDe = i => `<span class="full">${esc(Liga.L[i].nome)}</span><span class="sg">${esc(Liga.L[i].sg)}</span>`;
 
@@ -403,17 +410,18 @@ const Escolha = {
   mostrar() {
     this.abrir(); this.sel = null; this.go.disabled = true; this.info.textContent = 'Toque em um clube para escolher';
     const ordem = Liga.L.slice().sort((a, b) => b.ovr - a.ovr);
-    this.body.innerHTML = `<div class="pk-grid">${ordem.map(L => `
-      <button type="button" class="pk-card" data-i="${L.idx}" style="--a:${L.vis.a};--b:${L.vis.b}">
-        ${strip(L.vis)}
-        <span class="pk-n">${esc(L.nome)}</span><span class="pk-sg">${esc(L.sg)}</span>
+    this.body.innerHTML = `<div class="pk-grid">${ordem.map((L, k) => `
+      <button type="button" class="pk-card" data-i="${L.idx}" style="--a:${L.vis.a};--b:${L.vis.b};--i:${k}" aria-pressed="false">
+        <span class="pk-rank">${k + 1}º</span>
+        <span class="pk-kit">${kit(L.vis, '')}</span>
+        <span class="pk-id"><b class="pk-n">${esc(L.nome)}</b><i class="pk-sg">${esc(L.sg)}</i></span>
         <span class="pk-ovr"><b>${L.ovr.toFixed(1)}</b><small>OVR</small></span>
-        <span class="pk-st">ATAQUE <b>${Math.round(L.ataque)}</b> · DEFESA <b>${Math.round(L.defesa)}</b></span>
+        <span class="pk-st"><span>Ataque <b>${Math.round(L.ataque)}</b></span><span>Defesa <b>${Math.round(L.defesa)}</b></span></span>
       </button>`).join('')}</div>`;
   },
   escolher(i) {
     this.sel = i; const L = Liga.L[i], craque = L.tit.slice().sort((a, b) => b.ovr - a.ovr)[0];
-    for (const b of this.body.querySelectorAll('.pk-card')) b.classList.toggle('on', +b.dataset.i === i);
+    for (const b of this.body.querySelectorAll('.pk-card')) { const on = +b.dataset.i === i; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
     this.info.innerHTML = `<b>${esc(L.nome)}</b> · OVR ${L.ovr.toFixed(1)} · craque ${esc(craque.nome)} (${craque.ovr})`;
     this.go.disabled = false;
   },
@@ -460,86 +468,107 @@ const Central = {
     Uniformes.abrir(fx);                                                                              // antes de cada partida: escolher os uniformes
   },
   simular() { if (this.emAndamento() || Liga.acabou) return; Liga.simularUsuario(); this.mostrar(); },
-  reiniciar(btn) {
-    if (this.armado) {
-      clearTimeout(this.armado); this.armado = null;
-      Liga.reiniciar(); game.sairLiga(); game.started = false; game.newMatch(); this.ocultar(); Escolha.mostrar(); return;
-    }
-    btn.textContent = 'Toque de novo para apagar o campeonato'; btn.classList.add('danger');
-    this.armado = setTimeout(() => { this.armado = null; btn.textContent = 'Reiniciar campeonato'; btn.classList.remove('danger'); }, 4000);
-  },
 
+  /* ----- Desenho (Etapa 2: tema de estádio; classes pf-* em css/liga.css). Os cliques usam data-a (play, sim, menu, tat, reset, prev, next). ----- */
   render() {
     const S = Liga.S, me = Liga.L[S.user], tab = Liga.tabela(), pos = i => tab.findIndex(t => t.i === i) + 1;
-    const fx = Liga.jogoDoUsuario(), and = this.emAndamento(), fim = Liga.acabou, rodada = fim ? Liga.total : S.round + 1;
-    let h = `<div class="lg-wrap">
-      <header class="lg-head" style="--ca:${me.vis.a};--cb:${me.vis.b}">
-        <div class="lg-id"><i class="strip2 camisa-g" style="--a:${me.vis.a};--b:${me.vis.b}"></i><div><span class="lg-eyebrow">${esc(Dados.json.campeonato || 'Campeonato')}</span><b class="lg-club">${esc(me.nome)}</b></div></div>
-        <div class="lg-round"><span>${fim ? 'ENCERRADO' : 'RODADA'}</span><b>${fim ? Liga.total + '/' + Liga.total : rodada + '/' + Liga.total}</b></div>
-        <div class="lg-actions">
-          <button type="button" class="btn alt sm som-btn" aria-pressed="true">SOM: ON</button>
-          <button type="button" class="btn alt sm" data-a="menu">Menu</button>
-          <button type="button" class="btn alt sm" data-a="tat">Tática</button>
-          ${fim ? '' : `<button type="button" class="btn lg-play" data-a="play">${and ? 'Retomar partida' : 'Jogar partida'}</button>`}
-        </div>
-      </header>`;
-    if (fim) h += this.final(tab, pos);
-    // Abas: Próximo jogo & rodada | Classificação | Elenco & tática (mesmos cards de antes, só reorganizados)
-    const ic = d => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
-    const abas = [['jogo', fx ? '<span class="t-l">Próximo jogo &amp; rodada</span><span class="t-s">Jogo</span>' : 'Rodada', ic('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>')],
-                  ['tab', '<span class="t-l">Classificação</span><span class="t-s">Tabela</span>', ic('<path d="M8 4h8v5a4 4 0 0 1-8 0zM12 13v4M8.5 20h7"/>')],
-                  ['elenco', '<span class="t-l">Elenco &amp; tática</span><span class="t-s">Elenco</span>', ic('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16M3 12h18"/>')]];
-    if (this.aba !== 'tab') this.aba = 'jogo';       // 'Elenco & tática' abre direto a tela Tática & Elenco (não é uma aba de conteúdo)
-    h += `<nav class="lg-tabs" role="tablist">${abas.map(a => `<button type="button" role="tab" class="lg-tab${a[0] === this.aba ? ' on' : ''}" data-a="${a[0] === 'elenco' ? 'tat' : 'aba'}" data-aba="${a[0]}">${a[2]}${a[1]}</button>`).join('')}</nav>`;
-    h += `<div class="lg-pane p-jogo${this.aba === 'jogo' ? ' on' : ''}" data-aba="jogo">`;
-    if (fx) h += `<section class="lg-card a-next">${this.proximo(fx, tab, pos)}</section>`;
-    h += `<section class="lg-card a-rod">${this.placar()}</section></div>
-        <div class="lg-pane p-tab${this.aba === 'tab' ? ' on' : ''}" data-aba="tab">
-          <section class="lg-card a-tab">${this.classificacao(tab)}</section>
-          <section class="lg-card a-art">${this.artilharia()}</section></div>
-        <div class="lg-foot">${fx && !and ? '<button type="button" class="btn alt sm" data-a="sim">Simular minha partida</button>' : ''}
-          <button type="button" class="btn alt sm" data-a="reset">Reiniciar campeonato</button></div>
-      </div>`;
-    this.el.innerHTML = h; Som.atualizarBotoes();
-  },
+    const fx = Liga.jogoDoUsuario(), and = this.emAndamento(), fim = Liga.acabou, feitas = Math.min(S.round, Liga.total);
+    const jogou = tab.find(t => t.i === S.user).J > 0, rodada = fim ? Liga.total : S.round + 1;
+    const nomeCamp = (Dados.json && Dados.json.campeonato) || 'Campeonato', ano = (nomeCamp.match(/\d{4}/) || [''])[0];
+    const titulo = nomeCamp.replace(/\s*\d{4}\s*/, ' ').trim() + (/brasileir/i.test(nomeCamp) ? ' Série A' : '');
+    const taca = '<svg class="pf-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v5a5 5 0 0 1-10 0z"/><path d="M7 5H3v2a4 4 0 0 0 4 4M17 5h4v2a4 4 0 0 1-4 4"/><path d="M12 13v4M8 21h8M9 17h6v4H9z"/></svg>';
+    const camisa = '<svg class="pf-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3 3 6 1 11l4 2 1-2v10h12V11l1 2 4-2-2-5-5-3c-1 2-7 2-8 0z"/></svg>';
+    const apito = '<svg class="pf-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="14" r="5"/><path d="M11 9h11v5h-8M4 6 2 4M8 6V3"/></svg>';
+    // Um quadrado por rodada: verde = vitória, branco = empate, vermelho = derrota (resultado do SEU jogo naquela rodada); vazio = ainda por jogar
+    const resRod = k => { const f = Liga.jogoDoUsuario(k); if (!f || !Liga.feito(f)) return ''; const pro = f.h === Liga.S.user ? f.hg : f.ag, contra = f.h === Liga.S.user ? f.ag : f.hg; return pro > contra ? 'v' : pro < contra ? 'd' : 'e'; };
+    const NOME_RES = { v: 'vitória', e: 'empate', d: 'derrota' };
+    const barra = Array.from({ length: Liga.total }, (_, k) => { const r = resRod(k); return `<i class="${r ? 'r-' + r : ''}${k === Liga.S.round && !fim ? ' now' : ''}" title="Rodada ${k + 1}${r ? ': ' + NOME_RES[r] : ''}"></i>`; }).join('');
 
-  /** Card do próximo confronto: mando, overall médio, notas e prévia. */
-  proximo(fx, tab, pos) {
-    const me = Liga.L[Liga.S.user], casa = fx.h === Liga.S.user, op = Liga.L[casa ? fx.a : fx.h], jogou = tab.find(t => t.i === me.idx).J > 0;
-    const forma = i => { const f = Liga.forma(i); return f.length ? f.map(x => `<i class="fm ${x}">${x}</i>`).join('') : '<span class="mute">—</span>'; };
-    const craque = L => { const c = L.tit.slice().sort((a, b) => b.ovr - a.ovr)[0]; return `${esc(c.nomeFalado)} <small>${c.ovr}</small>`; };
-    const dif = me.ovr - op.ovr, quem = Math.abs(dif) < 1.5 ? 'Confronto equilibrado' : dif > 0 ? `${esc(me.nome)} chega com a vantagem de overall` : `${esc(op.nome)} chega com a vantagem de overall`;
-    const pv = (a, rot, b) => `<div class="pv"><span>${a}</span><em>${rot}</em><span>${b}</span></div>`;
-    return `<h3>Próximo confronto <span class="badge ${casa ? 'casa' : 'fora'}">${casa ? 'Em casa' : 'Fora de casa'}</span></h3>
-      <div class="lg-vs">
-        <div class="vs-t">${strip(me.vis)}<b>${esc(me.nome)}</b><small>${casa ? 'CASA' : 'FORA'}</small></div>
-        <div class="vs-x">X</div>
-        <div class="vs-t r">${strip(op.vis)}<b>${esc(op.nome)}</b><small>${casa ? 'FORA' : 'CASA'}</small></div>
+    let prox = '';
+    if (fx) {
+      const casa = fx.h === S.user, op = Liga.L[casa ? fx.a : fx.h];
+      prox = `<div class="pf-nextstrip" aria-label="Próximo confronto">
+        <div class="pf-nextstrip__top"><span class="pf-nextstrip__lbl">${and ? 'Em andamento' : 'Próximo'} · <b>Rodada ${rodada}</b></span>
+          <span class="pf-venue${casa ? '' : ' pf-venue--away'}"><i></i>${casa ? 'Em casa' : 'Fora de casa'}</span></div>
+        <div class="pf-nextstrip__vs">${kit(me.vis, 'pf-kit--md')}<b>${esc(me.sg)}</b><span class="pf-nextstrip__x">×</span><b>${esc(op.sg)}</b>${kit(op.vis, 'pf-kit--md')}<em>${esc(op.nome)}</em></div></div>
+        <div class="pf-hubhead__acts${and ? ' pf-hubhead__acts--one' : ''}">
+          <button class="pf-btn pf-btn--play" id="liga-jogar" type="button" data-a="play"><span class="pf-btn__lbl">${and ? 'Retomar partida' : 'Jogar partida'}</span></button>
+          ${and ? '' : `<button class="pf-btn-alt pf-btn-alt--amber" id="liga-simular" type="button" data-a="sim" aria-label="Simular minha partida">${apito}Simular</button>`}
+        </div>`;
+    }
+    const final = fim ? this.final(tab, pos) : '';
+    this.el.innerHTML = `<main class="pf-hub">
+      <div class="pf-hubtop"><button class="pf-foot__btn pf-back" type="button" data-a="menu" aria-label="Voltar à tela inicial">‹ Início</button><span class="pf-hubtop__t">Central do campeonato</span>
+        <div class="pf-hubtop__r"><button type="button" class="pf-foot__btn som-btn" aria-pressed="true">SOM: ON</button></div></div>
+      <div class="pf-hubgrid">
+        <div class="pf-a-head"><div class="pf-stack"><section class="pf-hubhead" aria-labelledby="h-club">
+          <div class="pf-hubhead__bar"><span>${taca}${esc(titulo)}</span><b>${esc(ano)}</b></div>
+          <div class="pf-hubhead__body">
+            <div class="pf-save__kitbox pf-save__kitbox--lg">${kit(me.vis)}</div>
+            <div class="pf-hubhead__id"><h1 class="pf-hubhead__club" id="h-club">${esc(me.nome)}</h1>
+              <div class="pf-hubhead__pos"><span class="pf-hubhead__rank${jogou ? '' : ' pf-hubhead__rank--na'}">${jogou ? pos(me.idx) + 'º' : '—'}</span><span class="pf-hubhead__lbl">Lugar</span></div></div>
+            <div class="pf-round"><div class="pf-round__lbl">${fim ? 'Campeonato encerrado · ' : 'Rodada '}<b>${fim ? Liga.total : rodada}</b> de ${Liga.total}</div>
+              <div class="pf-round__bar" style="grid-template-columns:repeat(${Liga.total},1fr)" role="progressbar" aria-valuemin="0" aria-valuemax="${Liga.total}" aria-valuenow="${feitas}" aria-label="Progresso da temporada">${barra}</div></div>
+            ${prox}
+          </div></section>${final}</div></div>
+        <div class="pf-a-team">${this.equipe(me)}</div>
+        <div class="pf-a-table"><section class="pf-panel pf-table" aria-labelledby="h-table">
+          <header class="pf-panel__head pf-panel__head--green"><h2 id="h-table">${taca}Classificação</h2><span class="pf-panel__tag">Série A</span></header>
+          ${this.classificacao(tab)}</section></div>
+        <div class="pf-a-res"><section class="pf-panel" aria-labelledby="h-res">${this.placar()}</section></div>
+        <div class="pf-a-sc"><section class="pf-panel pf-scorers" aria-labelledby="h-sc">${this.artilharia()}</section></div>
       </div>
-      <div class="lg-pad">
-        ${pv(me.ovr.toFixed(1), 'OVR médio dos titulares', op.ovr.toFixed(1))}
-        ${pv(Math.round(me.ataque), 'Ataque', Math.round(op.ataque))}
-        ${pv(Math.round(me.defesa), 'Defesa', Math.round(op.defesa))}
-        ${pv(jogou ? pos(me.idx) + 'º' : '—', 'Classificação', jogou ? pos(op.idx) + 'º' : '—')}
-        ${pv(forma(me.idx), 'Últimos 5', forma(op.idx))}
-        ${pv(craque(me), 'Destaque', craque(op))}
-        <p class="lg-prev">${quem}.</p>
-      </div>`;
+    </main>`;
+    Som.atualizarBotoes();
   },
 
-  /** Tabela completa (20 times). */
+  /** Gerenciamento do time: prévia tática (11 titulares reais no campo), formação, OVR e setores. Abre Tática & Elenco. */
+  equipe(L) {
+    const R = Tatica.resumo(L), M = (l, f) => l.length ? l.reduce((s, p) => s + f(p), 0) / l.length : 0, ef = p => Tatica.ovrEf(p);
+    const meio = M(Tatica.ativos(L.mei || []), ef);
+    const dots = Tatica.slots(L.form).map(s => {
+      const p = L.slots.get(s.key); if (!p) return '';
+      const c = Painel.posCampo(s), x = (100 - c.top) * 2, y = c.left * 1.2;
+      const cls = s.pos === 'GK' ? 'fp-gk' : s.vaga === 'DEF' ? (/^[LR](WB|B)$/.test(s.pos) ? 'fp-lat' : 'fp-def') : s.vaga === 'MEI' ? 'fp-mei' : 'fp-ata';
+      const imp = Tatica.rotuloImprov(p);
+      return `<rect class="fp-dot ${imp ? 'fp-imp' : cls}" x="${(x - 5).toFixed(1)}" y="${(y - 5).toFixed(1)}" width="10" height="10"><title>${esc(p.nome)}</title></rect>`;
+    }).join('');
+    const faixas = [0, 1, 2, 3, 4, 5, 6, 7].map(k => `<rect x="${k * 25}" y="0" width="25" height="120" fill="${k % 2 ? '#166534' : '#14532D'}"/>`).join('');
+    const alerta = Painel.alertas();
+    return `<section class="pf-panel pf-team" aria-labelledby="h-team">
+      <header class="pf-panel__head pf-panel__head--ice"><h2 id="h-team">${'<svg class="pf-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3 3 6 1 11l4 2 1-2v10h12V11l1 2 4-2-2-5-5-3c-1 2-7 2-8 0z"/></svg>'}Gerenciamento do time</h2></header>
+      <div class="pf-team__body">
+        <svg class="pf-formpitch" viewBox="0 0 200 120" shape-rendering="crispEdges" role="img" aria-label="Formação ${esc(L.form)} com os 11 titulares">${faixas}
+          <path d="M100 2v116M2 2h196v116H2z" fill="none" stroke="#F8FAFC" stroke-opacity=".55" stroke-width="1.5"/><circle cx="100" cy="60" r="14" fill="none" stroke="#F8FAFC" stroke-opacity=".55" stroke-width="1.5"/>
+          <path d="M2 30h24v60H2M198 30h-24v60h24" fill="none" stroke="#F8FAFC" stroke-opacity=".55" stroke-width="1.5"/>${dots}</svg>
+        <div class="pf-team__stats">
+          <div class="pf-formbox"><span class="pf-formbox__lbl">Formação</span><b class="pf-formbox__v">${esc(L.form)}</b></div>
+          <div class="pf-ovr"><span class="pf-ovr__lbl">OVR</span><b class="pf-ovr__v">${L.ovr.toFixed(1)}</b></div>
+          <div class="pf-sectors"><div class="pf-sector"><span>Ataque</span><b>${Math.round(L.ataque)}</b></div><div class="pf-sector"><span>Meio</span><b>${Math.round(meio)}</b></div><div class="pf-sector"><span>Defesa</span><b>${Math.round(L.defesa)}</b></div></div>
+        </div>
+        <p class="pf-team__alert${R.improv || R.cansados ? ' is-warn' : ''}">${alerta}</p>
+        <button class="pf-btn-alt pf-btn-alt--ice" id="liga-tatica" type="button" data-a="tat">${'<svg class="pf-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3 3 6 1 11l4 2 1-2v10h12V11l1 2 4-2-2-5-5-3c-1 2-7 2-8 0z"/></svg>'}Tática &amp; Elenco</button>
+      </div></section>`;
+  },
+
+  /** Tabela completa (20 times): zonas G4 / G6 / Z4 e destaque do clube do usuário. */
   classificacao(tab) {
     const n = tab.length, u = Liga.S.user;
     const rows = tab.map((t, k) => {
-      const L = Liga.L[t.i], z = k < 4 ? ' z-lib' : k >= n - 4 ? ' z-rb' : k < 6 ? ' z-pre' : '';
-      return `<tr class="${t.i === u ? 'me' : ''}${z}"><td class="pos">${k + 1}</td><td class="cl">${strip(L.vis)}<b>${nomeDe(t.i)}</b></td>
-        <td class="pt">${t.P}</td><td>${t.J}</td><td>${t.V}</td><td>${t.E}</td><td>${t.D}</td><td>${t.GP}</td><td>${t.GC}</td><td>${t.SG > 0 ? '+' : ''}${t.SG}</td></tr>`;
+      const L = Liga.L[t.i], z = k < 4 ? 'g4' : k < 6 ? 'g6' : k >= n - 4 ? 'z4' : 'n', eu = t.i === u;
+      return `<li class="pf-tr${eu ? ' is-me' : ''}" style="--i:${k}" tabindex="0" aria-label="${k + 1}º ${esc(L.nome)}, ${t.P} ponto${t.P === 1 ? '' : 's'}"${eu ? ' aria-current="true"' : ''}>
+        <span class="pf-td pf-pos pf-pos--${z}">${k + 1}</span>
+        <span class="pf-td pf-club">${kit(L.vis, 'pf-kit--sm')}<b class="pf-club__code">${esc(L.sg)}</b><span class="pf-club__name">${esc(L.nome)}</span></span>
+        <span class="pf-td pf-pts">${t.P}</span><span class="pf-td">${t.J}</span><span class="pf-td">${t.V}</span>
+        <span class="pf-td pf-x">${t.E}</span><span class="pf-td pf-x">${t.D}</span><span class="pf-td pf-x">${t.GP}</span><span class="pf-td pf-x">${t.GC}</span>
+        <span class="pf-td">${t.SG > 0 ? '+' : ''}${t.SG}</span></li>`;
     }).join('');
-    return `<h3>Classificação</h3><div class="tbl-w"><table class="tbl"><thead><tr><th>Pos</th><th class="cl">Clube</th><th>P</th><th>J</th><th>V</th><th>E</th><th>D</th><th>GP</th><th>GC</th><th>SG</th></tr></thead><tbody>${rows}</tbody></table></div>
-      <div class="lg-leg"><i class="z-lib"></i>G4 <i class="z-pre"></i>G6 <i class="z-rb"></i>Z4</div>`;
+    return `<div class="pf-legend" aria-label="Legenda das zonas"><span><i class="pf-sw pf-sw--g4"></i>G4 · Libertadores</span><span><i class="pf-sw pf-sw--g6"></i>G6</span><span><i class="pf-sw pf-sw--z4"></i>Z4 · Rebaixamento</span></div>
+      <div class="pf-th" aria-hidden="true"><span>#</span><span>Clube</span><span>Pts</span><span>J</span><span>V</span><span class="pf-x">E</span><span class="pf-x">D</span><span class="pf-x">GP</span><span class="pf-x">GC</span><span>SG</span></div>
+      <ol class="pf-tbody">${rows}</ol>`;
   },
 
-  /** Resultados da rodada (com os autores dos gols); setas navegam entre as rodadas. */
+  /** Placar da rodada (com os autores dos gols); as setas navegam entre as rodadas (data-a prev / next). */
   placar() {
     const r = this.ver, rod = Liga.S.fx[r].slice(), u = Liga.S.user;
     rod.sort((a, b) => (b.h === u || b.a === u) - (a.h === u || a.a === u));
@@ -547,31 +576,38 @@ const Central = {
       const m = new Map(); for (const [min, l, nome] of f.g) if (l === lado) m.set(nome, [...(m.get(nome) || []), min + "'"]);
       return [...m].map(([n, ms]) => `${esc(Elenco.falado(n))} ${ms.join(' ')}`).join('<br>');
     };
-    const rows = rod.map(f => {
-      const done = Liga.feito(f), mine = f.h === u || f.a === u;
-      return `<div class="rd${mine ? ' me' : ''}"><div class="rd-t"><span class="rd-h"><b>${nomeDe(f.h)}</b>${strip(Liga.L[f.h].vis)}</span>
-        <span class="rd-s">${done ? `${f.hg}<em>x</em>${f.ag}` : '<em>x</em>'}</span><span class="rd-a">${strip(Liga.L[f.a].vis)}<b>${nomeDe(f.a)}</b></span></div>
-        ${done && f.g.length ? `<div class="rd-g"><span>${gols(f, 'h')}</span><span class="rd-c"></span><span>${gols(f, 'a')}</span></div>` : ''}</div>`;
+    const rows = rod.map((f, k) => {
+      const done = Liga.feito(f), mine = f.h === u || f.a === u, H = Liga.L[f.h], A = Liga.L[f.a];
+      return `<li class="pf-resitem"><div class="pf-res${mine ? ' is-me' : ''}" style="--i:${k}">
+        <span class="pf-res__t${done && f.hg > f.ag ? ' is-win' : ''}">${kit(H.vis, 'pf-kit--sm')}<b class="pf-club__code">${esc(H.sg)}</b></span>
+        <span class="pf-res__s${done ? '' : ' is-pend'}">${done ? `${f.hg}<em>x</em>${f.ag}` : '<em>x</em>'}</span>
+        <span class="pf-res__t pf-res__t--a${done && f.ag > f.hg ? ' is-win' : ''}"><b class="pf-club__code">${esc(A.sg)}</b>${kit(A.vis, 'pf-kit--sm')}</span></div>
+        ${done && f.g.length ? `<div class="pf-res__g"><span>${gols(f, 'h')}</span><span>${gols(f, 'a')}</span></div>` : ''}</li>`;
     }).join('');
     const jogada = Liga.S.round > r;
-    return `<h3>Placar da rodada</h3><div class="rd-nav"><button type="button" class="btn alt sm" data-a="prev" ${r === 0 ? 'disabled' : ''} aria-label="Rodada anterior">&lsaquo;</button>
-      <span>RODADA ${r + 1} <small>${jogada ? 'encerrada' : r === Liga.S.round ? 'a jogar' : 'a disputar'}</small></span>
-      <button type="button" class="btn alt sm" data-a="next" ${r >= Liga.total - 1 ? 'disabled' : ''} aria-label="Próxima rodada">&rsaquo;</button></div>${rows}`;
+    return `<header class="pf-panel__head pf-panel__head--ink"><h2 id="h-res">${'<svg class="pf-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>'}Placar da rodada</h2></header>
+      <div class="pf-resnav"><button type="button" class="pf-btn-alt" data-a="prev" ${r === 0 ? 'disabled' : ''} aria-label="Rodada anterior">‹</button>
+        <div class="pf-resnav__t">Rodada ${r + 1}<small>${jogada ? 'encerrada' : r === Liga.S.round ? 'a jogar' : 'a disputar'}</small></div>
+        <button type="button" class="pf-btn-alt" data-a="next" ${r >= Liga.total - 1 ? 'disabled' : ''} aria-label="Próxima rodada">›</button></div>
+      <ul class="pf-reslist">${rows}</ul>`;
   },
 
   artilharia() {
     const a = Liga.artilharia().slice(0, 10);
-    if (!a.length) return '<h3>Artilharia</h3><p class="lg-msg lg-pad">Nenhum gol marcado ainda.</p>';
-    return `<h3>Artilharia</h3><table class="tbl art"><tbody>${a.map((o, k) => `<tr class="${o.clube === Liga.S.user ? 'me' : ''}"><td class="pos">${k + 1}</td>
-      <td class="cl"><b>${esc(o.nome)}</b></td><td class="sgc">${strip(Liga.L[o.clube].vis)}${esc(Liga.L[o.clube].sg)}</td><td class="pt">${o.gols}</td></tr>`).join('')}</tbody></table>`;
+    const cab = `<header class="pf-panel__head pf-panel__head--gold"><h2 id="h-sc">${'<svg class="pf-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="m12 7.5 4 2.9-1.5 4.6h-5L8 10.4z"/></svg>'}Artilharia</h2><span class="pf-panel__tag">Top 10</span></header>`;
+    if (!a.length) return `${cab}<p class="pf-msg">Nenhum gol marcado ainda.</p>`;
+    return `${cab}<ol class="pf-sclist">${a.map((o, k) => {
+      const L = Liga.L[o.clube];
+      return `<li class="pf-sc${o.clube === Liga.S.user ? ' is-me' : ''}" style="--i:${k}"><span class="pf-sc__pos">${k + 1}</span>
+        <span class="pf-sc__who">${kit(L.vis, 'pf-kit--sm')}<b>${esc(o.nome)}</b><em>${esc(L.sg)}</em></span><span class="pf-sc__g">${o.gols}</span></li>`;
+    }).join('')}</ol>`;
   },
 
   final(tab, pos) {
     const camp = Liga.L[tab[0].i], eu = pos(Liga.S.user), art = Liga.artilharia()[0];
-    return `<section class="lg-card lg-final"><h3>Campeonato encerrado</h3><div class="lg-pad">
+    return `<section class="pf-panel pf-final"><header class="pf-panel__head pf-panel__head--gold"><h2>Campeonato encerrado</h2></header><div class="pf-final__body">
       <p>Campeão: <b>${esc(camp.nome)}</b>${tab[0].i === Liga.S.user ? ' (você!)' : ''}. Seu clube terminou em <b>${eu}º</b> lugar com ${tab[eu - 1].P} pontos.</p>
-      ${art ? `<p>Artilheiro: <b>${esc(art.nome)}</b> (${esc(Liga.L[art.clube].nome)}), ${art.gols} gols.</p>` : ''}
-      <button type="button" class="btn" data-a="reset">Novo campeonato</button></div></section>`;
+      ${art ? `<p>Artilheiro: <b>${esc(art.nome)}</b> (${esc(Liga.L[art.clube].nome)}), ${art.gols} gols.</p>` : ''}</div></section>`;
   },
 };
 Central.el.addEventListener('click', e => {
@@ -581,7 +617,6 @@ Central.el.addEventListener('click', e => {
     case 'sim': Central.simular(); break;
     case 'menu': openMenu(); break;
     case 'tat': Painel.abrir('central'); break;
-    case 'reset': Central.reiniciar(b); break;
     case 'aba':                                                       // troca de aba sem refazer a tela (mantém a rolagem)
       Central.aba = b.dataset.aba;
       Central.el.querySelectorAll('.lg-tab').forEach(t => t.classList.toggle('on', t === b));
@@ -616,26 +651,37 @@ const Uniformes = {
     desenharJogador(ctx, j);
   },
   render(us, op, casa) {
+    // Cada time mostra as DUAS opções de uniforme (camisa + calção + meião reais do clube) num boneco grande desenhado pelo renderizador do campo.
+    const OPC = [['1 · Titular', 'Mandante'], ['2 · Reserva', 'Visitante']];
     const lado = (L, k, quem, mando) => `<section class="kt-time" data-lado="${k}">
-        <h3>${strip(L.vis)}<b>${esc(L.nome)}</b><small>${quem} · ${mando}</small></h3>
-        <div class="kt-ops">${[0, 1].map(i => { const v = L.vis.kits[i]; return `<button type="button" class="kt-op" data-lado="${k}" data-i="${i}" aria-pressed="false">
+        <h3>${strip(L.vis)}<b>${esc(L.nome)}</b><small>${quem}</small><em class="kt-mando kt-mando--${mando === 'Mandante' ? 'h' : 'a'}">${mando}</em></h3>
+        <div class="kt-ops">${[0, 1].map(i => { const v = Elenco.kit(L, i); return `<button type="button" class="kt-op" data-lado="${k}" data-i="${i}" aria-pressed="false" aria-label="${esc(L.nome)}: uniforme ${OPC[i][0]} / ${OPC[i][1]}">
           <canvas class="kt-cv" data-lado="${k}" data-i="${i}" aria-hidden="true"></canvas>
-          <span class="kt-n">${Elenco.NOMES_KIT[i]}</span><span class="kt-c">${[v.a, v.b, v.c, v.cal].filter(Boolean).map(c => `<i style="background:${c}"></i>`).join('')}</span></button>`; }).join('')}</div>
+          <span class="kt-n">${OPC[i][0]} <small>/ ${OPC[i][1]}</small></span>
+          <span class="kt-c">${[['Camisa', v.camisaPrimaria], ['Calção', v.calcao], ['Meião', v.meiao]].map(([r, c]) => `<span class="kt-sw"><i style="background:${c || '#F8FAFC'}"></i>${r}</span>`).join('')}</span></button>`; }).join('')}</div>
       </section>`;
     this.el.innerHTML = `<div class="lg-wrap kt-wrap">
-      <header class="kt-head"><span class="lg-eyebrow">Rodada ${Liga.S.round + 1} · antes de entrar em campo</span><h2>Uniformes da <span>partida</span></h2>
-        <p>Escolha o uniforme do seu time e o do adversário. Confira a escalação em Tática &amp; Elenco antes de entrar.</p></header>
-      <div class="kt-grid">${(() => { const meu = lado(us, 'us', 'Seu time', casa ? 'em casa' : 'fora de casa'), deles = lado(op, 'op', 'Adversário', casa ? 'fora de casa' : 'em casa');
+      <header class="kt-head"><span class="lg-eyebrow">Rodada ${Liga.S.round + 1}</span><h2>Uniformes da <span>partida</span></h2></header>
+      <div class="kt-grid">${(() => { const meu = lado(us, 'us', 'Seu time', casa ? 'Mandante' : 'Visitante'), deles = lado(op, 'op', 'Adversário', casa ? 'Visitante' : 'Mandante');
         return casa ? meu + deles : deles + meu; })()}</div>                                    <!-- mandante sempre à esquerda, visitante à direita -->
-      <div class="kt-foot"><button type="button" class="btn alt" data-a="voltar">Voltar</button><button type="button" class="btn alt" data-a="tat">Tática &amp; Elenco</button>
-        <button type="button" class="btn lg-play" data-a="ok">Entrar em campo</button></div>
+      <div class="kt-aviso" id="kt-aviso" role="status" hidden><span><b>Cores parecidas em campo.</b> As camisas escolhidas podem se confundir durante os lances.</span>
+        <button type="button" class="btn alt sm" data-a="auto">Trocar automaticamente</button></div>
+      <div class="kt-foot"><button type="button" class="btn alt" data-a="voltar">Voltar</button>
+        <button type="button" class="btn lg-play" data-a="ok">Começar partida</button></div>
     </div>`;
     this.L = { us, op }; this.marcar();
     for (const cv of this.el.querySelectorAll('.kt-cv')) { const L = this.L[cv.dataset.lado]; this.boneco(cv, L, Elenco.kit(L, +cv.dataset.i)); }
   },
-  /** Destaca a escolha atual de cada lado (a decisão é do usuário; nenhum aviso). */
+  /** Destaca a escolha atual de cada lado e avisa (sem bloquear) se as duas camisas escolhidas são parecidas demais. */
   marcar() {
     for (const b of this.el.querySelectorAll('.kt-op')) { const on = +b.dataset.i === this.esc[b.dataset.lado]; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
+    const av = this.el.querySelector('#kt-aviso'); if (av && this.L) av.hidden = !Elenco.choque(Elenco.kit(this.L.us, this.esc.us), Elenco.kit(this.L.op, this.esc.op));
+  },
+  /** Troca automática: mantém a escolha do usuário se der, senão muda o adversário, e por último o próprio time. */
+  trocarAuto() {
+    const { us, op } = this.L, ok = (a, b) => !Elenco.choque(Elenco.kit(us, a), Elenco.kit(op, b)), u = this.esc.us, o = this.esc.op;
+    const alt = [[u, 1 - o], [1 - u, o], [1 - u, 1 - o]].find(([a, b]) => ok(a, b)); if (alt) { this.esc.us = alt[0]; this.esc.op = alt[1]; }
+    this.marcar();
   },
   confirmar() {
     const fx = this.fx; if (!fx) return;
@@ -647,6 +693,7 @@ Uniformes.el.addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (!b) return;
   if (b.dataset.a === 'voltar') { Uniformes.ocultar(); Central.mostrar(); }
   if (b.dataset.a === 'tat') Painel.abrir('kits');
+  if (b.dataset.a === 'auto') Uniformes.trocarAuto();
   if (b.dataset.a === 'ok') Uniformes.confirmar();
 });
 
@@ -657,16 +704,44 @@ function continuarCampeonato() { if (Liga.S) Central.mostrar(); else iniciarCamp
 async function novoCampeonato() {
   Liga.reiniciar();
   if (game.lineups) { game.sairLiga(); game.started = false; game.newMatch(); }
-  Escolha.carregando();
-  if (!(await Dados.carregar())) return Escolha.erroDados();
+  const ok = await carregarSemPiscar();
+  if (!ok) return Escolha.erroDados();
   Liga.prepararDados();
   Escolha.mostrar();
 }
 
+/** Tela de carregamento no visual novo (estádio): cobre o jogo enquanto os elencos são lidos, sem expor a tela de jogo vazia nem a escolha de clube antiga. */
+const Carregando = {
+  el: null,
+  criar() {
+    if (this.el) return this.el;
+    const st = document.createElement('style');
+    st.textContent = `@keyframes pf-load-spin{to{transform:rotate(360deg)}}
+      .pf-loading{position:fixed;inset:0;z-index:9999;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;color:#F8FAFC;text-align:center;padding:24px;
+        background:repeating-linear-gradient(90deg,#0F2418 0 48px,#0A1A11 48px 96px);font-family:'Barlow Condensed','Barlow',system-ui,sans-serif}
+      .pf-loading.show{display:flex}
+      .pf-loading__ball{width:56px;height:56px;border:6px solid rgba(248,250,252,.18);border-top-color:#FACC15;border-radius:50%;animation:pf-load-spin .8s linear infinite}
+      .pf-loading__t{font-weight:800;font-size:26px;letter-spacing:.08em;text-transform:uppercase}
+      .pf-loading__s{font-size:14px;letter-spacing:.06em;color:rgba(248,250,252,.65);font-family:'Barlow',system-ui,sans-serif}
+      @media (prefers-reduced-motion:reduce){.pf-loading__ball{animation-duration:2.4s}}`;
+    document.head.appendChild(st);
+    const el = document.createElement('div'); el.className = 'pf-loading'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite');
+    el.innerHTML = '<div class="pf-loading__ball" aria-hidden="true"></div><div class="pf-loading__t">Carregando campeonato</div><div class="pf-loading__s">Preparando os elencos do Brasileirão…</div>';
+    document.body.appendChild(el); return (this.el = el);
+  },
+  mostrar() { this.criar().classList.add('show'); },
+  ocultar() { if (this.el) this.el.classList.remove('show'); },
+};
+
+/** Carrega os elencos atrás da tela de carregamento nova (ela some no mesmo instante em que a Central/escolha abre). */
+async function carregarSemPiscar() {
+  Carregando.mostrar();
+  try { return await Dados.carregar(); } finally { Carregando.ocultar(); }
+}
+
 /** Carrega os elencos e abre a Central (campeonato salvo) ou a escolha do clube (primeira vez). */
 async function iniciarCampeonato() {
-  Escolha.carregando();
-  if (!(await Dados.carregar())) return Escolha.erroDados();
+  if (!(await carregarSemPiscar())) return Escolha.erroDados();
   Liga.prepararDados();
   if (Liga.carregar()) Central.mostrar(); else Escolha.mostrar();
 }

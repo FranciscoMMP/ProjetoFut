@@ -16,18 +16,17 @@
 @keyframes nstSlotOn{0%{transform:translate(-50%,-50%) scale(1)}60%{transform:translate(-50%,-50%) scale(1.15)}100%{transform:translate(-50%,-50%) scale(1.08)}}
 @keyframes nstSelo{0%{transform:scale(0) rotate(-12deg)}70%{transform:scale(1.15) rotate(3deg)}100%{transform:none}}
 
-/* ----- Menu: marca, continuar, os 3 modos em cascata e a faixa do treino ----- */
-#menu.show .mn-banner{animation:nstSurge .4s ease-out both}
-#menu.show .mn-brand{animation:nstSobe .45s ease-out both}
-#menu.show .mn-cont{animation:nstSobe .4s .04s ease-out both}
-#menu.show .mode{animation:nstZoom .45s ease-out both}
-#menu.show .mode:nth-child(1){animation-delay:.06s}
-#menu.show .mode:nth-child(2){animation-delay:.12s}
-#menu.show .mode:nth-child(3){animation-delay:.18s}
-#menu.show .mn-treino{animation:nstSobe .4s .26s ease-out both}
-#menu.show .mn-help,#menu.show .foot{animation:nstSurge .5s .3s ease-out both}
-.msub:not([hidden]){animation:nstSobe .25s ease-out both}
-.maviso:not([hidden]){animation:nstZoom .22s ease-out both}
+/* ----- Tela inicial: hero, selo, cards em cascata e faixa de rodapé ----- */
+#menu.show .pf-hero__frame{animation:nstSurge .4s ease-out both}
+#menu.show .pf-emblem{animation:nstSobe .45s .05s ease-out both}
+#menu.show .pf-resume{animation:nstSobe .4s .04s ease-out both}
+#menu.show .pf-mode{animation:nstZoom .45s ease-out both}
+#menu.show .pf-mode--league{animation-delay:.08s}
+#menu.show .pf-mode--online{animation-delay:.14s}
+#menu.show .pf-mode--friendly{animation-delay:.2s}
+#menu.show .pf-title__foot{animation:nstSurge .5s .28s ease-out both}
+.pf-aviso:not([hidden]){animation:nstZoom .22s ease-out both}
+.pf-modal:not([hidden]) .pf-modal__box{animation:nstZoom .22s ease-out both}
 
 /* ----- Telas por cima do jogo (Central, Escolha, Uniformes, Tática, Online): entrada ao abrir ----- */
 .scr.show{animation:nstSobe .3s ease-out both}
@@ -78,14 +77,14 @@
 
 /* ===== Movimento reduzido: sem entradas, pulsos, brilhos e tremidas; mantém só o necessário (barra de preparação do lance) ===== */
 @media (prefers-reduced-motion:reduce){
-  #menu.show *,.scr.show,#end.show .card,#bc-stpanel.show,.msub,.maviso,.ev,.ev-usgoal,.ev-oppgoal,.ev-chance.live,.tt-r.on,.tt-ficha .tt-fi,
+  #menu.show *,.scr.show,#end.show .card,#bc-stpanel.show,.pf-aviso,.pf-modal__box,.ev,.ev-usgoal,.ev-oppgoal,.ev-chance.live,.tt-r.on,.tt-ficha .tt-fi,
   .on-vez.chegou,.on-ops.novas .on-op,.on-fi.vez,.drawer.open .sec,#bc.shake,#h-score,#bc-score,.on-timer.urg b{animation:none !important}
   .ev-usgoal .ev-txt::after,.ev-oppgoal .ev-txt::after,.ev-chance.live .bc-play::after{display:none}
   .ev-chance.live::after,.on-vez.meu::after{animation:none;opacity:1}
-  .tt-slot.on,.lg-pane.on,#menu.show .mn-banner{animation:none !important}
+  .tt-slot.on,.lg-pane.on{animation:none !important}
   #bc-live::before{animation:none}
-  .mode,.mode-cta svg.i,.mn-tr-go,.tt-slot,.on-op,.btn,.tr-chip,.tgl span,.tgl span::after,.dr-scrim,.dr-panel,#bc{transition:none !important}
-  .mode:hover,.on-op:hover,.tt-slot:not(.on):hover{transform:none}
+  .pf-btn,.pf-btn-alt,.pf-foot__btn,.tt-slot,.on-op,.btn,.tr-chip,.tgl span,.tgl span::after,.dr-scrim,.dr-panel,#bc{transition:none !important}
+  .on-op:hover,.tt-slot:not(.on):hover{transform:none}
   .tt-slot:not(.on):hover{transform:translate(-50%,-50%)}
   .tt-slot.on{transform:translate(-50%,-50%)}
 }

@@ -1,0 +1,60 @@
+/* =============================================================================
+   ESCOLHA DO CLUBE (Brasileirão) · tema de estádio/broadcast
+   Marcação: #pick em index.html + Escolha.mostrar() em js/campeonato.js (classes .pk-card, data-i, #pk-body, #pk-sel, #pk-go mantidas).
+   ============================================================================= */
+#pick{
+  --bg:var(--pitch-900); --bg2:var(--pitch-800); --card:var(--board-green); --card2:var(--pitch-800); --card3:var(--pitch-800);
+  --line:var(--line-green); --line2:#3F7F58; --ink:var(--chalk); --mute:var(--chalk-muted); --soft:#DDE7E0;
+  --gold-t:var(--gold); --shadow:rgba(0,0,0,.5); --ctx:var(--gold);
+  background-color:var(--pitch-900); background-image:var(--estadio); color:var(--chalk); font-family:var(--font-body); font-size:15px; line-height:21px;
+  -webkit-font-smoothing:antialiased;
+}
+#pick .pf-hub{ min-height:100%; }
+.pf-pickwrap{ flex:1; padding:var(--space-4); padding-bottom:calc(var(--space-4) + 8px); }
+.pf-pickintro{ margin:0; padding:12px var(--space-4); background:var(--pitch-800); border-bottom:var(--stroke-firm) solid var(--out); color:var(--chalk-muted); font-size:14px; line-height:1.4; }
+.pf-pick .pf-panel{ overflow:hidden; }
+#pk-body{ padding:var(--space-4); background:var(--board-green); }
+#pk-body > .lg-msg{ margin:0; color:var(--chalk-muted); }
+
+.pk-grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(270px,1fr)); gap:12px; }
+.pk-card{
+  appearance:none; position:relative; text-align:left; cursor:pointer; min-width:0; font-family:inherit; color:var(--chalk);
+  display:grid; grid-template-columns:auto minmax(0,1fr) auto; grid-template-areas:"k i o" "s s s"; align-items:center; column-gap:10px; row-gap:8px;
+  padding:12px 12px 10px 16px; background:var(--board-warm); border:var(--stroke-firm) solid var(--out); border-radius:var(--radius-md);
+  box-shadow:0 4px 0 rgba(0,0,0,.5), inset 6px 0 0 var(--a,var(--line-green));
+  transition:transform .08s, box-shadow .08s, background-color .12s;
+  animation:pf-rise .35s ease-out both; animation-delay:calc(var(--i,0) * 18ms);
+}
+.pk-card:hover{ background:#232A1E; }
+.pk-card:active{ transform:translateY(3px); box-shadow:0 1px 0 rgba(0,0,0,.5), inset 6px 0 0 var(--a,var(--line-green)); }
+.pk-card:focus-visible{ outline:3px solid var(--chalk); outline-offset:2px; }
+.pk-card.on{ background:#2A2A12; border-color:var(--gold); outline:3px solid var(--gold); outline-offset:-5px; }
+.pk-card.on::after{ content:"ESCOLHIDO"; position:absolute; top:-2px; right:-2px; padding:3px 8px; background:var(--gold); color:var(--out);
+  font:800 11px/1 var(--font-display); letter-spacing:.14em; border-radius:0 6px 0 6px; }
+.pk-rank{ position:absolute; top:6px; right:10px; font:800 11px/1 var(--font-display); letter-spacing:.12em; color:var(--chalk-muted); }
+.pk-card.on .pk-rank{ visibility:hidden; }
+.pk-kit{ grid-area:k; display:flex; align-items:center; justify-content:center; width:46px; height:46px; background:var(--out); border:var(--stroke-firm) solid var(--out); border-radius:6px; }
+.pk-kit .pf-kit{ width:32px; flex:none; }
+.pk-id{ grid-area:i; display:flex; flex-direction:column; gap:3px; min-width:0; }
+.pk-n{ font:800 17px/1.05 var(--font-display); letter-spacing:.03em; text-transform:uppercase; color:var(--chalk); overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow-wrap:normal; word-break:normal; }
+.pk-sg{ font:700 12px/1 var(--font-display); letter-spacing:.2em; font-style:normal; color:var(--chalk-muted); }
+.pk-ovr{ grid-area:o; text-align:right; margin-top:10px; }
+.pk-ovr b{ display:block; font:800 28px/1 var(--font-display); color:var(--gold); font-variant-numeric:tabular-nums; }
+.pk-ovr small{ font:700 10px/1 var(--font-display); letter-spacing:.2em; color:var(--chalk-muted); }
+.pk-st{ grid-area:s; display:flex; gap:14px; padding-top:8px; border-top:var(--stroke-firm) solid var(--out);
+  font:700 12px/1 var(--font-display); letter-spacing:.1em; text-transform:uppercase; color:var(--chalk-muted); }
+.pk-st b{ color:var(--chalk); font-size:14px; margin-left:3px; }
+
+.pk-foot{ position:sticky; bottom:0; z-index:3; display:flex; align-items:center; gap:12px; padding:10px var(--space-4);
+  background:var(--pitch-900); border-top:var(--stroke-firm) solid var(--out); box-shadow:0 -4px 0 var(--gold); }
+.pk-foot #pk-sel{ flex:1 1 auto; min-width:0; font-size:14px; line-height:1.35; color:var(--chalk-muted); }
+.pk-foot #pk-sel b{ color:var(--gold); font-family:var(--font-display); font-weight:800; font-size:17px; letter-spacing:.04em; text-transform:uppercase; }
+.pk-foot #pk-go{ width:auto; flex:none; min-width:220px; }
+.pk-foot #pk-go:disabled{ opacity:.45; animation:none; cursor:not-allowed; }
+@media (max-width:559px){
+  .pf-pickwrap{ padding:var(--space-3); } #pk-body{ padding:var(--space-3); }
+  .pk-grid{ grid-template-columns:minmax(0,1fr); gap:10px; }
+  .pk-foot{ flex-direction:column; align-items:stretch; gap:8px; } .pk-foot #pk-go{ width:100%; min-width:0; }
+  .pk-foot #pk-sel{ text-align:center; }
+}
+@media (prefers-reduced-motion:reduce){ .pk-card{ animation:none; } }

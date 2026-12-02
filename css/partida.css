@@ -1,0 +1,326 @@
+/* =============================================================================
+   DECISIVO — ETAPA 3: Uniformes pré-jogo · Transmissão ao vivo · HUD do lance jogável
+   Só apresentação: nenhum id/classe funcional mudou. Carregado depois de estilo.css, telas.css e liga.css.
+   Paleta: verde-estádio listrado, amarelo-ouro #FACC15, verde-esmeralda #22C55E, branco-gelo #F8FAFC.
+   ============================================================================= */
+
+/* Tokens escuros nas telas desta etapa (os tokens claros legados continuam nas demais telas) */
+:is(#kits,#bc,#end,#online){
+  --bg:var(--pitch-900); --bg2:var(--pitch-800); --card:var(--board-green); --card2:var(--pitch-800); --card3:var(--pitch-800);
+  --line:var(--line-green); --line2:#3F7F58; --ink:var(--chalk); --mute:var(--chalk-muted); --soft:#DDE7E0;
+  --azul:var(--out); --azul2:var(--board-green); --grass-t:var(--mint-300); --gold-t:var(--gold); --red-t:#FCA5A5; --amber-t:#FCD34D;
+  --sky:var(--gold); --sky-t:var(--gold); --elev:var(--shadow-card);
+}
+
+/* ===================== 1) UNIFORMES DA PARTIDA (campeonato e sala online) ===================== */
+#kits{background-color:var(--pitch-900);background-image:var(--estadio);color:var(--chalk);font-family:var(--font-body);-webkit-font-smoothing:antialiased}
+.kt-wrap{max-width:860px}
+.kt-head{background:var(--pitch-800);background-image:none;border-bottom:var(--stroke-firm) solid var(--out);box-shadow:0 5px 0 rgba(0,0,0,.45);
+  border-top:6px solid var(--gold);color:var(--chalk)}
+.kt-head .lg-eyebrow{color:var(--gold);letter-spacing:.2em}
+.kt-head h2{font-family:var(--font-display);font-weight:800;font-size:36px;letter-spacing:.04em;color:var(--chalk)}
+.kt-head h2 span{color:var(--gold)}
+.kt-head p{color:var(--chalk-muted);font-size:14px}
+.kt-grid{gap:var(--space-4)}
+.kt-time{background:var(--board-green);border:var(--stroke-firm) solid var(--out);border-radius:var(--radius-lg);box-shadow:var(--shadow-card);overflow:hidden}
+.kt-time h3{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);padding:var(--space-3) var(--space-3) var(--space-3) var(--space-4);background:var(--pitch-800);
+  border-bottom:var(--stroke-firm) solid var(--out);font-family:var(--font-display);font-size:24px;font-weight:800;letter-spacing:.03em;text-transform:uppercase;color:var(--chalk)}
+.kt-time h3::before{background:var(--field-green);width:8px}
+.kt-time[data-lado="op"] h3::before{background:var(--red-card)}
+.kt-time h3 small{flex:1 1 auto;font:700 12px/1 var(--font-display);letter-spacing:.18em;color:var(--chalk-muted)}
+.kt-mando{font:800 12px/1 var(--font-display);font-style:normal;letter-spacing:.16em;text-transform:uppercase;padding:4px 8px;border-radius:3px;border:1px solid var(--out)}
+.kt-mando--h{background:var(--gold);color:var(--out)}.kt-mando--a{background:var(--ice);color:var(--out)}
+.kt-ops{gap:var(--space-3);padding:var(--space-3)}
+.kt-op{gap:var(--space-2);padding:var(--space-3) var(--space-2) var(--space-3);min-height:var(--tap-min);background:var(--pitch-900);color:var(--chalk);border:var(--stroke-firm) solid var(--line-green);border-radius:var(--radius-md);
+  box-shadow:var(--shadow-press);cursor:pointer;transition:transform .08s,border-color .12s,background .12s}
+.kt-op:active{transform:translateY(4px);box-shadow:var(--shadow-pressed)}
+.kt-op.on{background:#1B2A12;border-color:var(--gold);box-shadow:0 0 0 2px var(--gold),var(--shadow-press)}
+.kt-cv{width:116px;height:136px;background:repeating-linear-gradient(90deg,#166534 0 22px,#15803d 22px 44px);border:var(--stroke-firm) solid var(--out);border-radius:var(--radius-sm)}
+.kt-n{font:800 17px/1.1 var(--font-display);letter-spacing:.06em;text-transform:uppercase;color:var(--chalk);text-align:center}
+.kt-n small{display:block;font:700 12px/1.2 var(--font-display);letter-spacing:.16em;color:var(--chalk-muted);margin-top:2px}
+.kt-op.on .kt-n{color:var(--gold)}
+.kt-c{display:flex;gap:var(--space-2);flex-wrap:wrap;justify-content:center}
+.kt-sw{display:inline-flex;flex-direction:column;align-items:center;gap:3px;font:700 10px/1 var(--font-display);letter-spacing:.12em;text-transform:uppercase;color:var(--chalk-muted)}
+.kt-sw i,.kt-c>i{width:26px;height:14px;border:1px solid var(--out);box-shadow:0 0 0 1px rgba(248,250,252,.35);display:block}
+.kt-aviso{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);flex-wrap:wrap;margin-top:var(--space-4);padding:var(--space-3) var(--space-4);
+  background:#2A2410;border:var(--stroke-firm) solid var(--amber-500);border-left-width:6px;border-radius:var(--radius-md);color:var(--chalk);font-size:14px;line-height:1.35}
+.kt-aviso[hidden]{display:none}
+.kt-aviso b{color:var(--gold)}
+.kt-aviso .btn{background:var(--pitch-800);color:var(--gold);box-shadow:inset 0 0 0 2px var(--amber-500),0 4px 0 rgba(0,0,0,.45)}
+.kt-foot{gap:var(--space-3);margin-top:var(--space-4);align-items:stretch}
+.kt-foot .btn{min-height:var(--tap-min);font-family:var(--font-display);font-weight:800;font-size:18px;letter-spacing:.08em;text-transform:uppercase;border-radius:var(--radius-md);border:var(--stroke-firm) solid var(--out)}
+.kt-foot .btn.alt{background:var(--pitch-800);color:var(--chalk);box-shadow:var(--shadow-press)}
+.kt-foot .lg-play{background:var(--gold);color:var(--out);box-shadow:var(--shadow-press);margin-left:auto;padding:0 var(--space-5);font-size:22px}
+.kt-foot .lg-play:active,.kt-foot .btn.alt:active{transform:translateY(4px);box-shadow:var(--shadow-pressed)}
+.kt-foot .lg-play.warn{background:var(--field-green);color:var(--out)}
+@media (max-width:560px){
+  .kt-grid{grid-template-columns:1fr}
+  .kt-head h2{font-size:28px}
+  .kt-ops{grid-template-columns:1fr 1fr}
+  .kt-cv{width:100%;max-width:116px}
+  .kt-foot{display:grid;grid-template-columns:1fr 1fr}
+  .kt-foot .lg-play{grid-column:1 / -1;margin-left:0;order:-1}
+}
+
+/* ===================== 2) TRANSMISSÃO AO VIVO ===================== */
+#bc{background-color:var(--pitch-900);background-image:var(--estadio);color:var(--chalk);font-family:var(--font-body);-webkit-font-smoothing:antialiased}
+#bc-head{background-color:var(--pitch-800);background-image:none;border-bottom:var(--stroke-firm) solid var(--out);border-top:6px solid var(--gold);box-shadow:0 5px 0 rgba(0,0,0,.45);padding:var(--space-3) var(--space-3) var(--space-4)}
+#bc-period{font:800 14px/1 var(--font-display);letter-spacing:.2em;color:var(--out);background:var(--gold);border:var(--stroke-firm) solid var(--out);border-radius:3px;padding:6px 12px}
+#bc-head .btn.alt,#bc-head .seg{background:var(--pitch-900);color:var(--chalk);box-shadow:inset 0 0 0 2px var(--line-green),0 3px 0 rgba(0,0,0,.45);border-radius:var(--radius-sm)}
+#bc-head .seg{background:var(--pitch-900)}
+.seg button{color:var(--chalk-muted);font-weight:800;min-height:34px}
+.seg button.on{background:var(--gold);color:var(--out)}
+.bc-top .btn{min-height:34px}
+/* placar bicolor de TV: cada lado usa as duas cores da camisa escolhida (--tc/--tb vêm da camisa em campo) */
+.tv{background:var(--out);border-radius:var(--radius-md);box-shadow:0 0 0 2px var(--out),0 5px 0 rgba(0,0,0,.5);overflow:hidden}
+.tv-team{padding:0 var(--space-4) 0 0;background:linear-gradient(90deg,var(--tc,#FACC15) 0 10px,var(--tb,#15803D) 10px 16px,var(--board-green) 16px)}
+.tv-team.away{padding:0 0 0 var(--space-4);background:linear-gradient(270deg,var(--tc,#DC2626) 0 10px,var(--tb,#F8FAFC) 10px 16px,var(--board-green) 16px)}
+.tv-team.home,.tv-team.away{background-blend-mode:normal}
+.tv-team .strip{width:46px;height:46px;margin-left:var(--space-4);filter:drop-shadow(0 0 1px var(--out)) drop-shadow(0 0 1px var(--out)) drop-shadow(0 2px 0 rgba(0,0,0,.5))}
+.tv-team.away .strip{margin:0 var(--space-4) 0 0}
+.tv-team b{font:800 34px/1.4 var(--font-display);letter-spacing:.05em;color:var(--chalk)}
+.tv-team.me b{color:var(--gold)}.tv-team.rv b{color:var(--chalk)}
+.tv-mid{background:var(--out);border-left:3px solid var(--gold);border-right:3px solid var(--gold);padding:6px var(--space-4) 7px;min-width:132px}
+#bc-score{font:800 46px/1 var(--font-display);color:var(--chalk);letter-spacing:.02em}
+#bc-score.flash-us{color:var(--field-green)}#bc-score.flash-op{color:var(--red-card)}
+#bc-min{background:var(--gold);color:var(--out);border-radius:3px;font:800 19px/1.4 var(--font-display);margin-top:5px}
+#bc-bar{height:8px;background:var(--out);border:1px solid var(--line-green);border-radius:4px;margin-top:var(--space-3)}
+#bc-fill{background:linear-gradient(90deg,var(--field-green),var(--gold))}
+#bc-bar i{background:var(--chalk);width:2px}
+
+/* Feed: cartões escuros em camadas, acento lateral discreto por tipo de lance */
+#bc-feed{padding:var(--space-2) var(--space-3) var(--space-4);gap:0}
+.ev{background:var(--board-green);border:1px solid var(--line-green);border-bottom:1px solid var(--line-green);border-radius:var(--radius-md);margin:5px 0;padding:10px 12px 10px 18px;
+  color:var(--soft);font-size:15px;box-shadow:0 3px 0 rgba(0,0,0,.4)}
+.ev::before{left:0;top:0;bottom:0;width:5px;border-radius:var(--radius-md) 0 0 var(--radius-md);background:var(--line-green)}
+.ev-min{color:var(--gold)}
+.ev-txt .ico{color:var(--chalk-muted)}
+.ev-us::before{background:var(--field-green)}.ev-opp::before{background:var(--red-card)}
+.ev-yellow,.ev-red{background:var(--pitch-800);box-shadow:0 3px 0 rgba(0,0,0,.4);border-color:var(--line-green);margin:5px 0}
+.ev-red{background:#2A1010;border-color:#6B1D1D}
+.ev-yellow::before{background:var(--gold)}.ev-red::before{background:var(--red-card)}
+.ev-yellow .ev-txt,.ev-red .ev-txt,.ev-save .ev-txt{color:var(--chalk)}
+.ev-corner::before,.ev-flag::before{background:var(--chalk-muted)}
+.ev-save::before{background:var(--ice)}
+.ev-miss{color:var(--chalk-muted)}.ev-miss::before{background:var(--line-warm)}
+.ev-info{background:var(--pitch-800);border-color:var(--line-green);margin:8px 0}
+.ev-info::before{background:var(--gold)}
+.ev-info .ev-txt{font:800 15px/1.2 var(--font-display);letter-spacing:.14em;color:var(--gold)}
+.ev.t-us,.ev.t-op{background:linear-gradient(90deg,color-mix(in srgb,var(--tb) 24%,var(--board-green)),var(--board-green) 72%);border:1px solid color-mix(in srgb,var(--tb) 45%,var(--out));
+  box-shadow:0 3px 0 rgba(0,0,0,.4);padding-left:20px}
+.ev.t-us::before,.ev.t-op::before{left:0;top:0;bottom:0;width:6px;border-radius:var(--radius-md) 0 0 var(--radius-md);box-shadow:none}
+.ev.t-us .ev-txt,.ev.t-op .ev-txt{color:var(--chalk)}
+.ev.t-us .ev-txt .ico,.ev.t-op .ev-txt .ico{color:var(--chalk-muted)}
+/* GOL! — banner vibrante: esmeralda para o seu gol, vermelho para o do adversário */
+.ev-usgoal,.ev-oppgoal,.ev-usgoal.t-us,.ev-oppgoal.t-op{margin:10px 0;padding:14px 76px 14px 20px;border:var(--stroke-firm) solid var(--out);border-radius:var(--radius-md);box-shadow:0 5px 0 rgba(0,0,0,.5);animation:evin .28s ease-out both,golpulse .9s ease-out}
+.ev-usgoal,.ev-usgoal.t-us{background:linear-gradient(180deg,#34D399,#22C55E)}
+.ev-oppgoal,.ev-oppgoal.t-op{background:linear-gradient(180deg,#F87171,#DC2626)}
+.ev-usgoal::before,.ev-oppgoal::before,.ev-usgoal.t-us::before,.ev-oppgoal.t-op::before{background:var(--out);width:8px}
+.ev-usgoal .ev-txt,.ev-oppgoal .ev-txt,.ev-usgoal.t-us .ev-txt,.ev-oppgoal.t-op .ev-txt{color:var(--out);font:800 20px/1.2 var(--font-display);letter-spacing:.03em;text-transform:uppercase}
+.ev-usgoal .ev-txt .ico,.ev-oppgoal .ev-txt .ico{color:var(--out)}
+.ev-usgoal .ev-min,.ev-oppgoal .ev-min,.ev-usgoal.t-us .ev-min,.ev-oppgoal.t-op .ev-min{background:var(--out);color:var(--chalk);box-shadow:none}
+.ev-usgoal::after,.ev-oppgoal::after{content:"GOL!";top:50%;right:12px;transform:translateY(-50%);padding:5px 10px;border-radius:3px;font:800 22px/1 var(--font-display);letter-spacing:.08em;background:var(--out);color:var(--chalk);box-shadow:none}
+@keyframes golpulse{0%{transform:scale(.96)}40%{transform:scale(1.025)}100%{transform:none}}
+/* Chance jogável: card hero em amarelo-ouro com botão JOGAR LANCE */
+.ev-chance{background:var(--gold);border:3px solid var(--out);border-radius:var(--radius-lg);box-shadow:0 6px 0 rgba(0,0,0,.55);margin:12px 0;padding:14px var(--space-4) var(--space-4) 20px;color:var(--out)}
+.ev-chance::before{background:var(--out);width:8px;top:0;bottom:0;border-radius:var(--radius-lg) 0 0 var(--radius-lg)}
+.ev-chance .ev-min{color:var(--out);background:transparent;border:0;box-shadow:none}
+.ev-chance .ev-txt{font:800 22px/1.15 var(--font-display);letter-spacing:.03em;color:var(--out)}
+.ev-chance .ev-txt .ico{color:var(--out)}
+.prep span{color:var(--out);font-weight:800}
+.prep .pbar{background:rgba(10,15,12,.25);height:8px;border-radius:4px}
+.prep .pbar::after{background:var(--out)}
+.bc-play{min-height:var(--tap-min);background:var(--out);color:var(--gold);border:var(--stroke-firm) solid var(--out);border-radius:var(--radius-md);font:800 24px/1 var(--font-display);letter-spacing:.1em;text-transform:uppercase;box-shadow:0 5px 0 rgba(0,0,0,.45)}
+.bc-play:active{transform:translateY(4px);box-shadow:0 1px 0 rgba(0,0,0,.45)}
+/* Barra inferior: status ao vivo + formação/postura/SUBS + TÁTICA / SUBSTITUIR */
+#bc-stpanel{background:var(--pitch-800);border-top:var(--stroke-firm) solid var(--out);color:var(--soft)}
+#bc-foot{background:var(--pitch-800);border-top:var(--stroke-firm) solid var(--out);box-shadow:0 -5px 0 rgba(0,0,0,.35);padding-top:10px;padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+#bc-live{background:var(--red-card);color:var(--chalk);border:var(--stroke-firm) solid var(--out);border-radius:3px;box-shadow:none;font-weight:800;font-size:13px;padding:6px 10px}
+#bc-status{background:var(--pitch-900);color:var(--chalk);border:var(--stroke-firm) solid var(--line-green);border-radius:var(--radius-sm);font-weight:700;min-height:44px}
+#bc-status:active{background:var(--board-green)}
+#bc-tat{background:var(--gold);color:var(--out);border:var(--stroke-firm) solid var(--out);border-radius:var(--radius-md);min-height:44px;padding:0 var(--space-4);font:800 16px/1 var(--font-display);letter-spacing:.08em;text-transform:uppercase;box-shadow:var(--shadow-press)}
+#bc-tat:active{transform:translateY(4px);box-shadow:var(--shadow-pressed)}
+#bc-sim{background:var(--pitch-900);color:var(--chalk);box-shadow:inset 0 0 0 2px var(--line-green),0 4px 0 rgba(0,0,0,.45);min-height:44px}
+/* Fim de jogo (mesmo tema) */
+#end{background:rgba(5,12,8,.86)}
+#end .card{background:var(--board-green);color:var(--chalk);border:var(--stroke-firm) solid var(--out);border-top:8px solid var(--gold);border-radius:var(--radius-lg);box-shadow:var(--shadow-card)}
+
+/* ===================== 3) LANCE JOGÁVEL: HUD DISCRETO SOBRE O CAMPO ===================== */
+/* Sem a barra branca de largura total: o gramado ocupa a tela inteira; só um mini-placar e botões flutuantes semitransparentes. */
+body.mplay #app{position:relative}
+body.mplay #top{position:absolute;top:0;left:0;right:0;z-index:4;display:flex;flex-direction:column;align-items:center;background:transparent;border:0;box-shadow:none;
+  padding-top:max(6px,env(safe-area-inset-top));pointer-events:none}
+body.mplay #hud{padding:0;gap:6px;pointer-events:none}
+body.mplay #sb-match{background:rgba(10,15,12,.68);border:1.5px solid rgba(248,250,252,.3);border-radius:var(--radius-sm);padding:2px 12px;box-shadow:0 2px 0 rgba(0,0,0,.35);gap:10px;
+  font:800 14px/1.3 var(--font-display);letter-spacing:.08em;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+body.mplay .sb .us{color:var(--gold)}body.mplay .sb .op{color:var(--chalk)}
+body.mplay #h-score{font:800 22px/1.2 var(--font-display);color:var(--chalk);min-width:50px}
+body.mplay #h-score.flash-us{color:var(--field-green)}body.mplay #h-score.flash-op{color:var(--red-card)}
+body.mplay #h-min{background:rgba(250,204,21,.92);color:var(--out);border-radius:var(--radius-sm);padding:2px 8px;box-shadow:0 2px 0 rgba(0,0,0,.35);font:800 15px/1.3 var(--font-display);min-width:42px}
+body.mplay #clockbar{width:132px;height:3px;margin-top:4px;border-radius:2px;background:rgba(248,250,252,.22);overflow:hidden}
+body.mplay #clockfill{background:var(--gold)}
+body.mplay #tools{position:absolute;left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));top:calc(max(6px,env(safe-area-inset-top)) + 54px);
+  display:flex;flex-wrap:nowrap;align-items:center;gap:8px;padding:0;pointer-events:none}
+body.mplay #tools .btn{pointer-events:auto;min-height:36px;padding:0 12px;background:rgba(10,15,12,.5);color:var(--chalk);border:1.5px solid rgba(248,250,252,.35);border-radius:var(--radius-sm);
+  box-shadow:none;font:800 13px/1 var(--font-display);letter-spacing:.12em;text-transform:uppercase;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);opacity:.85;transition:opacity .15s,background .15s}
+body.mplay #tools .btn:active{transform:none;background:rgba(10,15,12,.8);opacity:1}
+body.mplay #tools .btn .lbl-l{display:inline}
+body.mplay #next{margin-left:auto;color:var(--gold);border-color:rgba(250,204,21,.6)}
+body.mplay #fps{display:none}
+@media (min-width:700px){ body.mplay #tools{top:max(6px,env(safe-area-inset-top))} }
+@media (hover:hover){ body.mplay #tools .btn:hover{opacity:1;background:rgba(10,15,12,.75);filter:none} }
+
+/* Placar da transmissão em telas estreitas */
+@media (max-width:560px){
+  .tv-team b{font-size:26px}
+  .tv-team .strip{width:38px;height:38px;margin-left:var(--space-3)}
+  .tv-team.away .strip{margin:0 var(--space-3) 0 0}
+  .tv-mid{min-width:104px;padding:5px var(--space-3) 6px}
+  #bc-score{font-size:38px}
+  .ev-usgoal .ev-txt,.ev-oppgoal .ev-txt{font-size:17px}
+  #bc-tat span,#bc-tat{font-size:14px}
+}
+
+/* ---- ajustes de encaixe (celular) ---- */
+#bc-period{white-space:nowrap}
+.kt-c{gap:var(--space-2) 10px;flex-wrap:nowrap}
+.kt-sw i{width:22px}
+@media (max-width:560px){
+  .tv-team b{font-size:22px;letter-spacing:.03em}
+  .tv-team .strip{width:30px;height:30px;margin-left:var(--space-2)}
+  .tv-team.away .strip{margin:0 var(--space-2) 0 0}
+  .tv-team{gap:6px}
+  .tv-mid{min-width:96px}
+  #bc-foot{flex-wrap:wrap;gap:8px}
+  #bc-status{flex:1 1 0;min-width:0}
+  #bc-tat{flex:1 1 100%;order:3}
+  #bc-sim{flex:1 1 100%;order:4}
+}
+@media (max-width:430px){
+  body.mplay #tools{gap:6px}
+  body.mplay #tools .btn{padding:0 9px;letter-spacing:.06em;font-size:12px}
+  body.mplay #menu-btn .lbl-l{display:none}
+}
+.kt-ops{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.kt-op{min-width:0}
+@media (max-width:560px){ .kt-c{gap:6px} .kt-sw{font-size:9px;letter-spacing:.06em} .kt-sw i{width:20px} .kt-n{font-size:15px} }
+
+/* ---- Botões secundários (Voltar, Início, Menu, Som...): contorno em branco-gelo para leitura clara no fundo escuro ---- */
+.kt-foot .btn.alt,.pf-foot__btn:not(.pf-foot__btn--sim):not(.pf-foot__btn--danger),#bc-head .btn.alt,#bc-sim,.pk-menu.btn.alt,.som-btn{
+  border:var(--stroke-firm) solid rgba(248,250,252,.7);color:var(--chalk)}
+.kt-foot .btn.alt,#bc-head .btn.alt,#bc-sim,.pk-menu.btn.alt{box-shadow:0 4px 0 rgba(0,0,0,.5)}
+.kt-foot .btn.alt:active,#bc-head .btn.alt:active,#bc-sim:active{box-shadow:0 1px 0 rgba(0,0,0,.5)}
+@media (hover:hover){ .kt-foot .btn.alt:hover,.pf-foot__btn:hover,#bc-head .btn.alt:hover,#bc-sim:hover{border-color:var(--gold);box-shadow:0 4px 0 rgba(0,0,0,.5)} }
+/* Cards de uniforme: sem a faixa verde/vermelha ao lado do nome do time */
+.kt-time h3::before,.kt-time[data-lado="op"] h3::before{content:none;display:none}
+.kt-time h3{padding-left:var(--space-3)}
+
+/* ===== Transmissão: cores fixas, sem degradê (como no template) ===== */
+/* Placar: cada lado é um bloco sólido na cor da camisa em campo, com faixa na 2ª cor junto ao placar central */
+.tv-team,.tv-team.home,.tv-team.away{background:var(--tc,#22C55E)}
+.tv-team.home{box-shadow:inset -8px 0 0 var(--tb,#F8FAFC);padding-right:calc(var(--space-4) + 8px)}
+.tv-team.away{box-shadow:inset 8px 0 0 var(--tb,#F8FAFC);padding-left:calc(var(--space-4) + 8px)}
+.tv-team b,.tv-team.me b,.tv-team.rv b{color:var(--tf,#F8FAFC);text-shadow:none}
+.tv-team .strip{filter:drop-shadow(0 0 1px var(--out)) drop-shadow(0 0 1px var(--out))}
+/* Feed: cartões chapados, barra lateral nas cores do clube (cor + faixa clara) */
+.ev,.ev.t-us,.ev.t-op{background:var(--board-green);border:var(--stroke-firm) solid var(--out);box-shadow:none}
+.ev.t-us,.ev.t-op{padding-left:24px}
+.ev::before{border-radius:0}
+.ev.t-us::before,.ev.t-op::before{width:12px;background:linear-gradient(90deg,var(--tb) 0 72%,var(--chalk) 72% 100%);border-right:var(--stroke-firm) solid var(--out);border-radius:0}
+.ev.t-us .ev-min,.ev.t-op .ev-min{background:var(--out);color:var(--chalk);box-shadow:none}
+.ev-yellow,.ev-red,.ev-info{box-shadow:none;border:var(--stroke-firm) solid var(--out)}
+.ev-red{background:#2A1010}
+/* GOL do seu time: esmeralda sólido; GOL do adversário: card escuro com borda e selo vermelhos (texto claro, bom contraste) */
+.ev-usgoal,.ev-usgoal.t-us{background:var(--emerald);border:var(--stroke-firm) solid var(--out);box-shadow:0 5px 0 rgba(0,0,0,.5);padding-left:28px}
+.ev-oppgoal,.ev-oppgoal.t-op{background:#2B1313;border:3px solid var(--red-card);box-shadow:0 5px 0 rgba(0,0,0,.5);padding-left:28px}
+.ev-oppgoal .ev-txt,.ev-oppgoal.t-op .ev-txt{color:var(--chalk)}
+.ev-oppgoal .ev-txt .ico{color:var(--red-card)}
+.ev-oppgoal .ev-min,.ev-oppgoal.t-op .ev-min{background:var(--red-card);color:var(--chalk)}
+.ev-oppgoal::after{background:var(--red-card);color:var(--chalk)}
+.ev-usgoal.t-us::before,.ev-oppgoal.t-op::before{width:14px}
+/* Chance jogável sem botão: o campo abre sozinho ao fim da contagem */
+.ev-chance{background:var(--gold);border:var(--stroke-firm) solid var(--out)}
+.tv-team .strip{filter:drop-shadow(0 0 1px var(--tf,#F8FAFC)) drop-shadow(0 0 1px var(--tf,#F8FAFC)) drop-shadow(0 0 1px var(--tf,#F8FAFC))}
+/* Sem faixa de brilho/sombreado passando pelos cards de gol; selo GOL! com espaço próprio */
+.ev-usgoal .ev-txt::after,.ev-oppgoal .ev-txt::after{display:none}
+.ev-usgoal,.ev-oppgoal,.ev-usgoal.t-us,.ev-oppgoal.t-op{padding-right:104px}
+.ev-usgoal::after,.ev-oppgoal::after{animation:none;transform:translateY(-50%)}
+
+/* ---- Placar: sem a linha amarela e com a mini-camisa sobre um selo escuro (não se funde mais com a cor do time) ---- */
+.tv-mid{border-left:0;border-right:0}
+.tv-team{position:relative}
+.tv-team::before{content:"";position:absolute;top:50%;width:52px;height:52px;transform:translateY(-50%);background:var(--out);border:var(--stroke-firm) solid var(--tf,#F8FAFC);border-radius:var(--radius-md)}
+.tv-team.home::before{left:var(--space-3)}.tv-team.away::before{right:var(--space-3)}
+.tv-team .strip{position:relative;z-index:1;width:40px;height:40px;margin-left:calc(var(--space-3) + 6px);filter:drop-shadow(0 0 1px var(--out))}
+.tv-team.away .strip{margin:0 calc(var(--space-3) + 6px) 0 0}
+/* Período (1º TEMPO / 2º TEMPO / SUA CHANCE) centralizado exatamente no meio do placar */
+.bc-top{display:grid;grid-template-columns:1fr auto 1fr;align-items:center}
+.bc-top>#bc-menu{justify-self:start}.bc-top>.bc-ctl{justify-self:end}.bc-top>#bc-period{justify-self:center}
+@media (max-width:560px){
+  .tv-team::before{width:42px;height:42px;left:var(--space-2)}
+  .tv-team.away::before{left:auto;right:var(--space-2)}
+  .tv-team .strip{width:32px;height:32px;margin-left:calc(var(--space-2) + 5px)}
+  .tv-team.away .strip{margin:0 calc(var(--space-2) + 5px) 0 0}
+}
+
+@media (max-width:430px){
+  #bc-period{letter-spacing:.1em;padding:5px 8px;font-size:12px}
+  .bc-top{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:6px}
+  .bc-ctl{gap:6px}
+  .bc-top .som-btn{padding:0 8px;font-size:11px}
+  .bc-top .seg button{min-width:30px;padding:6px 8px;font-size:12px}
+}
+@media (max-width:430px){
+  .tv-team::before{width:36px;height:36px;left:6px}.tv-team.away::before{left:auto;right:6px}
+  .tv-team .strip{width:27px;height:27px;margin-left:10px}.tv-team.away .strip{margin:0 10px 0 0}
+  .tv-team b{font-size:21px;letter-spacing:.02em}
+  .tv-team,.tv-team.home{padding-right:calc(var(--space-2) + 8px)}.tv-team.away{padding-left:calc(var(--space-2) + 8px)}
+  .tv-mid{min-width:92px;padding-left:var(--space-2);padding-right:var(--space-2)}
+  .bc-top .seg button{min-width:26px;padding:6px 6px}
+}
+.tv-team .strip{filter:drop-shadow(1px 0 0 #F8FAFC) drop-shadow(-1px 0 0 #F8FAFC) drop-shadow(0 1px 0 #F8FAFC) drop-shadow(0 -1px 0 #F8FAFC)}   /* contorno claro: camisa escura ou clara se destaca no selo escuro */
+@media (max-width:430px){
+  .tv-team.home::before{left:6px}.tv-team.away::before{right:6px;left:auto}
+  .tv-team .strip{margin-left:10px}.tv-team.away .strip{margin:0 10px 0 0}
+}
+@media (max-width:430px){ .tv-team{gap:14px} }
+
+/* Placar sem mini-camisa: só a sigla sobre a cor do time */
+.tv-team::before,.tv-team .strip{display:none !important}
+.tv-team,.tv-team.home,.tv-team.away{justify-content:center;padding:0 var(--space-4)}
+.tv-team.home{padding-right:calc(var(--space-4) + 8px)}.tv-team.away{padding-left:calc(var(--space-4) + 8px)}
+.tv-team b{text-align:center}
+
+/* Transmissão: sem o botão de menu (não dá para sair da partida por aqui). Fica invisível só para manter o período centralizado. */
+#bc-menu{visibility:hidden;pointer-events:none}
+
+/* Sem acesso ao menu durante a partida (transmissão e lance jogável); o Treino continua com o botão Menu */
+#bc-menu,body.mplay #menu-btn{display:none !important}
+.bc-top>#bc-period{grid-column:2}.bc-top>.bc-ctl{grid-column:3}
+body.mplay #next{margin-left:0}
+body.mplay #tools{justify-content:flex-end}
+
+/* ===== Lance jogável: sem PULAR LANCE; ZOOM na linha do placar; placar maior ===== */
+body.mplay #next{display:none !important}
+body.mplay #tools{top:max(8px,env(safe-area-inset-top));justify-content:flex-end}
+body.mplay #top{padding-top:max(8px,env(safe-area-inset-top))}
+body.mplay #sb-match{gap:14px;padding:4px 18px;border-radius:var(--radius-md);border-width:2px;font-size:19px}
+body.mplay #h-score{font-size:34px;min-width:70px}
+body.mplay #h-min{font-size:22px;padding:5px 12px;min-width:56px}
+body.mplay #clockbar{width:210px;height:4px;margin-top:6px}
+body.mplay #tools .btn{min-height:44px;padding:0 14px;font-size:14px}
+@media (min-width:1000px){
+  body.mplay #sb-match{font-size:24px;padding:6px 26px;gap:20px}
+  body.mplay #h-score{font-size:44px;min-width:92px}
+  body.mplay #h-min{font-size:28px;padding:6px 16px;min-width:70px}
+  body.mplay #clockbar{width:300px}
+  body.mplay #tools .btn{min-height:48px;font-size:16px;padding:0 18px}
+}
+@media (max-width:560px){
+  body.mplay #top{align-items:flex-start;padding-left:8px}
+  body.mplay #sb-match{font-size:16px;padding:3px 12px;gap:9px}
+  body.mplay #h-score{font-size:28px;min-width:56px}
+  body.mplay #h-min{font-size:18px;padding:4px 8px;min-width:46px}
+  body.mplay #clockbar{width:170px}
+  body.mplay #tools .btn{min-height:40px;padding:0 10px;font-size:12px;letter-spacing:.05em}
+}

@@ -2,17 +2,21 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="theme-color" content="#0a1018">
+<meta name="theme-color" content="#0B1912">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>New Star Treineiros</title>
+<title>Decisivo</title>
 <meta name="description" content="Futebol para navegador: gestão de elenco + lances decisivos.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23111417'/%3E%3Ccircle cx='32' cy='32' r='22' fill='none' stroke='%23eab308' stroke-width='4'/%3E%3Cpath d='M32 20l11 8-4 13H25l-4-13z' fill='none' stroke='%23eab308' stroke-width='3'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%230B1912'/%3E%3Ccircle cx='32' cy='32' r='22' fill='none' stroke='%23FACC15' stroke-width='4'/%3E%3Cpath d='M32 20l11 8-4 13H25l-4-13z' fill='none' stroke='%23FACC15' stroke-width='3'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./css/estilo.css">
-<link rel="stylesheet" href="./css/telas.css">
-<link rel="stylesheet" href="./css/animacoes.css">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./css/estilo.css?v=3">
+<link rel="stylesheet" href="./css/telas.css?v=4">
+<link rel="stylesheet" href="./css/liga.css?v=6">
+<link rel="stylesheet" href="./css/partida.css?v=12">
+<link rel="stylesheet" href="./css/online.css?v=3">
+<link rel="stylesheet" href="./css/escolha.css?v=1">
+<link rel="stylesheet" href="./css/animacoes.css?v=2">
 </head>
 <body>
 <div id="app">
@@ -186,11 +190,17 @@
 
 <!-- ESCOLHA DO CLUBE (primeira vez) -->
 <div id="pick" class="scr">
-  <div class="lg-wrap">
-    <div class="pk-top"><button type="button" class="btn alt sm pk-menu" data-a="menu">Menu</button><h2>Escolha seu <span>clube</span></h2><p>Brasileirão Série A · 38 rodadas, turno e returno, todos contra todos. Você monta a escalação, a formação e a postura do seu time em Tática &amp; Elenco.</p></div>
-    <div id="pk-body"><p class="lg-msg">Carregando elencos do Brasileirão...</p></div>
-  </div>
-  <div class="pk-foot"><span id="pk-sel"></span><button id="pk-go" class="btn" type="button" disabled>Iniciar campeonato</button></div>
+  <main class="pf-hub pf-pick">
+    <div class="pf-hubtop"><button class="pf-foot__btn pf-back" type="button" data-a="menu">‹ Menu</button><span class="pf-hubtop__t">Novo campeonato</span></div>
+    <div class="pf-pickwrap">
+      <section class="pf-panel" aria-labelledby="pk-h">
+        <header class="pf-panel__head pf-panel__head--green"><h2 id="pk-h"><svg class="pf-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v5a5 5 0 0 1-10 0z"/><path d="M7 5H3v2a4 4 0 0 0 4 4M17 5h4v2a4 4 0 0 1-4 4"/><path d="M12 13v4M8 21h8M9 17h6v4H9z"/></svg>Escolha seu clube</h2><span class="pf-panel__tag">Brasileirão Série A</span></header>
+        <p class="pf-pickintro">38 rodadas, turno e returno, todos contra todos. Você monta a escalação, a formação e a postura do seu time em Tática &amp; Elenco.</p>
+        <div id="pk-body"><p class="lg-msg">Carregando elencos do Brasileirão...</p></div>
+      </section>
+    </div>
+    <div class="pk-foot"><span id="pk-sel"></span><button id="pk-go" class="pf-btn pf-btn--play" type="button" disabled><span class="pf-btn__lbl">Iniciar campeonato</span></button></div>
+  </main>
 </div>
 
 <!-- UNIFORMES DA PARTIDA (antes de cada jogo do campeonato) -->
@@ -205,93 +215,90 @@
 <!-- MODO ONLINE: entrada, lobby da sala, snake draft e preparação tática (js/online-lobby.js) -->
 <div id="online" class="scr" aria-live="polite"></div>
 
-<!-- MENU PRINCIPAL: 3 modos em destaque (Online, Brasileirão offline, Amistoso) + Treino como faixa secundária -->
+<!-- MENU PRINCIPAL (Hub): hero + Brasileirão 2026 em destaque, Online e Amistoso lado a lado e faixa de Treino & Ajustes / Como jogar.
+     Os ids (m-cont, m-liga*, m-online, m-match, m-train) são usados por js/main.js: não renomear. -->
 <div id="menu">
-  <div class="mn-banner"><div class="mn-banner-in">
-    <header class="mn-brand">
-      <svg class="mn-logo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="19"/><path d="M24 13l10 7.3-3.8 11.7H17.8L14 20.3z"/><path d="M24 13V5M34 20.3l8-2.6M30.2 32l5 6.6M17.8 32l-5 6.6M14 20.3l-8-2.6"/></svg>
-      <div class="mn-tt"><h1>New Star<span>Treineiros</span></h1><p class="sub">Gestão de elenco + lances decisivos</p></div>
+  <main class="pf-title">
+    <header class="pf-hero">
+      <div class="pf-hero__frame"><img class="pf-pitch" src="./assets/hero-estadio.svg?v=3" width="320" height="200" alt="Estádio iluminado em pixel art com dois times perfilados para o pontapé inicial" decoding="async"></div>
+      <div class="pf-hero__emblem"><div class="pf-emblem">
+        <div class="pf-emblem__badge"><svg class="pf-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="m12 7.5 4 2.9-1.5 4.6h-5L8 10.4z"/><path d="M12 7.5V2.5M16 10.4l5-1.6M14.5 15l3 4M9.5 15l-3 4M8 10.4 3 8.8"/></svg></div>
+        <div class="pf-emblem__text"><h1 class="pf-emblem__name">DECISIVO</h1></div>
+      </div></div>
     </header>
-  </div></div>
-  <div class="mn-wrap">
 
+    <div class="pf-title__modes">
+      <!-- Retomar treino/partida pausados pelo botão Menu (só aparece nesse caso) -->
+      <button id="m-cont" class="pf-resume" type="button" style="display:none">
+        <svg class="pf-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg>
+        <span><b id="m-cont-t">Continuar</b><small>Volta de onde você parou.</small></span>
+      </button>
 
-    <button id="m-cont" class="mn-cont" type="button" style="display:none">
-      <svg class="i" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg>
-      <span><b id="m-cont-t">Continuar</b><small>Volta de onde você parou.</small></span>
-    </button>
-
-    <div class="mn-modes">
-      <!-- ONLINE (azul/ciano) -->
-      <article class="mode md-online">
-        <button id="m-online" class="mode-main" type="button">
-          <span class="mode-ico"><svg class="i" viewBox="0 0 24 24"><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="6" r="2.6"/><circle cx="18" cy="18" r="2.6"/><path d="M8.3 10.8l7.4-3.6M8.3 13.2l7.4 3.6"/></svg></span>
-          <span class="mode-eb">Multijogador</span>
-          <b class="mode-tt">Online</b>
-          <span class="mode-sub">Draft rápido com amigos</span>
-          <span class="mode-desc">Crie uma sala ou entre com um código. Cada técnico escolhe um clube, as vagas livres viram bots e os elencos saem de um snake draft.</span>
-          <span class="mode-chips"><i>Sala com código</i><i>Snake draft</i><i>Bots</i></span>
-          <span class="mode-cta">Entrar no lobby <svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+      <!-- BRASILEIRÃO 2026 (ouro + verde-gramado) -->
+      <section class="mode pf-mode pf-mode--league" aria-labelledby="m-liga-tt">
+        <button id="m-liga" class="pf-mode__head" type="button" aria-expanded="true" aria-controls="m-liga-op">
+          <svg class="pf-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v5a5 5 0 0 1-10 0z"/><path d="M7 5H3v2a4 4 0 0 0 4 4M17 5h4v2a4 4 0 0 1-4 4"/><path d="M12 13v4M8 21h8M9 17h6v4H9z"/></svg>
+          <span class="pf-mode__title" id="m-liga-tt">Brasileirão <small>2026</small></span>
+          <svg class="pf-ico pf-mode__chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
         </button>
-      </article>
-
-      <!-- BRASILEIRÃO OFFLINE (verde-gramado + ouro) -->
-      <article class="mode md-liga">
-        <button id="m-liga" class="mode-main" type="button" aria-expanded="false" aria-controls="m-liga-op">
-          <span class="mode-ico"><svg class="i" viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5v1a3 3 0 0 0 3 3M16 6h3v1a3 3 0 0 1-3 3M12 13v4M8.5 20h7M10 17h4"/></svg></span>
-          <span class="mode-eb">Campanha offline</span>
-          <b class="mode-tt">Brasileirão</b>
-          <span class="mode-sub">Série A · 38 rodadas</span>
-          <span class="mode-desc">Turno e returno contra os 20 clubes na Central do Campeonato: classificação, placar da rodada, artilharia e Tática &amp; Elenco.</span>
-          <span class="mode-chips"><i>20 clubes</i><i>Tática &amp; Elenco</i><i>Save automático</i></span>
-          <span class="mode-save" id="m-liga-save" hidden></span>
-          <span class="mode-cta">Abrir campanha <svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
-        </button>
-        <div id="m-liga-op" class="msub" hidden>
-          <button id="m-liga-cont" class="mbtn" type="button"><b>Continuar campeonato</b><span id="m-liga-info"></span></button>
-          <button id="m-liga-novo" class="mbtn" type="button"><b>Novo campeonato</b><span>Escolha um clube e comece da 1ª rodada.</span></button>
-          <div id="m-liga-aviso" class="maviso" role="alert" hidden>
+        <div id="m-liga-save" class="pf-save" hidden></div>
+        <p id="m-liga-vazio" class="pf-mode__copy">Série A · 38 rodadas contra os 20 clubes. Escolha seu time e comece da 1ª rodada.</p>
+        <div id="m-liga-op" class="pf-mode__actions">
+          <button id="m-liga-cont" class="pf-btn" type="button"><span>Continuar</span><small id="m-liga-info"></small></button>
+          <button id="m-liga-novo" class="pf-btn-alt" type="button"><svg class="pf-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Novo campeonato</button>
+          <div id="m-liga-aviso" class="pf-aviso maviso" role="alert" hidden>
             <p><b>Atenção:</b> começar um novo campeonato apaga o campeonato salvo (<span id="m-liga-perde"></span>). Não dá para desfazer.</p>
-            <div class="maviso-bt"><button id="m-liga-sim" class="btn danger sm" type="button">Apagar e começar novo</button><button id="m-liga-nao" class="btn alt sm" type="button">Cancelar</button></div>
+            <div class="pf-aviso__bt"><button id="m-liga-sim" class="pf-btn pf-btn--red" type="button">Apagar e começar novo</button><button id="m-liga-nao" class="pf-btn-alt" type="button">Cancelar</button></div>
           </div>
         </div>
-      </article>
+      </section>
 
-      <!-- AMISTOSO (laranja/âmbar) -->
-      <article class="mode md-amistoso">
-        <button id="m-match" class="mode-main" type="button">
-          <span class="mode-ico"><svg class="i" viewBox="0 0 24 24"><circle cx="14" cy="12" r="6.5"/><path d="M14 8.6l3.1 2.2-1.2 3.6h-3.8l-1.2-3.6z"/><path d="M2.5 9h4M3.5 12.5h3M2.5 16h4"/></svg></span>
-          <span class="mode-eb">Jogo rápido</span>
-          <b class="mode-tt">Amistoso</b>
-          <span class="mode-sub">90 minutos narrados</span>
-          <span class="mode-desc">A partida rola ao vivo na transmissão. Nos momentos decisivos o relógio para e você entra em campo para jogar o lance.</span>
-          <span class="mode-chips"><i>Transmissão</i><i>Lances jogáveis</i><i>2X</i></span>
-          <span class="mode-cta">Começar partida <svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
-        </button>
-      </article>
+      <!-- ONLINE (branco-gelo) -->
+      <section class="mode pf-mode pf-mode--online" aria-labelledby="m-online-tt">
+        <div class="pf-mode__head"><svg class="pf-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="6" r="2.6"/><circle cx="18" cy="18" r="2.6"/><path d="M8.3 10.8l7.4-3.6M8.3 13.2l7.4 3.6"/></svg><h2 class="pf-mode__title" id="m-online-tt">Online</h2></div>
+        <p class="pf-mode__copy">Crie sala, monte seu elenco no draft e enfrente amigos ou bots</p>
+        <button id="m-online" class="pf-btn pf-btn--ice" type="button">Jogar online</button>
+      </section>
+
+      <!-- AMISTOSO (âmbar) -->
+      <section class="mode pf-mode pf-mode--friendly" aria-labelledby="m-match-tt">
+        <div class="pf-mode__head"><svg class="pf-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="14" r="5"/><path d="M11 9h11v5h-8M4 6 2 4M8 6V3"/></svg><h2 class="pf-mode__title" id="m-match-tt">Amistoso</h2></div>
+        <p class="pf-mode__copy">Partida rápida de 90 min com lances jogáveis</p>
+        <button id="m-match" class="pf-btn pf-btn--amber" type="button">Jogo rápido</button>
+      </section>
     </div>
 
-    <!-- TREINO: opção secundária -->
-    <button id="m-train" class="mn-treino" type="button">
-      <span class="mode-ico"><svg class="i" viewBox="0 0 24 24"><path d="M12 3.5l5.2 15.5H6.8z"/><path d="M4.5 19h15M9.4 11.5h5.2"/></svg></span>
-      <span class="mn-tr-txt"><b>Treino</b><small>Lances em sequência para praticar · escolha os tipos de lance e ajuste a jogabilidade</small></span>
-      <svg class="i mn-tr-go" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>
-    </button>
+    <footer class="pf-title__foot">
+      <nav class="pf-foot" aria-label="Ações secundárias">
+        <button id="m-train" class="pf-foot__btn" type="button" title="Lances em sequência para praticar; em Configurar você ajusta a jogabilidade"><svg class="pf-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14"/><path d="M12 5v14M2 9h3v6H2M22 9h-3v6h3"/><circle cx="12" cy="12" r="2.5"/></svg>Treino &amp; Ajustes</button>
+        <button id="m-ajuda" class="pf-foot__btn" type="button" aria-haspopup="dialog" aria-controls="ajuda"><svg class="pf-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M9.2 9.2a2.9 2.9 0 1 1 4.2 2.6c-.9.5-1.4 1-1.4 2M12 17.2v.1"/></svg>Como jogar</button>
+        <span class="pf-ver">PC (mouse) e celular (toque) · temporada 2026</span>
+      </nav>
+    </footer>
+  </main>
+</div>
 
-    <details class="mn-help">
-      <summary>Como jogar</summary>
-      <ul>
+<!-- MODAL: COMO JOGAR (abre pelo botão #m-ajuda do menu; fecha no X, fora da caixa ou com Esc) -->
+<div id="ajuda" class="pf-modal" hidden>
+  <div class="pf-modal__scrim" data-a="fechar-ajuda"></div>
+  <div class="pf-modal__box" role="dialog" aria-modal="true" aria-labelledby="ajuda-tt">
+    <header class="pf-modal__head">
+      <h3 id="ajuda-tt">Como jogar</h3>
+      <button id="ajuda-x" class="pf-modal__x" type="button" data-a="fechar-ajuda" aria-label="Fechar"><svg class="pf-ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </header>
+    <div class="pf-modal__body">
+      <ul class="pf-how">
         <li><b>Transmissão:</b> a partida rola em texto. Quando aparecer "É a sua chance!", você tem 3 segundos para se preparar (ou toque em ENTRAR NO LANCE). O campo abre com o lance parado até o seu primeiro toque.</li>
         <li><b>Correr:</b> clique/toque no gramado e o jogador com a bola corre até lá.</li>
         <li><b>Passar ou chutar:</b> arraste a partir da bola PARA TRÁS (como um estilingue) e solte. Quanto mais puxar, mais força. O jogo fica em câmera lenta enquanto você mira.</li>
-        <li><b>Passe:</b> se a linha de mira passa perto de um companheiro, aparece um anel azul nele. Vermelho = impedido.</li>
+        <li><b>Passe:</b> se a linha de mira passa perto de um companheiro, aparece um anel nele. Vermelho = impedido.</li>
         <li><b>Chute com efeito:</b> depois de soltar, toque no ponto da bola: embaixo levanta, nos lados faz curva, em cima rasteira.</li>
         <li><b>Companheiros:</b> se movem sozinhos procurando espaço e respeitando o impedimento. A defesa e o goleiro também são controlados pelo jogo.</li>
         <li><b>Tática (campeonato):</b> escale os 11, escolha a formação e a postura. Jogador fora de posição rende menos; cansado também. Na transmissão, TÁTICA / SUBSTITUIR pausa o relógio: até 5 substituições.</li>
         <li><b>Treino:</b> em Configurar você escolhe os tipos de lance e ajusta habilidades, defesa rival, formações e ajudas. Esses ajustes também valem no Amistoso.</li>
       </ul>
-    </details>
-    <div class="foot">Funciona no PC (mouse) e no celular (toque). Use o botão Menu para voltar aqui.</div>
+    </div>
+    <footer class="pf-modal__foot"><button class="pf-btn" type="button" data-a="fechar-ajuda">Entendi</button></footer>
   </div>
 </div>
 

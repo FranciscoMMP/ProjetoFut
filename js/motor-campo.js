@@ -1910,7 +1910,9 @@ class Game {
       this.finish('IMPEDIMENTO!', '#fbbf24', 'Receptor adiantado na hora do passe', 2.0); Som.apito('curto');
       return;
     }
-    if (pass && a === pass.receiver) {
+    // Bola no pé do atacante (passe recebido OU bola solta/rebote/passe que perdeu o alvo): o tempo congela para decidir.
+    // Antes só congelava quando o dono do passe era o receptor, e a bola solta caía no pé sem pausa.
+    if (this.attackers.includes(a)) {
       this.toast = { text: 'DOMINOU!', t: 0.8, color: '#86efac' };
       this.decide = { t: CFG.DECIDE_TIME };
       this.timeScale = 0; this.acc = 0;
@@ -2477,8 +2479,9 @@ class Game {
       this.input.tick();
       if (this.aim) { this.aim.t += dt; if (this.aim.t >= this.aim.lim) this.aimEscape(); }
       if (this.decide && !this.aim && !this.strike) { this.decide.t -= dt; if (this.decide.t <= 0) this.decide = null; }
-      const frozen = this.decide && !this.aim && !this.strike;
-      const target = this.strike ? CFG.STRIKE_SLOWMO : this.aim ? CFG.SLOWMO : frozen ? 0 : 1;
+      // Câmera de contato (this.strike): o tempo fica 100% congelado para todos os jogadores — nenhum zagueiro rouba a bola enquanto o atacante escolhe o ponto de contato
+      const frozen = !!this.strike || (this.decide && !this.aim);
+      const target = this.aim ? CFG.SLOWMO : frozen ? 0 : 1;
       this.timeScale = frozen ? 0 : this.timeScale + (target - this.timeScale) * (1 - Math.exp(-12 * dt));
       if (this.strike) {
         this.strike.t = Math.min(1, this.strike.t + dt / 0.3);

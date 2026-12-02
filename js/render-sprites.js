@@ -1,5 +1,11 @@
 import { Util, CFG, M, Tactics } from './motor-campo.js';
 
+/* Tipografia do HUD dentro do campo (design system Decisivo): Barlow Condensed para textos curtos/placas, Barlow para frases longas.
+   Só estilo de desenho; nada aqui altera a física, a IA ou os controles. */
+const FNT = '"Barlow Condensed","Arial Narrow",system-ui,sans-serif', FNB = 'Barlow,system-ui,sans-serif';
+const F = (peso, px) => `${Math.min(800, peso)} ${Math.round(px * 10) / 10}px ${FNT}`;
+const PAL = { chalk: '#F8FAFC', muted: '#A9BDB1', out: '#0A0F0C', board: '#12261C', gold: '#FACC15', green: '#22C55E', mint: '#86EFAC', red: '#EF4444', amber: '#F59E0B' };
+
 /* =============================================================================
    APARÊNCIA + SPRITES PIXEL ART (ETAPA 4B)
    Troca os círculos por bonecos animados em pixel art retrô. NADA aqui mexe na física, nas colisões,
@@ -562,6 +568,7 @@ class Renderer {
     const f = (game.ball.state === 'free' || game.ball.state === 'held') ? game.ball : game.player, F = CFG.FIELD;
     const visW = this.w / this.s, visH = this.h / this.s, hw = visW / 2, hh = visH / 2;
     const st = game.strike ? 1 : 0;
+    const topo = (this.w < 560 ? 84 : 104) / this.s;                  // faixa do placar/zoom no topo: o gol enquadrado fica abaixo dela (só enquadramento da câmera)
     let tx = f.x, ty = f.y - (st ? 0.3 : CFG.CAM_LOOKAHEAD) * visH;
 
     if (!st && (game.ball.state === 'carried' || game.pass)) {
@@ -580,10 +587,10 @@ class Renderer {
     // O GOL TEM QUE APARECER: com a bola no pé (ou na mira/chute), sobe a vista até enquadrar o gol, desde que a bola e o
     // jogador continuem na tela com folga. Se ainda estiverem longe demais para caber os dois, vale a câmera normal.
     if (st || game.ball.state === 'carried' || game.pass) {
-      const goalTy = hh - (CFG.GOAL.depth + 24), minTy = this.mustSee(game, hw, hh).loY;
+      const goalTy = hh - (CFG.GOAL.depth + 24 + topo), minTy = this.mustSee(game, hw, hh).loY;
       if (goalTy >= minTy) ty = Math.min(ty, goalTy);
     }
-    const minX = hw - 40, maxX = F.w - hw + 40, minY = -70 + hh - st * 0.3 * visH, maxY = F.bottom + 40 - hh;
+    const minX = hw - 40, maxX = F.w - hw + 40, minY = -70 - topo + hh - st * 0.3 * visH, maxY = F.bottom + 40 - hh;
     tx = minX > maxX ? F.w / 2 : Util.clamp(tx, minX, maxX);
     ty = minY > maxY ? (minY + maxY) / 2 : Util.clamp(ty, minY, maxY);
     // ESPAÇO PARA MIRAR: o estilingue puxa até MAX_PULL (150 px do mundo) para qualquer lado, então com a bola no pé ela precisa ficar a
@@ -716,10 +723,20 @@ class Renderer {
   }
 
   label(ctx, str, x, y, px, fill, align = 'center') {
-    ctx.font = `700 ${px / this.s}px "Chakra Petch",system-ui,sans-serif`;
+    ctx.font = F(700, (px / this.s) * 1.18);
     ctx.textAlign = align; ctx.textBaseline = 'middle';
-    ctx.lineWidth = 3 / this.s; ctx.strokeStyle = 'rgba(0,0,0,.65)'; ctx.lineJoin = 'round';
+    ctx.lineWidth = 3.4 / this.s; ctx.strokeStyle = PAL.out; ctx.lineJoin = 'round';
     ctx.strokeText(str, x, y); ctx.fillStyle = fill; ctx.fillText(str, x, y);
+  }
+
+  /** Placa pequena em coordenadas do MUNDO (tamanho constante em tela): fundo sólido, borda escura e sombra firme. Usada em "COM A BOLA". */
+  placa(ctx, str, x, y, px, bg, fg) {
+    const s = this.s; ctx.save(); ctx.font = F(800, px * 1.2 / s); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const w = ctx.measureText(str).width + 10 / s, h = (px * 1.2 + 6) / s;
+    ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(x - w / 2, y - h / 2 + 2 / s, w, h);
+    ctx.fillStyle = bg; ctx.fillRect(x - w / 2, y - h / 2, w, h);
+    ctx.lineWidth = 1.6 / s; ctx.strokeStyle = PAL.out; ctx.strokeRect(x - w / 2, y - h / 2, w, h);
+    ctx.fillStyle = fg; ctx.fillText(str, x, y + 0.5 / s); ctx.restore();
   }
 
   /* ----- Quadro dinâmico ----- */
@@ -776,46 +793,46 @@ class Renderer {
     }
 
     if (game.msg) {
-      const m = game.msg, pop = 1 + 0.45 * Math.pow(Math.max(0, 1 - m.age / 0.28), 2);
-      const fs = Math.min(64, this.w * 0.13);
+      const m = game.msg, pop = 1 + 0.35 * Math.pow(Math.max(0, 1 - m.age / 0.28), 2);
+      const fs = Math.min(52, this.w * 0.1), kind = this.tipoCor(m.color);
+      const sch = { ok: [PAL.green, PAL.out, PAL.out], gold: [PAL.gold, PAL.out, PAL.out], bad: ['#2B1313', PAL.chalk, PAL.red] }[kind];   // [fundo, texto, borda]
       ctx.save(); ctx.translate(this.w / 2, this.h * 0.42); ctx.scale(pop, pop);
       ctx.globalAlpha = Util.clamp(m.age / 0.08, 0, 1);
-      ctx.font = `900 ${fs}px "Chakra Petch",system-ui,sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.lineWidth = fs * 0.18; ctx.strokeStyle = 'rgba(0,0,0,.75)'; ctx.lineJoin = 'round';
-      ctx.strokeText(m.text, 0, 0, this.w - 16); ctx.fillStyle = m.color; ctx.fillText(m.text, 0, 0, this.w - 16);
-      if (m.sub) {
-        ctx.font = `700 ${Math.max(13, fs * 0.3)}px "Chakra Petch",system-ui,sans-serif`;
-        ctx.lineWidth = 4; ctx.strokeText(m.sub, 0, fs * 0.72, this.w - 16); ctx.fillStyle = '#e2e8f0'; ctx.fillText(m.sub, 0, fs * 0.72, this.w - 16);
-      }
+      ctx.font = F(800, fs); const tw = Math.min(this.w - 24, ctx.measureText(m.text).width + 44);
+      const fsub = Math.max(14, fs * 0.36); ctx.font = F(700, fsub); const sw = m.sub ? ctx.measureText(m.sub).width + 44 : 0;
+      const bw = Math.min(this.w - 24, Math.max(tw, sw)), bh = fs * 1.15 + (m.sub ? fsub * 1.5 + 8 : 14), x = -bw / 2, y = -bh / 2;
+      ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(x, y + 6, bw, bh);                        // sombra sólida
+      ctx.fillStyle = sch[0]; ctx.fillRect(x, y, bw, bh);
+      ctx.lineWidth = 3; ctx.strokeStyle = kind === 'bad' ? sch[2] : PAL.out; ctx.strokeRect(x, y, bw, bh);
+      ctx.fillStyle = kind === 'bad' ? PAL.red : PAL.out; ctx.fillRect(x, y, 10, bh);          // faixa lateral do estado
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = sch[1];
+      ctx.font = F(800, fs); ctx.fillText(m.text, 5, m.sub ? y + fs * 0.62 + 4 : 1, bw - 36);
+      if (m.sub) { ctx.font = F(700, fsub); ctx.fillStyle = kind === 'bad' ? PAL.muted : PAL.out; ctx.fillText(m.sub, 5, y + bh - fsub * 0.95 - 4, bw - 36); }
       ctx.restore();
     }
 
     if (game.decide && !game.aim && !game.strike) {
       const bw = Math.min(this.w - 40, 260), bx = (this.w - bw) / 2, by = this.h * 0.2, left = Util.clamp(game.decide.t / CFG.DECIDE_TIME, 0, 1);
       ctx.fillStyle = 'rgba(2,10,24,.25)'; ctx.fillRect(0, 0, this.w, this.h);
-      ctx.fillStyle = 'rgba(15,23,42,.85)'; ctx.fillRect(bx, by, bw, 7);
-      ctx.fillStyle = '#67e8f9'; ctx.fillRect(bx, by, bw * left, 7);
-      ctx.font = '800 14px "Chakra Petch",system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.lineJoin = 'round';
+      ctx.fillStyle = PAL.out; ctx.fillRect(bx - 2, by - 2, bw + 4, 11); ctx.fillStyle = PAL.board; ctx.fillRect(bx, by, bw, 7);
+      ctx.fillStyle = PAL.gold; ctx.fillRect(bx, by, bw * left, 7);
+      ctx.font = F(800, 16.5); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       const msg = 'DECIDA: arraste da bola (chute/passe) ou toque para correr';
-      ctx.strokeText(msg, this.w / 2, by - 14, this.w - 16); ctx.fillStyle = '#e2e8f0'; ctx.fillText(msg, this.w / 2, by - 14, this.w - 16);
+      this.placaTela(ctx, msg, this.w / 2, by - 20, 15);
     }
 
     if (game.toast) {
-      ctx.font = '900 30px "Chakra Petch",system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const kind = this.tipoCor(game.toast.color || '#fca5a5');
       ctx.globalAlpha = Util.clamp(game.toast.t / 0.4, 0, 1);
-      ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.lineJoin = 'round';
-      ctx.strokeText(game.toast.text, this.w / 2, this.h * 0.3); ctx.fillStyle = game.toast.color || '#fca5a5'; ctx.fillText(game.toast.text, this.w / 2, this.h * 0.3);
+      this.placaTela(ctx, game.toast.text, this.w / 2, this.h * 0.3, 26, kind === 'bad' ? '#2B1313' : kind === 'ok' ? PAL.green : PAL.gold, kind === 'bad' ? PAL.chalk : PAL.out, kind === 'bad' ? PAL.red : PAL.out);
       ctx.globalAlpha = 1;
     }
 
     // Dica (bola parada tem instrução própria)
-    ctx.font = '600 12px "Chakra Petch",system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
-    ctx.fillStyle = 'rgba(255,255,255,.72)';
     const assiste = !!(game.online && game.online.assistindo);                          // lance de outro técnico (online): sem instruções nem fôlego
     const wait = game.mode === 'match' && !game.firstTouched && !game.locked && !assiste;
     const hint = wait ? 'LANCE PARADO: toque no gramado ou arraste da bola para começar' : game.arremesso ? 'LATERAL: arraste da bola para trás e solte. Curto = bola baixa no pé; longo = bola alta para cabecear' : game.setPiece ? 'BOLA PARADA: arraste da bola para trás para chutar ou passar' : 'Toque no gramado: correr  •  Arraste da bola para trás: chute ou passe (mire num companheiro)';
-    ctx.fillText(game.strike || assiste ? '' : hint, this.w / 2, this.h - 10, this.w - 16);
+    if (!(game.strike || assiste) && hint) this.placaTela(ctx, hint, this.w / 2, this.h - 22, 14, 'rgba(10,15,12,.78)', PAL.chalk, 'rgba(248,250,252,.28)', FNB);
 
     if (!game.strike && !game.trans) this.drawOffscreenArrows(ctx, game);
     if (!game.strike && !game.trans && !game.locked && !assiste) this.drawPainelFolego(ctx, game, t);
@@ -823,21 +840,36 @@ class Renderer {
     if (game.trans) this.drawTransition(ctx, game.trans);
   }
 
+  /** Classifica a cor de um aviso: 'ok' (verde), 'gold' (amarelo) ou 'bad' (vermelho/rosa). */
+  tipoCor(c) {
+    try { const [r, g, b] = Cores.rgb(c); if (g > r + 20 && g >= b) return 'ok'; if (r > 200 && g > 170 && b < 140) return 'gold'; } catch (_) { return 'gold'; }
+    return 'bad';
+  }
+
+  /** Placa em coordenadas de TELA centrada em (x, y): fundo sólido, borda firme e sombra dura (mesmo vocabulário dos botões do jogo). */
+  placaTela(ctx, str, x, y, px, bg = PAL.board, fg = PAL.chalk, borda = PAL.out, fonte = FNT) {
+    ctx.save(); ctx.font = fonte === FNT ? F(800, px * 1.1) : `600 ${px}px ${fonte}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const w = Math.min(this.w - 12, ctx.measureText(str).width + 26), h = px * 1.1 + 14, bx = x - w / 2, by = y - h / 2;
+    ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(bx, by + 3, w, h);
+    ctx.fillStyle = bg; ctx.fillRect(bx, by, w, h); ctx.lineWidth = 2; ctx.strokeStyle = borda; ctx.strokeRect(bx, by, w, h);
+    ctx.fillStyle = fg; ctx.fillText(str, x, y + 1, w - 16); ctx.restore();
+  }
+
   /** Cor da barra de fôlego do lance: verde (folgado), amarelo (passou da metade: já perde velocidade), vermelho (no limite). */
-  corFolego(gas) { return gas >= 50 ? '#4ade80' : gas >= 25 ? '#facc15' : '#f87171'; }
+  corFolego(gas) { return gas >= 50 ? PAL.green : gas >= 25 ? PAL.gold : PAL.red; }
 
   /**
    * FÔLEGO DO LANCE (espaço do mundo): barrinha acima da cabeça. w = largura em px de tela; abaixo de 25% pisca.
    * Tamanhos divididos pela escala para ficarem iguais em qualquer zoom.
    */
   barraFolego(ctx, x, y, gas, w, alpha, t) {
-    const s = this.s, bw = w / s, bh = 4 / s, f = Util.clamp(gas / 100, 0, 1);
+    const s = this.s, bw = w / s, bh = 5 / s, f = Util.clamp(gas / 100, 0, 1), e = 1.5 / s;
     ctx.save();
     ctx.globalAlpha = alpha * (gas < 25 ? 0.6 + 0.4 * Math.sin(t / 90) : 1);
-    ctx.fillStyle = 'rgba(2,10,24,.8)'; ctx.fillRect(x - bw / 2 - 1 / s, y - bh / 2 - 1 / s, bw + 2 / s, bh + 2 / s);
-    ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fillRect(x - bw / 2, y - bh / 2, bw, bh);
+    ctx.fillStyle = PAL.out; ctx.fillRect(x - bw / 2 - e, y - bh / 2 - e, bw + 2 * e, bh + 2 * e);          // contorno escuro firme
+    ctx.fillStyle = PAL.board; ctx.fillRect(x - bw / 2, y - bh / 2, bw, bh);
     ctx.fillStyle = this.corFolego(gas); ctx.fillRect(x - bw / 2, y - bh / 2, bw * f, bh);
-    ctx.fillStyle = 'rgba(2,10,24,.7)'; ctx.fillRect(x - 1 / (2 * s), y - bh / 2, 1 / s, bh);   // marca dos 50% (onde começa a perder velocidade)
+    ctx.fillStyle = PAL.out; ctx.fillRect(x - 0.5 / s, y - bh / 2, 1 / s, bh);                                 // marca dos 50% (onde começa a perder velocidade)
     ctx.restore();
   }
 
@@ -848,28 +880,32 @@ class Renderer {
   drawPainelFolego(ctx, game, t) {
     const p = game.player; if (!p) return;
     const gas = Util.clamp(p.gas ?? 100, 0, 100), cor = this.corFolego(gas);
-    const pw = Math.min(176, this.w * 0.42), ph = 44, x = 10, y = this.h - 34 - ph;
+    const pw = Math.min(220, this.w * 0.58), ph = 56, x = 10, y = this.h - 46 - ph;
     const nome = p.real ? (p.real.nomeFalado || p.real.nome) : `Camisa ${p.num}`;
     const perda = Math.round((1 - (p.fg || 1)) * 100);
     ctx.save();
-    ctx.fillStyle = 'rgba(2,10,24,.82)'; ctx.beginPath(); ctx.roundRect(x, y, pw, ph, 7); ctx.fill();
-    ctx.fillStyle = cor; ctx.fillRect(x, y + 6, 3, ph - 12);                                  // filete na cor do estado
+    ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(x, y + 4, pw, ph);                                  // sombra sólida
+    ctx.fillStyle = PAL.board; ctx.fillRect(x, y, pw, ph);
+    ctx.lineWidth = 2; ctx.strokeStyle = PAL.out; ctx.strokeRect(x, y, pw, ph);
+    ctx.fillStyle = cor; ctx.fillRect(x, y, 6, ph);                                                      // faixa na cor do estado
+    ctx.strokeRect(x + 6, y, 0, ph);
     ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
-    ctx.font = '800 9px "Chakra Petch",system-ui,sans-serif'; ctx.fillStyle = '#94a3b8';
-    ctx.fillText('FÔLEGO NO LANCE', x + 10, y + 10, pw - 60);
-    ctx.font = '800 11px "Chakra Petch",system-ui,sans-serif'; ctx.fillStyle = '#f1f5f9';
-    ctx.fillText(`${p.num} ${nome}`.toUpperCase(), x + 10, y + 21, pw - 58);
-    ctx.textAlign = 'right'; ctx.font = '900 15px "Chakra Petch",system-ui,sans-serif'; ctx.fillStyle = cor;
-    ctx.fillText(Math.round(gas) + '%', x + pw - 8, y + 14);
-    const bx = x + 10, by = y + 34, bw = pw - 18, bh = 5;
-    ctx.fillStyle = 'rgba(255,255,255,.1)'; ctx.fillRect(bx, by, bw, bh);
+    ctx.font = F(700, 11); ctx.fillStyle = PAL.muted; if ('letterSpacing' in ctx) ctx.letterSpacing = '1px';
+    ctx.fillText('FÔLEGO NO LANCE', x + 16, y + 12, pw - 84);
+    ctx.font = F(800, 15); ctx.fillStyle = PAL.chalk;
+    ctx.fillText(`${p.num} ${nome}`.toUpperCase(), x + 16, y + 29, pw - 84);
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+    ctx.textAlign = 'right'; ctx.font = F(800, 21); ctx.fillStyle = cor;
+    ctx.fillText(Math.round(gas) + '%', x + pw - 10, y + 17, 60);
+    const bx = x + 16, by = y + 42, bw = pw - 28, bh = 8;
+    ctx.fillStyle = PAL.out; ctx.fillRect(bx - 2, by - 2, bw + 4, bh + 4); ctx.fillStyle = '#0B1912'; ctx.fillRect(bx, by, bw, bh);
     ctx.globalAlpha = gas < 25 ? 0.65 + 0.35 * Math.sin(t / 90) : 1;
     ctx.fillStyle = cor; ctx.fillRect(bx, by, bw * gas / 100, bh);
     ctx.globalAlpha = 1;
-    ctx.fillStyle = 'rgba(2,10,24,.9)'; ctx.fillRect(bx + bw / 2 - 0.5, by, 1, bh);           // marca dos 50%
+    ctx.fillStyle = PAL.out; ctx.fillRect(bx + bw / 2 - 1, by, 2, bh);                                    // marca dos 50%
     if (perda > 0) {
-      ctx.textAlign = 'right'; ctx.font = '700 8px "Chakra Petch",system-ui,sans-serif'; ctx.fillStyle = cor;
-      ctx.fillText(gas < 5 ? 'SEM FÔLEGO' : `−${perda}% VEL.`, x + pw - 8, y + 28);
+      ctx.textAlign = 'right'; ctx.font = F(700, 11.5); ctx.fillStyle = cor;
+      ctx.fillText(gas < 5 ? 'SEM FÔLEGO' : `−${perda}% VEL.`, x + pw - 10, y + 33);
     }
     ctx.restore();
   }
@@ -894,7 +930,7 @@ class Renderer {
       ctx.beginPath(); ctx.moveTo(z, 0); ctx.lineTo(-z * 0.7, -z * 0.8); ctx.lineTo(-z * 0.3, 0); ctx.lineTo(-z * 0.7, z * 0.8); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.shadowBlur = 0;
       ctx.restore();
       if (label) {
-        ctx.font = '900 12px "Chakra Petch",system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.font = F(900, 14.2); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         const lx = -Math.cos(a) * 17, ly = -Math.sin(a) * 17;
         ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.strokeText(label, lx, ly); ctx.fillStyle = fill; ctx.fillText(label, lx, ly);
       }
@@ -909,11 +945,13 @@ class Renderer {
     const a = Util.clamp(((b.dur || 3.2) - b.t) / 0.2, 0, 1) * Util.clamp(b.t / 0.6, 0, 1);
     if (a <= 0) return;
     ctx.save(); ctx.globalAlpha = a; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    const bw = Math.min(this.w - 16, 400);
-    ctx.fillStyle = 'rgba(2,10,24,.86)'; ctx.beginPath(); ctx.roundRect((this.w - bw) / 2, 8, bw, 58, 10); ctx.fill();   // mais opaco: legível sobre a torcida
-    ctx.font = '900 15px "Chakra Petch",system-ui,sans-serif'; ctx.fillStyle = '#facc15'; ctx.fillText(b.name, this.w / 2, 24, bw - 16);
-    ctx.font = '600 12px "Chakra Petch",system-ui,sans-serif'; ctx.fillStyle = '#e2e8f0'; ctx.fillText(b.sub, this.w / 2, 41, bw - 16);
-    ctx.font = '700 11px "Chakra Petch",system-ui,sans-serif'; ctx.fillStyle = '#67e8f9'; ctx.fillText(b.tac || '', this.w / 2, 57, bw - 16);
+    const bw = Math.min(this.w - 16, 420), bx = (this.w - bw) / 2, by = 10, bh = 66;
+    ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(bx, by + 4, bw, bh);
+    ctx.fillStyle = PAL.board; ctx.fillRect(bx, by, bw, bh); ctx.lineWidth = 2; ctx.strokeStyle = PAL.out; ctx.strokeRect(bx, by, bw, bh);
+    ctx.fillStyle = PAL.gold; ctx.fillRect(bx, by, bw, 5);
+    ctx.font = F(800, 21); ctx.fillStyle = PAL.gold; ctx.fillText(String(b.name).toUpperCase(), this.w / 2, by + 22, bw - 20);
+    ctx.font = `600 13px ${FNB}`; ctx.fillStyle = PAL.chalk; ctx.fillText(b.sub, this.w / 2, by + 41, bw - 20);
+    ctx.font = F(700, 14); ctx.fillStyle = PAL.mint; ctx.fillText(b.tac || '', this.w / 2, by + 57, bw - 20);
     ctx.restore();
   }
 
@@ -928,13 +966,13 @@ class Renderer {
     ctx.fillStyle = acc; ctx.fillRect(0, y, w, 3); ctx.fillRect(0, y + bh - 3, w, 3);
     ctx.fillStyle = 'rgba(255,255,255,.07)'; ctx.fillRect(0, y + 3, mw, bh - 6);
     ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
-    ctx.font = `900 ${Math.min(38, bh * 0.56)}px "Chakra Petch",system-ui,sans-serif`;
+    ctx.font = F(900, (Math.min(38, bh * 0.56)) * 1.18);
     ctx.fillStyle = goal ? '#fecaca' : '#facc15'; ctx.fillText(Math.min(CFG.MATCH_MIN, Math.floor(T.shown)) + "'", mw / 2, y + bh / 2 + 1, mw - 8);
     const tx = mw + 14, maxW = w - tx - 10;
     ctx.textAlign = 'left';
-    ctx.font = `800 ${Math.min(17, w * 0.042)}px "Chakra Petch",system-ui,sans-serif`; ctx.fillStyle = goal ? '#fca5a5' : '#f1f5f9';
+    ctx.font = F(800, (Math.min(17, w * 0.042)) * 1.18); ctx.fillStyle = goal ? '#fca5a5' : '#f1f5f9';
     ctx.fillText(goal ? `${T.g}' - Gol do Adversário!` : `${T.to}' - ${T.text}`, tx, y + bh * 0.38, maxW);
-    ctx.font = '600 12px "Chakra Petch",system-ui,sans-serif'; ctx.fillStyle = '#94a3b8';
+    ctx.font = F(600, 14.2); ctx.fillStyle = '#94a3b8';
     const sub = goal ? (T.next || 'Fim de jogo!') : T.next;
     if (sub) ctx.fillText(sub, tx, y + bh * 0.7, maxW);
     ctx.restore();
@@ -984,10 +1022,10 @@ class Renderer {
     for (const a of game.attackers) this.barraFolego(ctx, a.x, a === p ? a.y - 54 : a.y - 40, a.gas ?? 100, a === p ? 24 : 18, 1, t);   // portador: acima da setinha amarela
     for (const a of game.attackers) {
       if (a !== p && game.aids && game.isOffside(a, b.y)) this.label(ctx, 'IMPEDIDO', a.x, a.y - 50, 9, '#fca5a5');
-      this.label(ctx, String(a.num), a.x, a.y - 31, a === p ? 10 : 9, a === p ? '#fde047' : '#fef9c3');
-      if (a.pos) this.label(ctx, a.real ? a.real.rot.toUpperCase() : Tactics.LABEL[a.pos], a.x, a.y + DY + 6 + 5 / s, 8, 'rgba(254,249,195,.9)');
+      this.label(ctx, String(a.num), a.x, a.y - 31, a === p ? 10 : 9, a === p ? PAL.gold : PAL.chalk);
+      if (a.pos) this.label(ctx, a.real ? a.real.rot.toUpperCase() : Tactics.LABEL[a.pos], a.x, a.y + DY + 6 + 5 / s, 8, 'rgba(248,250,252,.92)');
     }
-    for (const d of game.defenders) if (d.pos) this.label(ctx, d.real ? d.real.rot.toUpperCase() : Tactics.LABEL[d.pos], d.x, d.y + DY + 6 + 5 / s, 8, 'rgba(254,202,202,.85)');
+    for (const d of game.defenders) if (d.pos) this.label(ctx, d.real ? d.real.rot.toUpperCase() : Tactics.LABEL[d.pos], d.x, d.y + DY + 6 + 5 / s, 8, 'rgba(252,165,165,.95)');
   }
 
   /**
@@ -1049,13 +1087,13 @@ class Renderer {
       ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
     }
     ctx.restore();
-    ctx.globalAlpha = fade; this.label(ctx, 'COM A BOLA', p.x, p.y - 56, 9, '#fde047');
+    ctx.globalAlpha = fade; this.placa(ctx, 'COM A BOLA', p.x, p.y - 74, 9, PAL.gold, PAL.out);
     // partida: barrinha de tempo para o primeiro toque, nos segundos finais
     const resta = CFG.FIRST_TOUCH_TIME - game.touchT;
     if (game.mode === 'match' && !game.trans && resta <= CFG.FIRST_TOUCH_WARN) {
-      const w = 34, h = 3.5, k = Util.clamp(resta / CFG.FIRST_TOUCH_WARN, 0, 1), y = p.y - 66;
-      ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(p.x - w / 2 - 1, y - 1, w + 2, h + 2);
-      ctx.fillStyle = k > 0.4 ? '#facc15' : '#f87171'; ctx.fillRect(p.x - w / 2, y, w * k, h);
+      const w = 34, h = 3.5, k = Util.clamp(resta / CFG.FIRST_TOUCH_WARN, 0, 1), y = p.y - 63;
+      ctx.fillStyle = PAL.out; ctx.fillRect(p.x - w / 2 - 1.5, y - 1.5, w + 3, h + 3);
+      ctx.fillStyle = k > 0.4 ? PAL.gold : PAL.red; ctx.fillRect(p.x - w / 2, y, w * k, h);
     }
     ctx.globalAlpha = 1;
   }
@@ -1128,7 +1166,7 @@ class Renderer {
     const rec = game.aids ? game.findReceiver(pred) : null;
     if (!game.aids) return;                                  // sem ajudas: só a trajetória e a força
     if (rec) {
-      const off = game.isOffside(rec.a, b.y), col = off ? '#f87171' : '#67e8f9', R = CFG.PLAYER_R;
+      const off = game.isOffside(rec.a, b.y), col = off ? '#F87171' : PAL.mint, R = CFG.PLAYER_R;
       const pulse = (t % 700) / 700;
       ctx.strokeStyle = col; ctx.lineWidth = 2.5;
       ctx.beginPath(); ctx.arc(rec.a.x, rec.a.y, R + 7 + pulse * 4, 0, Math.PI * 2); ctx.stroke();
@@ -1162,9 +1200,9 @@ class Renderer {
     ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(x, y, r - 3, 0, Math.PI * 2); ctx.stroke();
     ctx.strokeStyle = col; ctx.lineWidth = 5; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.arc(x, y, r - 3, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * f); ctx.stroke();
-    ctx.font = '900 17px "Chakra Petch",system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff';
+    ctx.font = F(900, 20.1); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff';
     ctx.fillText(Math.max(0, secs).toFixed(1), x, y - 1);
-    ctx.font = '700 8px "Chakra Petch",system-ui,sans-serif'; ctx.fillStyle = col; ctx.fillText('SEG', x, y + 12);
+    ctx.font = F(700, 9.4); ctx.fillStyle = col; ctx.fillText('SEG', x, y + 12);
     ctx.restore();
   }
 
@@ -1225,10 +1263,11 @@ class Renderer {
       ctx.beginPath(); ctx.arc(G.cx, G.cy, r * 0.5, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
     }
     const text = (str, y, px, fill) => {
-      ctx.font = `800 ${px}px "Chakra Petch",system-ui,sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = F(800, (px) * 1.18); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.lineJoin = 'round';
       ctx.globalAlpha = k; ctx.strokeText(str, this.w / 2, y, this.w - 16); ctx.fillStyle = fill; ctx.fillText(str, this.w / 2, y, this.w - 16); ctx.globalAlpha = 1;
     };
+    if (game.mode !== 'train') return;                  // partida: só a bola na tela; as explicações ficam no modo treino
     const ty = this.h * 0.38;                           // textos fixos (a bola pode estar quicando)
     text(s.first ? 'DE PRIMEIRA! TOQUE NA BOLA!' : 'TOQUE NA BOLA!', ty - r - 46, 24, '#facc15');
     text('Embaixo: levanta  •  Lados: efeito  •  Em cima: rasteira', ty - r - 20, 12, '#e2e8f0');

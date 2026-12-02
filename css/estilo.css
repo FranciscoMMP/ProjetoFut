@@ -1,18 +1,32 @@
 /* =============================================================================
-   NEW STAR TREINEIROS — ESTILO BASE · tema "dia de jogo" (estádio claro)
-     estilo.css   : tokens, botões, campo jogável, transmissão, Central, Tática & Elenco, modo Online
-     telas.css    : menu principal (banner de estádio + 3 modos + treino) e painel de configurações do treino
+   DECISIVO — ESTILO BASE · design system "estádio / transmissão"
+     estilo.css   : tokens globais, botões, campo jogável, transmissão, Central, Tática & Elenco, modo Online
+     telas.css    : tela inicial (hub), modal Como jogar e painel Treino & Ajustes (#cfg) no tema escuro de estádio
      animacoes.css: micro-animações (transform/opacity) e o modo prefers-reduced-motion
-   Base clara (#eef2f5 / #e4ebe7), cartões brancos com sombra sólida de jogo, faixas em verde-campo (#15803d / #166534),
-   azul-transmissão (#0f2942) e detalhes em amarelo-ouro (#eab308). Sem fundo quadriculado.
-   Cores por setor: GOL amarelo, DEF azul, MEI verde, ATA vermelho. Superfícies escuras (placar de TV, banners) usam o escopo ".escuro".
+   Paleta oficial: amarelo-ouro #FACC15 · verde-esmeralda #22C55E · branco-gelo #F8FAFC, sobre verde-escuro de estádio listrado.
+   Bordas firmes (2px) e sombras sólidas que "afundam" ao toque. Tipografia: Barlow Condensed (títulos/placares) + Barlow (texto).
+   PASSO 1/4: a tela inicial e os modais auxiliares já usam o tema escuro (tokens abaixo). As demais telas (Central, Tática,
+   Online, Partida) ainda usam os tokens claros legados (--bg, --card, --ink...) e serão migradas nos passos seguintes.
    ============================================================================= */
 :root{
+  /* ---- Design system Decisivo (tokens novos; usados pela tela inicial, modais e, nos próximos passos, pelas demais telas) ---- */
+  --pitch-900:#0B1912; --pitch-800:#0E2318; --board-green:#12261C; --board-warm:#1A1F16;
+  --grass-700:#14532D; --grass-600:#166534; --line-green:#2F6B45; --line-warm:#4A503C;
+  --field-green:#22C55E; --emerald:#34D399; --mint-300:#86EFAC; --amber-500:#F59E0B; --red-card:#EF4444;
+  --ice:#EEF1E8; --chalk:#F8FAFC; --chalk-muted:#A9BDB1; --out:#0A0F0C;          /* --out = contorno escuro firme (não confundir com --ink, o texto das telas claras) */
+  --kit-red:#D62828; --kit-black:#141414;
+  --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px;
+  --radius-sm:6px; --radius-md:8px; --radius-lg:10px;
+  --stroke-firm:2px; --tap-min:52px;                                                /* alvo de toque confortável */
+  --shadow-press:0 5px 0 rgba(0,0,0,.45); --shadow-pressed:0 1px 0 rgba(0,0,0,.45); --shadow-card:0 6px 0 rgba(0,0,0,.5);
+  --font-display:"Barlow Condensed","Oswald","Arial Narrow",sans-serif; --font-body:Barlow,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  /* fundo de estádio: faixas verticais de gramado cortado em verde bem escuro */
+  --estadio:repeating-linear-gradient(90deg,var(--pitch-900) 0 48px,var(--pitch-800) 48px 96px);
   --bg:#eef2f5; --bg2:#e4ebe7;
   --card:#ffffff; --card2:#f7faf8; --card3:#eef3f0;
   --line:#dde5e0; --line2:#c6d3cb; --ink:#0f1f2e; --mute:#566676; --soft:#33465a;
-  --grass:#15803d; --grass2:#16a34a; --grass-t:#166534; --verde-campo:#15803d; --verde-escuro:#166534;
-  --gold:#eab308; --gold-t:#8a5a00; --amber:#f59e0b; --amber-t:#b45309; --orange:#f97316;
+  --grass:#15803d; --grass2:#22C55E; --grass-t:#166534; --verde-campo:#15803d; --verde-escuro:#166534;
+  --gold:#FACC15; --gold-t:#8a5a00; --amber:#f59e0b; --amber-t:#b45309; --orange:#f97316;
   --red:#dc2626; --red-t:#b91c1c; --rose:#e11d48; --rose-t:#be123c;
   --sky:#0284c7; --sky-t:#0369a1; --cyan:#0891b2; --cyan-t:#0e7490; --azul:#0f2942; --azul2:#16395c;
   --shadow:rgba(15,23,42,.16);
@@ -20,7 +34,7 @@
   --ctx:var(--gold);                                                                /* cor de destaque da tela atual */
   --r:12px; --r-sm:8px;
   --elev:0 4px 0 rgba(15,23,42,.08);                                                /* sombra sólida estilo jogo */
-  --head:"Chakra Petch","Oswald",Impact,sans-serif; --body:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --head:var(--font-display); --body:var(--font-body);
   --fundo:linear-gradient(180deg,#dbe7df 0,#eef2f5 380px);
   /* faixas de gramado (corte de grama) reaproveitadas em banners */
   --sh:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M8.2 2.2 2 5.6l2.1 4.6 2.9-1.3V22h10V8.9l2.9 1.3L22 5.6l-6.2-3.4C15.3 3.9 13.9 4.8 12 4.8S8.7 3.9 8.2 2.2z'/%3E%3C/svg%3E");
@@ -283,7 +297,7 @@ body.mplay .btn{padding:5px 10px;font-size:12px}
 .scr.show{display:block}
 #liga,#pick,#kits{--ctx:var(--gold)}
 #tatica{--ctx:var(--grass2)}
-#online{--ctx:var(--cyan)}
+#online{--ctx:var(--gold)}
 .lg-wrap{max-width:1100px;margin:0 auto;padding:0 12px 28px}
 .lg-msg{font-size:13.5px;line-height:1.5;color:var(--mute);margin:8px 0}
 .lg-pad{padding:10px 12px 12px}

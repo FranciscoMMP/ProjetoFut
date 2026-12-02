@@ -7,6 +7,7 @@ import { iniciarPartidaOnline } from './online-partida.js';
 import { Tatica, Painel } from './tatica.js';
 import { game, openMenu } from './main.js';
 import { Som } from './audio.js';
+import { miniCamisa } from './camisa.js';
 
 /* =============================================================================
    TELAS DO MODO ONLINE (HTML por cima do jogo, no mesmo visual da Central do Campeonato)
@@ -22,6 +23,13 @@ const esc = s => Clubes.esc(s);
 const strip = v => `<i class="strip2" style="--a:${v.a};--b:${v.b}"></i>`;
 const ORDEM_POS = ['GOL', 'ZAG', 'LD', 'LE', 'MEI', 'ATA'];
 const GRUPO = { GOL: 'GOL', ZAG: 'DEF', LE: 'DEF', LD: 'DEF', MEI: 'MEI', ATA: 'ATA' };
+const kitSvg = (vis, i = 0, nome = '') => miniCamisa(vis && vis.kits ? (vis.kits[i] || vis.kits[0]) : null, nome);   // mini-camisa pixel art com as cores reais do clube
+const ico = d => `<svg class="pf-ico" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const ICO_TROFEU = ico('<path d="M7 3h10v5a5 5 0 0 1-10 0z"/><path d="M7 5H3v2a4 4 0 0 0 4 4M17 5h4v2a4 4 0 0 1-4 4"/><path d="M12 13v4M8 21h8M9 17h6v4H9z"/>');
+const ICO_TECNICO = ico('<circle cx="8" cy="14" r="5"/><path d="M11 9h11v5h-8M4 6 2 4M8 6V3"/>');
+const ICO_CAMISA = ico('<path d="M8 3 3 6 1 11l4 2 1-2v10h12V11l1 2 4-2-2-5-5-3c-1 2-7 2-8 0z"/>');
+const ICO_BOLA = ico('<circle cx="12" cy="12" r="9.5"/><path d="m12 7.5 4 2.9-1.5 4.6h-5L8 10.4z"/><path d="M12 7.5V2.5M16 10.4l5-1.6M14.5 15l3 4M9.5 15l-3 4M8 10.4 3 8.8"/>');
+const ICO_ORDEM = ico('<path d="M6 4 2 6l1 4 2-1v9h8V9l2 1 1-4-4-2c-.7 1.4-5.3 1.4-6 0z"/><path d="M15.5 4.6 18 4l4 2-1 4-2-1v9h-4"/>');
 const posTag = pos => `<em class="tt-pos p-${GRUPO[pos] || 'MEI'}">${pos}</em>`;
 
 const Online = {
@@ -158,126 +166,140 @@ const Online = {
       </header>`;
   },
   selo() { const m = modoRede(); return `<span class="on-modo ${m}" title="${m === 'supabase' ? 'Salas pela internet (Supabase Realtime)' : 'Sala só neste navegador: outras abas entram como outros técnicos'}">${m === 'supabase' ? 'SERVIDOR ONLINE' : 'SIMULAÇÃO LOCAL'}</span>`; },
-  telaMsg(txt) { return `<div class="lg-wrap on-wrap">${this.cabecalho('MODO ONLINE · DRAFT RÁPIDO', 'Online')}<section class="lg-card"><div class="lg-pad"><p class="lg-msg">${txt}</p></div></section></div>`; },
+  telaMsg(txt) {
+    return `<main class="pf-on" data-screen="msg"><section class="pf-onscr pf-onscr--msg">
+      ${this.topo({ dir: 'menu', dirTxt: '← Menu', peq: 'Decisivo', tit: 'Modo online · Draft rápido', dir2: this.srv() + this.som() })}
+      <div class="pf-onbody"><div class="pf-wrap"><section class="pf-panel" aria-live="polite"><div class="pf-pbody"><p class="pf-msgbig">${txt}</p></div></section></div></div></section></main>`;
+  },
   avisos() {
     return (this.erro ? `<p class="on-alerta err" role="alert">${esc(this.erro)}</p>` : '') + (this.aviso ? `<p class="on-alerta ok" role="status">${esc(this.aviso)}</p>` : '');
+  },
+
+  /* ----- Peças do visual de estádio (barra superior, servidor, som, alertas) ----- */
+  srv() {
+    const on = modoRede() === 'supabase';
+    return `<span class="pf-srv${on ? '' : ' pf-srv--local'}" title="${on ? 'Salas pela internet (Supabase Realtime)' : 'Sala só neste navegador: outras abas entram como outros técnicos'}"><i></i><span class="d">${on ? 'Servidor online' : 'Simulação local'}</span><span class="m">${on ? 'Online' : 'Local'}</span></span>`;
+  },
+  som(cls = '') { return `<button type="button" class="pf-ohb som-btn ${cls}" aria-pressed="true">SOM: ON</button>`; },
+  /** Barra superior das telas online. `dir` = ação do botão da esquerda (data-a). */
+  topo({ cls = '', dir, dirTxt, peq, tit, dir2 = '' }) {
+    return `<header class="pf-ontop ${cls}"><div class="pf-wrap"><button type="button" class="pf-ohb pf-ohb--back" data-a="${dir}">${dirTxt}</button>
+      <div class="pf-ontop__title"><small>${peq}</small><h1>${tit}</h1></div>
+      <div class="pf-ontop__r">${dir2}</div></div></header>`;
+  },
+  /** Alertas de sala (erro / aviso) no estilo do sistema: borda firme, tipografia condensada. */
+  alertas() {
+    return (this.erro ? `<p class="pf-alert pf-alert--err" role="alert">${esc(this.erro)}</p>` : '') + (this.aviso ? `<p class="pf-alert pf-alert--ok" role="status">${esc(this.aviso)}</p>` : '');
+  },
+  tituloPainel(ico, txt, cor, tag = '', id = '') {
+    return `<header class="pf-panel__head pf-panel__head--${cor}"><h2${id ? ` id="${id}"` : ''}>${ico}${txt}</h2>${tag ? `<span class="pf-panel__tag">${tag}</span>` : ''}</header>`;
   },
 
   /* ----- Convite: tela enxuta para quem chegou pelo link (?sala=CODIGO) ----- */
   telaConvite() {
     const cod = this.convite();
-    return `<div class="lg-wrap on-wrap on-conv-wrap">
-      ${this.cabecalho('CONVITE PARA O DRAFT', 'Entrar na sala', this.selo())}
-      ${this.avisos()}
-      <section class="lg-card on-conv">
-        <div class="on-conv-top"><i class="strip2 camisa-g" style="--a:#16a34a;--b:#eab308"></i>
-          <div><span class="lg-eyebrow">VOCÊ FOI CONVIDADO PARA A SALA</span><div class="on-codigo on-conv-cod" title="Código da sala"><b>${esc(cod)}</b></div></div></div>
-        <div class="lg-pad">
-          <label class="on-lbl" for="on-nome">Como você quer ser chamado?</label>
-          <input id="on-nome" class="on-in" type="text" maxlength="${ONLINE_CFG.NOME_MAX}" autocomplete="nickname" placeholder="Seu apelido" value="${esc(Sala.nomeSalvo())}" ${this.ocupado ? 'disabled' : ''}>
-          <button type="button" class="btn lg-play on-conv-go" data-a="entrar-convite" data-c="${esc(cod)}">Entrar na sala</button>
-          <p class="lg-msg">Depois de entrar, você escolhe o clube e marca PRONTO. O líder da sala começa o draft.</p>
-          <button type="button" class="on-conv-outras" data-a="convite-off">Ver todas as opções do modo online</button>
-        </div>
-      </section>
-    </div>`;
+    return `<main class="pf-on" data-screen="entry"><section class="pf-onscr pf-onscr--entry" aria-label="Convite para a sala">
+      ${this.topo({ dir: 'menu', dirTxt: '← Menu', peq: 'Convite para o draft', tit: 'Entrar na sala', dir2: this.srv() + this.som() })}
+      <div class="pf-onbody"><div class="pf-wrap">
+        ${this.alertas()}
+        <section class="pf-panel" aria-labelledby="on-hc">${this.tituloPainel(ICO_TROFEU, 'Você foi convidado', 'gold', '', 'on-hc')}
+          <div class="pf-pbody"><div class="pf-room pf-room--conv" title="Código da sala"><span>Código</span><b>${esc(cod)}</b></div>
+            <div><label class="pf-lbl" for="on-nome">Como você quer ser chamado?</label>
+            <input id="on-nome" class="pf-input" type="text" maxlength="${ONLINE_CFG.NOME_MAX}" autocomplete="nickname" placeholder="Seu apelido" value="${esc(Sala.nomeSalvo())}" ${this.ocupado ? 'disabled' : ''}></div>
+            <button type="button" class="pf-btn" data-a="entrar-convite" data-c="${esc(cod)}"><span class="pf-btn__lbl">Entrar na sala</span></button>
+            <p class="pf-hint2">Depois de entrar, você escolhe o clube e marca PRONTO. O líder da sala começa o draft.</p>
+            <button type="button" class="pf-btn-alt" data-a="convite-off">Ver todas as opções do modo online</button></div></section>
+      </div></div></section></main>`;
   },
 
   /* ----- Entrada ----- */
   telaEntrada() {
-    const s = Sala.sessaoSalva(), local = modoRede() === 'local';
-    return `<div class="lg-wrap on-wrap">
-      ${this.cabecalho('MODO ONLINE · DRAFT RÁPIDO', 'Lobby online', this.selo())}
-      ${this.avisos()}
-      <div class="on-entrada">
-        <section class="lg-card on-c-nome"><h3>Seu técnico</h3><div class="lg-pad">
-          <label class="on-lbl" for="on-nome">Nome que os outros vão ver</label>
-          <input id="on-nome" class="on-in" type="text" maxlength="${ONLINE_CFG.NOME_MAX}" autocomplete="nickname" placeholder="Ex.: Professor Chico" value="${esc(Sala.nomeSalvo())}">
-        </div></section>
-        <section class="lg-card"><h3>Criar sala <small>você vira o líder</small></h3><div class="lg-pad">
-          <p class="lg-msg">Gera um código curto para os amigos entrarem. O líder escolhe quantos times, o formato do torneio e o modo dos reservas; vagas sem humano viram <b>bots</b> quando o draft começa.</p>
-          <button type="button" class="btn lg-play" data-a="criar">Criar sala</button></div></section>
-        <section class="lg-card"><h3>Entrar em sala</h3><div class="lg-pad">
-          <label class="on-lbl" for="on-cod">Código da sala</label>
-          <div class="on-linha"><input id="on-cod" class="on-in on-cod" type="text" maxlength="${ONLINE_CFG.TAM_CODIGO}" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDE" value="${esc(this.codigoDigitado)}">
-          <button type="button" class="btn" data-a="entrar">Entrar</button></div></div></section>
-        ${s ? `<section class="lg-card on-c-volta"><h3>Sala recente</h3><div class="lg-pad"><p class="lg-msg">Você estava na sala <b class="on-cod-txt">${esc(s.codigo)}</b>.</p>
-          <button type="button" class="btn alt" data-a="voltar" data-c="${esc(s.codigo)}">Voltar à sala ${esc(s.codigo)}</button></div></section>` : ''}
-      </div>
-      <section class="lg-card on-nota"><h3>Como funciona</h3><div class="lg-pad">
-        <p class="lg-msg"><b>1.</b> Cada técnico escolhe um clube do Brasileirão (escudo e uniformes) e marca PRONTO. <b>2.</b> No snake draft, cada vez aparecem 4 jogadores sorteados: você tem ${ONLINE_CFG.TIMER_ESCOLHA_S} s para escolher um; se o tempo acabar, fica o de maior OVR. A ordem vai 1 → N na rodada ímpar e volta N → 1 na par. <b>3.</b> Com os elencos fechados, você ajusta escalação, formação e postura antes do torneio.</p>
-        ${local ? `<p class="lg-msg on-local"><b>Simulação local:</b> a sala existe só neste navegador. Abra o jogo em outra aba e entre com o mesmo código para simular outro técnico. Para jogar com amigos em outros aparelhos, preencha o Supabase em <b>js/online-config.js</b>.</p>` : ''}
-      </div></section>
-    </div>`;
+    const s = Sala.sessaoSalva(), local = modoRede() === 'local', completo = this.codigoDigitado.length >= ONLINE_CFG.TAM_CODIGO;
+    return `<main class="pf-on" data-screen="entry"><section class="pf-onscr pf-onscr--entry" aria-label="Entrada no modo online">
+      ${this.topo({ dir: 'menu', dirTxt: '← Menu', peq: 'Decisivo', tit: 'Modo online · Draft rápido', dir2: this.srv() + this.som() })}
+      <div class="pf-onbody" data-s="entry"><div class="pf-wrap">
+        ${this.alertas()}
+        <section class="pf-panel" aria-labelledby="on-h1">${this.tituloPainel(ICO_TECNICO, 'Seu técnico', 'ice', '', 'on-h1')}
+          <div class="pf-pbody"><div><label class="pf-lbl" for="on-nome">Nome que os outros vão ver</label>
+            <input class="pf-input" id="on-nome" type="text" maxlength="${ONLINE_CFG.NOME_MAX}" autocomplete="nickname" placeholder="Ex.: Professor Chico" value="${esc(Sala.nomeSalvo())}"></div></div></section>
+        <div class="pf-paths">
+          <section class="pf-panel pf-path" aria-labelledby="on-h2">${this.tituloPainel(ICO_TROFEU, 'Criar sala', 'gold', 'Você vira o líder', 'on-h2')}
+            <div class="pf-pbody"><p>Gera um <b>código curto</b> para convidar os amigos. Você escolhe times, formato e reservas; as vagas sem humano viram <b>bots</b> quando o draft começa.</p>
+              <button type="button" class="pf-btn" data-a="criar"><span class="pf-btn__lbl">Criar sala</span></button></div></section>
+          <section class="pf-panel pf-path" aria-labelledby="on-h3">${this.tituloPainel(ICO_CAMISA, 'Entrar em sala', 'green', '', 'on-h3')}
+            <div class="pf-pbody"><div><label class="pf-lbl" for="on-cod">Código da sala</label>
+              <input class="pf-input pf-code" id="on-cod" type="text" maxlength="${ONLINE_CFG.TAM_CODIGO}" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDE" value="${esc(this.codigoDigitado)}"></div>
+              <button type="button" class="pf-btn pf-btn--em${completo ? '' : ' is-off'}" id="on-entrar" data-a="entrar"><span class="pf-btn__lbl">Entrar</span></button></div></section>
+        </div>
+        ${s ? `<section class="pf-panel" aria-labelledby="on-h4">${this.tituloPainel(ICO_TECNICO, 'Sala recente', 'ink', esc(s.codigo), 'on-h4')}
+          <div class="pf-pbody"><p>Você estava na sala <b class="on-cod-txt">${esc(s.codigo)}</b>.</p>
+            <button type="button" class="pf-btn pf-btn--ice" data-a="voltar" data-c="${esc(s.codigo)}"><span class="pf-btn__lbl">Voltar à sala ${esc(s.codigo)}</span></button></div></section>` : ''}
+        <ol class="pf-steps" aria-label="Como funciona"><li><span><b>Escolha o clube</b> e fique pronto</span></li><li><span>Monte o elenco no <b>Snake Draft</b> de 4 cartas, ${ONLINE_CFG.TIMER_ESCOLHA_S} s por vez</span></li><li><span>Ajuste a <b>tática</b> e dispute o torneio</span></li></ol>
+        ${local ? `<p class="pf-hint2 pf-hint2--local"><b>Simulação local:</b> a sala existe só neste navegador. Abra o jogo em outra aba e entre com o mesmo código para simular outro técnico. Para jogar com amigos em outros aparelhos, preencha o Supabase em <b>js/online-config.js</b>.</p>` : ''}
+      </div></div></section></main>`;
   },
 
   /* ----- Lobby ----- */
   telaLobby() {
     const E = Sala.estado, me = Sala.euP(), lider = Sala.souHost, cfg = E.cfg, h = Sala.humanos(), bots = Math.max(0, cfg.vagas - h.length);
     const pode = Sala.podeIniciar();
-    const aba = this.abaDe('lobby', me && me.clube == null ? 'clube' : 'torneio');   // quem ainda não tem clube abre direto em "Meu clube"
     const seg = (a, itens, atual, bloq = () => false) => itens.map(([v, txt]) => `<button type="button" data-a="${a}" data-v="${v}" class="${String(v) === String(atual) ? 'on' : ''}" aria-pressed="${String(v) === String(atual)}" ${!lider || bloq(v) ? 'disabled' : ''}>${txt}</button>`).join('');
     const formatos = FORMATOS_POR_VAGAS[cfg.vagas] || ['pontos'];
+    const kitDe = p => { const vis = p.clube != null ? Clubes.visual(Sala.json.clubes[p.clube].nome) : null; return vis ? kitSvg(vis, 0, Sala.json.clubes[p.clube].nome) : '<i class="pf-person__empty"></i>'; };
     const linhaPart = p => {
-      const vis = p.clube != null ? Clubes.visual(Sala.json.clubes[p.clube].nome) : null, eu = p.id === Sala.eu.id;
-      return `<div class="on-part${eu ? ' eu' : ''}${p.online ? '' : ' off'}">
-        ${vis ? strip(vis) : '<i class="strip2 vazio"></i>'}
-        <span class="on-pn"><b>${esc(p.nome)}</b><small>${vis ? esc(Sala.json.clubes[p.clube].nome) : 'sem clube'}</small></span>
-        <span class="on-tags">${p.id === E.hostId ? '<i class="on-tag lider">LÍDER</i>' : ''}${eu ? '<i class="on-tag">VOCÊ</i>' : ''}${p.online ? '' : '<i class="on-tag off">DESCONECTADO</i>'}
-          <i class="on-tag ${p.pronto ? 'pronto' : 'espera'}">${p.pronto ? 'PRONTO' : 'AGUARDANDO'}</i></span>
-        ${lider && !eu ? `<button type="button" class="on-x" data-a="expulsar" data-id="${esc(p.id)}" aria-label="Tirar ${esc(p.nome)} da sala">×</button>` : ''}
-      </div>`;
+      const eu = p.id === Sala.eu.id, lid = p.id === E.hostId;
+      return `<li class="pf-person${eu ? ' pf-person--me' : ''}${p.online ? '' : ' pf-person--off'}">${kitDe(p)}
+        <div class="pf-person__nm"><b>${esc(p.nome)}</b><span>${p.clube != null ? esc(Sala.json.clubes[p.clube].nome) : 'sem clube'}</span></div>
+        <div class="pf-tags">${lid ? '<span class="pf-tg pf-tg--lead">Líder</span>' : ''}${eu ? '<span class="pf-tg pf-tg--me">Você</span>' : ''}${p.online ? '' : '<span class="pf-tg pf-tg--off">Desconectado</span>'}
+          <span class="pf-tg ${p.pronto ? 'pf-tg--ok' : 'pf-tg--wait'}">${p.pronto ? 'Pronto' : 'Aguardando'}</span></div>
+        ${lider && !eu ? `<button type="button" class="pf-person__x" data-a="expulsar" data-id="${esc(p.id)}" aria-label="Tirar ${esc(p.nome)} da sala">×</button>` : ''}</li>`;
     };
     const dono = new Map(E.part.filter(p => p.clube != null).map(p => [p.clube, p]));
     const clubes = Sala.json.clubes.map((c, i) => ({ c, i, vis: Clubes.visual(c.nome) })).sort((a, b) => a.c.nome.localeCompare(b.c.nome, 'pt-BR'));
     const cardClube = ({ c, i, vis }) => {
-      const d = dono.get(i), meu = d && d.id === Sala.eu.id, tomado = d && !meu;
-      const kits = vis.kits.map(k => `<span class="on-kit" title="Uniforme"><i style="background:${k.a}"></i><i style="background:${k.b}"></i><i style="background:${k.cal}"></i></span>`).join('');
-      return `<button type="button" class="pk-card on-clube${meu ? ' on' : ''}${tomado ? ' tomado' : ''}" data-a="clube" data-i="${i}" ${tomado ? 'disabled' : ''} aria-pressed="${!!meu}">
-        ${strip(vis)}<span class="pk-n">${esc(c.nome)}</span><span class="pk-sg">${esc(vis.sg)}</span>
-        <span class="pk-ovr on-kits">${kits}</span>
-        <span class="pk-st">${tomado ? `COM <b>${esc(d.nome)}</b>` : meu ? '<b>SEU CLUBE</b>' : 'LIVRE'}</span></button>`;
+      const d = dono.get(i), meu = d && d.id === Sala.eu.id, tomado = d && !meu, st = meu ? 'mine' : tomado ? 'taken' : 'free';
+      return `<button type="button" class="pf-oclub" data-a="clube" data-i="${i}" data-st="${st}" ${tomado ? 'disabled' : ''} aria-pressed="${!!meu}">
+        <span class="pf-oclub__top"><span class="pf-oclub__kits">${kitSvg(vis, 0, c.nome)}${kitSvg(vis, 1)}</span><span class="pf-oclub__name"><b>${esc(c.nome)}</b><i>${esc(vis.sg)}</i></span></span>
+        <span class="pf-oclub__st">${tomado ? esc(d.nome) : meu ? 'Seu clube' : 'Livre'}</span></button>`;
     };
-    return `<div class="lg-wrap on-wrap">
-      ${this.cabecalho(`SALA ONLINE · LOBBY · ${lider ? 'VOCÊ É O LÍDER' : 'LÍDER: ' + esc((Sala.parte(E.hostId) || {}).nome || '')}`, 'Preparação da sala',
-        `<div class="on-codigo" title="Código da sala"><span>CÓDIGO</span><b>${esc(E.codigo)}</b></div>${this.selo()}`,
-        `<button type="button" class="btn alt sm" data-a="copiar">Copiar convite</button><button type="button" class="btn alt sm" data-a="sair">Sair da sala</button>`)}
-      ${this.avisos()}
-      ${this.navAbas('lobby', aba, [['torneio', 'Torneio &amp; participantes', 'Torneio'], ['clube', 'Meu técnico &amp; clube', 'Meu clube']])}
-      ${this.paneIni('lobby', 'torneio', aba, 'on-grid')}
-          <section class="lg-card"><h3>Torneio <small>${lider ? 'só o líder altera' : 'definido pelo líder'}</small></h3><div class="lg-pad">
-            <div class="on-opt"><span class="on-lbl">Quantidade de times</span><div class="seg on-seg">${seg('vagas', Sala.vagasPermitidas().map(v => [v, v]), cfg.vagas, v => v < h.length)}</div></div>
-            <div class="on-opt"><span class="on-lbl">Formato</span><div class="seg on-seg">${seg('formato', formatos.map(f => [f, FORMATOS[f].nome]), cfg.formato)}</div>
-              <p class="tt-d">${FORMATOS[cfg.formato].desc}${cfg.vagas === 4 ? ' Com 4 times não há fase de grupos.' : cfg.vagas === 20 ? ' Com 20 times o torneio é sempre em pontos corridos.' : ''}</p></div>
-            ${OnlineTorneio.temTurnos(cfg.formato) ? `<div class="on-opt"><span class="on-lbl">${cfg.formato === 'grupos' ? 'Turnos na fase de grupos' : 'Turnos'}</span><div class="seg on-seg">${seg('turnos', Object.entries(TURNOS).map(([k, v]) => [k, `${v.nome} <small>${OnlineTorneio.rodadasTurnos({ ...cfg, turnos: k })} rodadas${cfg.formato === 'grupos' ? ' por grupo' : ''}</small>`]), cfg.turnos || 'returno')}</div>
-              <p class="tt-d">${TURNOS[cfg.turnos || 'returno'].desc}${cfg.formato === 'grupos' ? ' Vale para os jogos dentro de cada grupo; o mata-mata seguinte não muda.' : ''}</p></div>` : ''}
-            ${OnlineTorneio.temDesgaste(cfg.formato) ? `<div class="on-opt"><span class="on-lbl">Desgaste entre rodadas</span><div class="seg on-seg">${seg('energia', Object.entries(DESGASTES).map(([k, v]) => [k, v.nome]), OnlineTorneio.energiaModo(cfg))}</div>
-              <p class="tt-d">${DESGASTES[OnlineTorneio.energiaModo(cfg)].desc} Os bots sempre jogam descansados.</p></div>
-            <div class="on-opt"><span class="on-lbl">Suspensões por cartão</span><div class="seg on-seg">${seg('suspensoes', Object.entries(SUSPENSOES).map(([k, v]) => [k, v.nome]), OnlineTorneio.suspensaoOn(cfg) ? 'on' : 'off')}</div>
-              <p class="tt-d">${SUSPENSOES[OnlineTorneio.suspensaoOn(cfg) ? 'on' : 'off'].desc} Bots não são suspensos.</p></div>` : ''}
-            <div class="on-opt"><span class="on-lbl">Reservas (9 vagas por elenco)</span><div class="seg on-seg">${seg('reservas', Object.entries(RESERVAS_MODOS).map(([k, v]) => [k, `${v.nome} <small>${v.curto}</small>`]), cfg.reservas)}</div>
-              <p class="tt-d">${RESERVAS_MODOS[cfg.reservas].desc}${cfg.reservas === 'sorteio' ? ` Só entram jogadores livres com OVR até ${ONLINE_CFG.RESERVA_OVR_MAX}.` : ''}</p></div>
-            <div class="on-resumo"><div><b>${cfg.vagas}</b><span>VAGAS</span></div><div><b>${h.length}</b><span>TÉCNICOS</span></div><div><b>${bots}</b><span>BOTS AO INICIAR</span></div><div><b>${cfg.reservas === 'draft' ? 20 : 11}</b><span>RODADAS DO DRAFT</span></div></div>
-          </div></section>
-          <section class="lg-card"><h3>Participantes <small>${h.length}/${cfg.vagas}</small></h3><div class="on-parts">
-            ${h.map(linhaPart).join('')}
-            ${bots ? `<div class="on-part bot"><i class="strip2 vazio"></i><span class="on-pn"><b>${bots} vaga${bots > 1 ? 's' : ''} de bot</b><small>preenchida${bots > 1 ? 's' : ''} com clubes livres quando o líder iniciar</small></span><span class="on-tags"><i class="on-tag">BOT</i></span></div>` : ''}
-          </div></section>
-      </div>
-      ${this.paneIni('lobby', 'clube', aba)}<div class="on-col">
-          <section class="lg-card"><h3>Seu técnico</h3><div class="lg-pad">
-            <label class="on-lbl" for="on-meu-nome">Nome</label>
-            <input id="on-meu-nome" class="on-in" type="text" maxlength="${ONLINE_CFG.NOME_MAX}" value="${esc(me ? me.nome : '')}" autocomplete="nickname">
-          </div></section>
-          <section class="lg-card"><h3>Escolha seu clube <small>escudo e uniformes</small></h3><div class="lg-pad"><div class="pk-grid on-clubes">${clubes.map(cardClube).join('')}</div></div></section>
+    const msg = me && me.clube == null ? 'Escolha um clube para marcar <b>PRONTO</b>.' : lider ? (pode.ok ? '<b>Tudo pronto.</b> Ao iniciar, as vagas restantes viram bots.' : esc(pode.motivo)) : 'Aguardando o líder iniciar o draft.';
+    return `<main class="pf-on" data-screen="lobby" data-role="${lider ? 'leader' : 'guest'}"><section class="pf-onscr pf-onscr--lobby" aria-label="Lobby da sala">
+      ${this.topo({ cls: 'pf-ontop--lobby', dir: 'sair', dirTxt: '← Sair da sala', peq: `Sala online · ${lider ? 'Você é o líder' : 'Líder: ' + esc((Sala.parte(E.hostId) || {}).nome || '')}`, tit: 'Preparação da sala',
+        dir2: `<div class="pf-room" title="Código da sala"><span>Código</span><b>${esc(E.codigo)}</b></div><button type="button" class="pf-ohb pf-ohb--copy" data-a="copiar">Copiar convite</button>${this.srv()}${this.som('o-sound')}` })}
+      <div class="pf-onbody" data-s="lobby"><div class="pf-wrap">
+        ${this.alertas()}
+        <div class="pf-ongrid"><div>
+          <section class="pf-panel" aria-labelledby="on-h5">${this.tituloPainel(ICO_TROFEU, 'Torneio', 'green', lider ? 'Só o líder altera' : 'Definido pelo líder', 'on-h5')}
+            <div class="pf-pbody">
+              <div><span class="pf-lbl">Quantidade de times</span><div class="pf-osg" role="group" aria-label="Quantidade de times">${seg('vagas', Sala.vagasPermitidas().map(v => [v, v]), cfg.vagas, v => v < h.length)}</div></div>
+              <div><span class="pf-lbl">Formato</span><div class="pf-osg" role="group" aria-label="Formato">${seg('formato', formatos.map(f => [f, FORMATOS[f].nome]), cfg.formato)}</div>
+                <p class="pf-hint2">${FORMATOS[cfg.formato].desc}${cfg.vagas === 4 ? ' Com 4 times não há fase de grupos.' : cfg.vagas === 20 ? ' Com 20 times o torneio é sempre em pontos corridos.' : ''}</p></div>
+              ${OnlineTorneio.temTurnos(cfg.formato) ? `<div><span class="pf-lbl">${cfg.formato === 'grupos' ? 'Turnos na fase de grupos' : 'Turnos'}</span><div class="pf-osg" role="group" aria-label="Turnos">${seg('turnos', Object.entries(TURNOS).map(([k, v]) => [k, `${v.nome} <small>${OnlineTorneio.rodadasTurnos({ ...cfg, turnos: k })} rodadas${cfg.formato === 'grupos' ? ' por grupo' : ''}</small>`]), cfg.turnos || 'returno')}</div>
+                <p class="pf-hint2">${TURNOS[cfg.turnos || 'returno'].desc}${cfg.formato === 'grupos' ? ' Vale para os jogos dentro de cada grupo; o mata-mata seguinte não muda.' : ''}</p></div>` : ''}
+              ${OnlineTorneio.temDesgaste(cfg.formato) ? `<div><span class="pf-lbl">Desgaste entre rodadas</span><div class="pf-osg" role="group" aria-label="Desgaste">${seg('energia', Object.entries(DESGASTES).map(([k, v]) => [k, v.nome]), OnlineTorneio.energiaModo(cfg))}</div>
+                <p class="pf-hint2">${DESGASTES[OnlineTorneio.energiaModo(cfg)].desc} Os bots sempre jogam descansados.</p></div>
+              <div><span class="pf-lbl">Suspensões por cartão</span><div class="pf-osg" role="group" aria-label="Suspensões">${seg('suspensoes', Object.entries(SUSPENSOES).map(([k, v]) => [k, v.nome]), OnlineTorneio.suspensaoOn(cfg) ? 'on' : 'off')}</div>
+                <p class="pf-hint2">${SUSPENSOES[OnlineTorneio.suspensaoOn(cfg) ? 'on' : 'off'].desc} Bots não são suspensos.</p></div>` : ''}
+              <div><span class="pf-lbl">Reservas (9 vagas por elenco)</span><div class="pf-osg" role="group" aria-label="Reservas">${seg('reservas', Object.entries(RESERVAS_MODOS).map(([k, v]) => [k, `${v.nome} <small>${v.curto}</small>`]), cfg.reservas)}</div>
+                <p class="pf-hint2">${RESERVAS_MODOS[cfg.reservas].desc}${cfg.reservas === 'sorteio' ? ` Só entram jogadores livres com OVR até ${ONLINE_CFG.RESERVA_OVR_MAX}.` : ''}</p></div>
+              <div class="pf-nums"><div class="pf-num"><b>${cfg.vagas}</b><span>Vagas</span></div><div class="pf-num"><b>${h.length}</b><span>Técnicos</span></div><div class="pf-num"><b>${bots}</b><span>Bots ao iniciar</span></div><div class="pf-num"><b>${cfg.reservas === 'draft' ? 20 : 11}</b><span>Rodadas do draft</span></div></div>
+            </div></section>
+          <section class="pf-panel" aria-labelledby="on-h6">${this.tituloPainel(ICO_CAMISA, 'Escolha seu clube', 'ice', 'Série A 2026', 'on-h6')}
+            <div class="pf-pbody pf-pbody--tec"><div><label class="pf-lbl" for="on-meu-nome">Seu nome de técnico</label>
+              <input id="on-meu-nome" class="pf-input" type="text" maxlength="${ONLINE_CFG.NOME_MAX}" value="${esc(me ? me.nome : '')}" autocomplete="nickname"></div></div>
+            <div class="pf-oclubs" id="on-clubes">${clubes.map(cardClube).join('')}</div>
+            <div class="pf-pbody" style="padding-top:0"><div class="pf-olg"><span class="l"><i></i>Livre</span><span class="m"><i></i>Seu clube</span><span class="t"><i></i>Ocupado</span></div></div></section>
         </div>
-      </div>
-      <div class="pk-foot on-foot">
-        <span class="on-status">${me && me.clube == null ? 'Escolha um clube para marcar PRONTO.' : lider ? (pode.ok ? '<b>Tudo pronto.</b> Ao iniciar, as vagas restantes viram bots.' : esc(pode.motivo)) : 'Aguardando o líder iniciar o draft.'}</span>
-        <button type="button" class="btn ${me && me.pronto ? 'warn' : 'alt'}" data-a="pronto" ${me && me.clube != null ? '' : 'disabled'} aria-pressed="${!!(me && me.pronto)}">${me && me.pronto ? 'Pronto' : 'Marcar pronto'}</button>
-        ${lider ? `<button type="button" class="btn lg-play" data-a="iniciar" ${pode.ok ? '' : 'disabled'}>Iniciar draft</button>` : ''}
-      </div>
-    </div>`;
+        <div class="pf-side"><section class="pf-panel pf-side" aria-labelledby="on-h7">${this.tituloPainel(ICO_TECNICO, 'Participantes', 'ink', `${h.length}/${cfg.vagas}`, 'on-h7')}
+          <ol class="pf-people" id="on-people">${h.map(linhaPart).join('')}
+            ${bots ? `<li class="pf-person pf-person--bot"><i class="pf-person__empty"></i><div class="pf-person__nm"><b>${bots} vaga${bots > 1 ? 's' : ''} de bot</b><span>preenchida${bots > 1 ? 's' : ''} com clubes livres quando o líder iniciar</span></div><div class="pf-tags"><span class="pf-tg pf-tg--bot">Bots</span></div></li>` : ''}</ol></section></div>
+        </div>
+      </div></div>
+      <footer class="pf-onfoot"><div class="pf-wrap"><p class="pf-onfoot__msg" id="on-status">${msg}</p>
+        <button type="button" class="pf-btn pf-btn--ice pf-btn--ready${me && me.clube != null ? '' : ' is-off'}" data-a="pronto" ${me && me.clube != null ? '' : 'disabled'} aria-pressed="${!!(me && me.pronto)}"><span class="pf-btn__lbl">${me && me.pronto ? 'Pronto ✓' : 'Marcar pronto'}</span></button>
+        ${lider ? `<button type="button" class="pf-btn${pode.ok ? '' : ' is-off'}" data-a="iniciar" ${pode.ok ? '' : 'disabled'}><span class="pf-btn__lbl">Iniciar draft</span></button>`
+                : `<button type="button" class="pf-btn is-off" disabled><span class="pf-btn__lbl">Líder inicia</span></button>`}</div></footer>
+    </section></main>`;
   },
 
   /* ----- Abas (só apresentação): a aba aberta é lembrada por sala e por tela, e trocar de aba não refaz a tela ----- */
@@ -288,70 +310,87 @@ const Online = {
   paneIni(g, id, atual, cls = '') { return `<div class="on-pane ${cls}${id === atual ? ' on' : ''}" data-g="${g}" data-aba="${id}" role="tabpanel">`; },
 
   /* ----- Draft ----- */
-  cardJogador(e, extra = '') {
-    const p = e.p, gol = e.pos === 'GOL', vis = Clubes.visual(Sala.json.clubes[e.ci].nome);
-    const at = gol ? [['REF', p.reflexo], ['POS', p.posicionamento], ['FOR', p.forca], ['FÔL', p.folego]]
-                   : [['VEL', p.velocidade], ['DRI', p.drible], ['FOR', p.forca], [GRUPO[e.pos] === 'DEF' ? 'MAR' : 'CUR', GRUPO[e.pos] === 'DEF' ? p.marcacao : p.curva]];
-    return `<span class="on-op-top">${posTag(e.pos)}<span class="on-op-cl">${strip(vis)}${esc(vis.sg)}</span></span>
-      <b class="on-op-n">${esc(p.nome)}</b>
-      <span class="on-op-ovr"><b>${e.ovr}</b><small>OVR</small></span>
-      <span class="on-op-at">${at.map(([r, v]) => `<span><small>${r}</small><b>${Number.isFinite(v) ? v : '—'}</b></span>`).join('')}</span>${extra}`;
-  },
   telaDraft() {
     const E = Sala.estado, D = E.draft, me = Sala.euP(), vez = Sala.parte(D.vez), minha = D.vez === Sala.eu.id;
     if (D.vez !== this.vezAnterior) { this.vezAnterior = D.vez; this.sel = null; if (minha) Som.apito('curto'); }
     if (this.sel && !D.opcoes.includes(this.sel)) this.sel = null;
-    const visDe = p => p && p.clube != null ? Clubes.visual(Sala.json.clubes[p.clube].nome) : { a: '#2c343d', b: '#2c343d' };
-    const ops = D.opcoes.map(k => Sala.catalogo.get(k)).filter(Boolean);
-    const sigOps = D.g + ':' + D.opcoes.join(','), novas = sigOps !== this.sigOps; this.sigOps = sigOps;   // cartas novas na mesa: animação de entrada (só uma vez)
+    const visP = p => p && p.clube != null ? Clubes.visual(Sala.json.clubes[p.clube].nome) : null;
+    const kitP = p => { const v = visP(p); return v ? kitSvg(v, 0, Sala.json.clubes[p.clube].nome) : '<i class="pf-person__empty"></i>'; };
+    const dpos = pos => `<span class="pf-dpos" data-pos="${pos}">${pos}</span>`;
+    // Revelação da escolha do adversário: a mesa anterior fica ~1,2 s com a carta levada em destaque e as outras apagadas
+    const ultL = D.log[D.log.length - 1];
+    if (D.g !== this.gVisto) {
+      if (this.gVisto != null && D.g === this.gVisto + 1 && this.opsVisto && ultL && ultL.id !== Sala.eu.id && this.opsVisto.includes(ultL.k)) {
+        this.revela = { ops: this.opsVisto, k: ultL.k, quem: (Sala.parte(ultL.id) || {}).nome || '?', ate: Date.now() + 1200 };
+        clearTimeout(this.tRevela); this.tRevela = setTimeout(() => { this.revela = null; if (this.aberta()) this.render(); }, 1200);
+      } else this.revela = null;
+      this.gVisto = D.g; this.opsVisto = D.opcoes.slice();
+    }
+    const rev = this.revela && Date.now() < this.revela.ate ? this.revela : null;
+    const ops = (rev ? rev.ops : D.opcoes).map(k => Sala.catalogo.get(k)).filter(Boolean);
+    const sigOps = D.g + ':' + D.opcoes.join(','), novas = !rev && sigOps !== this.sigOps; if (!rev) this.sigOps = sigOps;   // cartas novas na mesa: animação de entrada (só uma vez)
     const abaD = this.abaDe('draft', 'elenco');
-    // destaque da última escolha (minha ou de outro técnico): fica logo abaixo da vez, visível no celular sem rolar até o histórico
     const ult = D.log[D.log.length - 1];
-    let blocoUlt = '';
+    let blocoUlt = '<div><small>Última escolha</small><b>Nenhuma ainda</b></div>';
     if (ult && Sala.catalogo.get(ult.k)) {
       const pu = Sala.parte(ult.id), eu_ = Sala.catalogo.get(ult.k), minhaUlt = ult.id === Sala.eu.id, novaUlt = ult.g !== this.ultSig;
       this.ultSig = ult.g;
-      blocoUlt = `<section class="on-ult ${minhaUlt ? 'eu' : 'adv'}${novaUlt ? ' nova' : ''}" aria-live="polite">${strip(visDe(pu))}
-        <div class="on-ult-t"><span class="lg-eyebrow">ÚLTIMA ESCOLHA · #${ult.g + 1}${ult.a ? ' · AUTOMÁTICA' : ''}</span><b>${minhaUlt ? 'Você escolheu' : esc(pu ? pu.nome : '?') + ' escolheu'}</b></div>
-        <div class="on-ult-j">${posTag(eu_.pos)}<span class="on-ult-n">${esc(eu_.p.nome)}</span><span class="c-ovr">${eu_.ovr}</span></div></section>`;
+      blocoUlt = `${kitP(pu)}<div><small>Última escolha · #${ult.g + 1}${ult.a ? ' · automática' : ''}</small><b>${minhaUlt ? 'Você escolheu' : esc(pu ? pu.nome : '?') + ' escolheu'}</b></div>
+        <span class="pf-dr-mini${novaUlt ? ' is-new' : ''}">${dpos(eu_.pos)}${esc(eu_.p.nome.split(' ').slice(-1)[0])} ${eu_.ovr}</span>`;
     }
-    const ordemR = SnakeDraft.ordemDaRodada(D.rodada, D.ordem), feitosNaRodada = D.g % D.ordem.length;
+    const ordemR = SnakeDraft.ordemDaRodada(D.rodada, D.ordem), feitosNaRodada = D.g % D.ordem.length, ida = D.rodada % 2 === 1;
     const meus = Sala.elencoDe(Sala.eu.id), cont = SnakeDraft.contagem(meus);
-    const base = Object.entries(SnakeDraft.BASE_433).map(([pos, n]) => `<div class="${(cont[pos] || 0) >= n ? 'ok' : ''}"><span>${pos}</span><b>${cont[pos] || 0}<small>/${n}</small></b></div>`).join('');
-    const ultimas = D.log.slice(-8).reverse().map(l => {
+    const slots = Object.entries(SnakeDraft.BASE_433).map(([pos, n]) => `<div class="pf-dslot${(cont[pos] || 0) >= n ? ' full' : ''}"><span>${pos}</span><b>${cont[pos] || 0}<small>/${n}</small></b></div>`).join('');
+    const roster = meus.slice().sort((a, b) => ORDEM_POS.indexOf(a.pos) - ORDEM_POS.indexOf(b.pos) || b.ovr - a.ovr).map(e => `<li>${dpos(e.pos)}<span>${esc(e.p.nome)}</span><b>${e.ovr}</b></li>`).join('');
+    const feed = D.log.slice(-14).reverse().map(l => {
       const p = Sala.parte(l.id), e = Sala.catalogo.get(l.k);
-      return `<div class="on-log${l.id === Sala.eu.id ? ' eu' : ''}"><span class="on-log-n">#${l.g + 1}</span>${strip(visDe(p))}<span class="on-log-t"><b>${esc(p ? p.nome : '?')}</b> leva ${esc(e.p.nome)}</span>${posTag(e.pos)}<span class="c-ovr">${e.ovr}</span>${l.a ? '<i class="on-tag auto">AUTO</i>' : ''}</div>`;
-    }).join('') || '<p class="lg-msg lg-pad">Nenhuma escolha ainda.</p>';
+      return `<li${l.id === Sala.eu.id ? ' class="me"' : ''}><b>#${l.g + 1}</b><span><strong>${esc(p ? p.nome : '?')}</strong> leva ${esc(e.p.nome)}${l.a ? ' <i class="pf-tg pf-tg--bot">Auto</i>' : ''}</span><span class="pf-dpos" data-pos="${e.pos}">${e.pos} ${e.ovr}</span></li>`;
+    }).join('') || '<li><span></span><span>Nenhuma escolha ainda.</span><span></span></li>';
     const resumoTimes = D.ordem.map(id => {
       const p = Sala.parte(id), el = Sala.elencoDe(id), m = el.length ? (el.reduce((s, e) => s + e.ovr, 0) / el.length).toFixed(1) : '—';
-      return `<tr class="${id === Sala.eu.id ? 'me' : ''}${id === D.vez ? ' vez' : ''}"><td class="cl">${strip(visDe(p))}<b>${esc(p.nome)}</b>${p.tipo === 'bot' ? ' <i class="on-tag">BOT</i>' : ''}</td><td>${el.length}</td><td class="pt">${m}</td></tr>`;
+      return `<tr class="${id === Sala.eu.id ? 'me ' : ''}${id === D.vez ? 'now' : ''}"><td>${kitP(p)}${esc(p.nome)}${p.tipo === 'bot' ? ' <i class="pf-tg pf-tg--bot">Bot</i>' : ''}</td><td>${el.length}<i>/${D.rodadas}</i></td><td>${m}</td></tr>`;
     }).join('');
-    return `<div class="lg-wrap on-wrap">
-      ${this.cabecalho(`SALA ${esc(E.codigo)} · SNAKE DRAFT · ${E.cfg.reservas === 'draft' ? 'DRAFT COMPLETO' : 'TITULARES + SORTEIO'}`, `Rodada ${D.rodada}<small class="on-de">/${D.rodadas}</small>`,
-        `<div class="lg-round on-timer${minha ? ' meu' : ''}"><span>${vez && vez.tipo === 'bot' ? 'BOT' : 'TEMPO'}</span><b id="on-timer">--</b><i class="on-tbar"><i id="on-tfill"></i></i></div>`,
-        `<button type="button" class="btn alt sm" data-a="sair">Sair da sala</button>`)}
-      <section class="on-vez${minha ? ' meu' : ''}${novas && minha ? ' chegou' : ''}">${strip(visDe(vez))}
-        <div><span class="lg-eyebrow">ESCOLHA ${D.g + 1} DE ${D.total} · ${D.rodada % 2 ? '1 → N' : 'N → 1'}</span>
-        <b>${minha ? 'Sua vez de escolher' : vez ? `Vez de ${esc(vez.nome)}` : ''}</b>
-        <small>${minha ? 'Toque em um jogador e confirme (ou toque nele de novo). Sem escolha até o fim do tempo, fica o de maior OVR.' : vez && vez.tipo === 'bot' ? 'O bot prioriza as vagas vazias do 4-3-3 dele.' : vez && !vez.online ? 'Técnico desconectado: o sistema escolhe por ele.' : 'Aguarde a sua vez. As opções da mesa aparecem para todos.'}</small></div>
-      </section>
-      ${blocoUlt}
-      <section class="lg-card on-mesa"><h3>${minha ? 'Suas opções' : 'Opções na mesa'} <small>4 sorteadas do pool livre</small></h3>
-        <div class="on-ops${novas ? ' novas' : ''}">${ops.map(e => `<button type="button" class="on-op s-${GRUPO[e.pos] || 'MEI'}${this.sel === e.k ? ' on' : ''}" data-a="op" data-k="${e.k}" ${minha ? '' : 'disabled'} aria-pressed="${this.sel === e.k}">${this.cardJogador(e)}</button>`).join('')}</div>
-        ${minha ? `<div class="on-conf"><button type="button" class="btn lg-play" data-a="confirmar" ${this.sel ? '' : 'disabled'}>${this.sel ? 'Confirmar ' + esc(Sala.catalogo.get(this.sel).p.nome) : 'Escolha um jogador'}</button></div>` : ''}
-      </section>
-      <section class="lg-card on-ordem"><h3>Ordem da rodada ${D.rodada} <small>${D.rodada % 2 ? 'ida' : 'volta'}</small></h3>
-        <div class="on-fila">${ordemR.map((id, i) => { const p = Sala.parte(id); return `<span class="on-fi${id === D.vez ? ' vez' : ''}${i < feitosNaRodada ? ' foi' : ''}${id === Sala.eu.id ? ' eu' : ''}">${strip(visDe(p))}<b>${i + 1}</b>${esc(p.nome)}</span>`; }).join('')}</div></section>
-      ${this.navAbas('draft', abaD, [['elenco', 'Meu elenco'], ['ultimas', 'Últimas escolhas', 'Últimas'], ['times', 'Times da sala', 'Times']])}
-      ${this.paneIni('draft', 'elenco', abaD)}
-        <section class="lg-card"><h3>Seu elenco <small>${meus.length}/${D.rodadas}</small></h3><div class="lg-pad">
-          <div class="on-base" title="Vagas do 4-3-3 cobertas">${base}</div>
-          <div class="on-lista">${meus.slice().sort((a, b) => ORDEM_POS.indexOf(a.pos) - ORDEM_POS.indexOf(b.pos) || b.ovr - a.ovr).map(e => `<div class="on-li">${posTag(e.pos)}<span>${esc(e.p.nome)}</span><span class="c-ovr">${e.ovr}</span></div>`).join('') || '<p class="lg-msg">Suas escolhas aparecem aqui.</p>'}</div>
-          ${me && E.cfg.reservas === 'sorteio' ? `<p class="tt-d">Ao fim da 11ª rodada o sistema sorteia seus 9 reservas (OVR até ${ONLINE_CFG.RESERVA_OVR_MAX}).</p>` : ''}
-        </div></section></div>
-      ${this.paneIni('draft', 'ultimas', abaD)}<section class="lg-card"><h3>Últimas escolhas</h3><div class="on-logs">${ultimas}</div></section></div>
-      ${this.paneIni('draft', 'times', abaD)}<section class="lg-card"><h3>Times da sala <small>OVR médio do que já escolheram</small></h3><div class="tbl-w"><table class="tbl"><thead><tr><th class="cl">Técnico</th><th>JOG</th><th>OVR</th></tr></thead><tbody>${resumoTimes}</tbody></table></div></section></div>
-    </div>`;
+    const carta = e => {
+      const levou = rev && rev.k === e.k, perdeu = rev && !levou, minha = !rev && D.vez === Sala.eu.id;
+      const p = e.p, gol = e.pos === 'GOL', vis = Clubes.visual(Sala.json.clubes[e.ci].nome), sel = !rev && this.sel === e.k;
+      const at = gol ? [['REF', p.reflexo], ['POS', p.posicionamento], ['FOR', p.forca], ['FÔL', p.folego]]
+                     : [['VEL', p.velocidade], ['DRI', p.drible], ['FOR', p.forca], [GRUPO[e.pos] === 'DEF' ? 'MAR' : 'CUR', GRUPO[e.pos] === 'DEF' ? p.marcacao : p.curva]];
+      const mx = Math.max(...at.map(([, v]) => Number.isFinite(v) ? v : 0));
+      const rot = levou ? 'Escolhido' : !minha ? 'Aguarde' : sel ? 'Confirmar' : 'Escolher<span class="lg"> jogador</span>';
+      return `<article class="pf-dcard${sel ? ' is-sel' : ''}${levou ? ' is-took' : ''}${perdeu ? ' is-lost' : ''}" ${levou ? `data-by="${esc(rev.quem)}"` : ''} data-pos="${e.pos}" data-ok="${minha ? 1 : 0}" ${minha ? `data-a="op" data-k="${e.k}"` : ''}>
+        <div class="pf-dcard__hd">${dpos(e.pos)}<span class="pf-dcard__club">${kitSvg(vis, 0, Sala.json.clubes[e.ci].nome)}${esc(vis.sg)}</span></div>
+        <h3 class="pf-dcard__nm">${esc(p.nome)}</h3>
+        <div class="pf-dcard__ovr"><span>OVR</span><b>${e.ovr}</b></div>
+        <div class="pf-dcard__at">${at.map(([r, v]) => `<div class="pf-dat${Number.isFinite(v) && v === mx ? ' hi' : ''}"><span>${r}</span><b>${Number.isFinite(v) ? v : '—'}</b><i><u style="width:${Number.isFinite(v) ? Math.max(0, Math.min(100, v)) : 0}%"></u></i></div>`).join('')}</div>
+        <button type="button" class="pf-btn" data-a="${sel ? 'confirmar' : 'op'}" data-k="${e.k}" ${minha ? '' : 'disabled'} aria-pressed="${sel}"><span class="pf-btn__lbl">${rot}</span></button></article>`;
+    };
+    const dica = minha ? `Escolha 1 dos 4 jogadores em até ${ONLINE_CFG.TIMER_ESCOLHA_S} segundos: toque para marcar e confirme (ou toque de novo). Sem escolha, fica o de maior OVR.`
+      : vez && vez.tipo === 'bot' ? 'O bot prioriza as vagas vazias do 4-3-3 dele.' : vez && !vez.online ? 'Técnico desconectado: o sistema escolhe por ele.' : 'Aguarde a sua vez. As opções da mesa aparecem para todos.';
+    return `<main class="pf-dr" id="pf-dr">
+      ${this.topo({ dir: 'sair', dirTxt: '← Sair da sala', peq: `Sala ${esc(E.codigo)} · Snake draft · ${E.cfg.reservas === 'draft' ? 'Draft completo' : 'Titulares + sorteio'}`, tit: `Rodada ${D.rodada}<small>/${D.rodadas}</small>`,
+        dir2: `<span class="pf-dr-prog">Escolha <b>${D.g + 1}</b> de ${D.total}</span><div class="pf-dr-tm${minha ? ' meu' : ''}" ${minha ? '' : 'data-bot'}><span>${vez && vez.tipo === 'bot' ? 'Bot' : minha ? 'Tempo' : 'Vez'}</span><b id="on-timer">--</b></div>${this.som('d-sound')}` })}
+      <div class="pf-dr-bar"><i id="on-tfill"></i></div>
+      <div class="pf-dr-body" data-tab="${abaD}"><div class="pf-wrap">
+        ${this.alertas()}
+        <div class="pf-dr-top2">
+          <div class="pf-dr-turn${novas && minha ? ' chegou' : ''}" ${minha ? 'data-me' : ''} role="status" aria-live="polite">${kitP(vez)}<div><small>Escolha ${D.g + 1} de ${D.total} · ${ida ? '1 → N' : 'N → 1'}</small><h2>${minha ? 'Sua vez de escolher' : vez ? `Vez de ${esc(vez.nome)}` : ''}</h2><p>${dica}</p></div></div>
+          <div class="pf-dr-last" aria-live="polite">${blocoUlt}</div>
+        </div>
+        <section class="pf-panel" aria-labelledby="on-d1">${this.tituloPainel(ICO_CAMISA, minha ? 'Suas opções' : 'Opções na mesa', 'green', '4 do pool livre', 'on-d1')}
+          <div class="pf-dr-table${novas ? ' novas' : ''}">${ops.map(carta).join('')}</div></section>
+        <section class="pf-panel" aria-labelledby="on-d2"><header class="pf-panel__head pf-panel__head--ink"><h2 id="on-d2">${ICO_ORDEM}Ordem da rodada ${D.rodada}</h2><span class="pf-dr-dir">${ida ? 'Ida · 1 → N' : 'Volta · N → 1'}</span></header>
+          <div class="pf-dr-order">${ordemR.map((id, i) => { const p = Sala.parte(id); return `<span class="pf-dchip${i < feitosNaRodada ? ' is-done' : ''}${id === D.vez ? ' is-now' : ''}${id === Sala.eu.id ? ' is-me' : ''}"><em>${i + 1}</em>${kitP(p)}<b>${esc(p.nome)}</b></span>`; }).join('')}</div></section>
+        <div class="pf-dr-tabs"><div class="pf-osg" role="group" aria-label="Painéis">${[['elenco', 'Meu elenco'], ['feed', 'Últimas escolhas'], ['times', 'Times da sala']].map(([k, t]) => `<button type="button" data-a="dtab" data-aba="${k}" aria-pressed="${k === abaD}">${t}</button>`).join('')}</div></div>
+        <div class="pf-dr-panels">
+          <section class="pf-panel pf-dr-pn" id="p-elenco" aria-labelledby="on-d3">${this.tituloPainel(ICO_TECNICO, 'Seu elenco', 'gold', `${meus.length}/${D.rodadas}`, 'on-d3')}
+            <div class="pf-dslots">${slots}</div><ul class="pf-droster">${roster}</ul>${roster ? '' : '<p class="pf-dempty">Suas escolhas aparecem aqui.</p>'}
+            ${me && E.cfg.reservas === 'sorteio' ? `<p class="pf-dempty">Ao fim da 11ª rodada o sistema sorteia seus 9 reservas (OVR até ${ONLINE_CFG.RESERVA_OVR_MAX}).</p>` : ''}</section>
+          <section class="pf-panel pf-dr-pn" id="p-feed" aria-labelledby="on-d4">${this.tituloPainel(ICO_BOLA, 'Últimas escolhas', 'ice', 'Ao vivo', 'on-d4')}<ol class="pf-dfeedp">${feed}</ol></section>
+          <section class="pf-panel pf-dr-pn" id="p-times" aria-labelledby="on-d5">${this.tituloPainel(ICO_TROFEU, 'Times da sala', 'green', 'OVR médio', 'on-d5')}
+            <table class="pf-dteams"><thead><tr><th>Técnico</th><th>Escolhas</th><th>OVR</th></tr></thead><tbody>${resumoTimes}</tbody></table></section>
+        </div>
+      </div></div>
+    </main>`;
   },
 
   /* ----- Central do Torneio ----- */
@@ -400,63 +439,171 @@ const Online = {
     };
     return `<h3>Chaveamento <small>jogo único</small></h3><div class="on-chave">${T.chave.fases.map(f => `<div class="on-ch-f"><span class="on-sub">${esc(f.nome.toUpperCase())}</span><div class="on-ch-js">${f.jogos.map(caixa).join('')}</div></div>`).join('')}</div>`;
   },
+  /* ----- Central do Torneio (online): mesma estrutura da Central do Campeonato do Brasileirão, adaptada à sala ----- */
+  kitPF(vis, cls = '') { return kitSvg(vis, 0).replace('class="pf-kit"', `class="pf-kit ${cls}"`); },
+  /** Classificação no padrão da Central do Brasileirão (lista .pf-tr). `classif` = quantos primeiros avançam (zona verde). */
+  tabelaPF(ids, rodadas, classif = 0) {
+    const tab = OnlineTorneio.classificacao(ids, rodadas, id => this.nomeClube(id)), eu = Sala.eu.id;
+    const rows = tab.map((t, k) => {
+      const p = Sala.parte(t.id), v = this.visDe(t.id), z = k < classif ? 'g4' : 'n';
+      return `<li class="pf-tr${t.id === eu ? ' is-me' : ''}" style="--i:${k}" title="${esc(p.nome)}"${t.id === eu ? ' aria-current="true"' : ''}>
+        <span class="pf-td pf-pos pf-pos--${z}">${k + 1}</span>
+        <span class="pf-td pf-club">${this.kitPF(v, 'pf-kit--sm')}<b class="pf-club__code">${esc(v.sg)}</b><span class="pf-club__name">${esc(this.nomeClube(t.id))}${p.tipo === 'bot' ? '' : ` <small class="on-tec">${esc(p.nome)}</small>`}</span></span>
+        <span class="pf-td pf-pts">${t.P}</span><span class="pf-td">${t.J}</span><span class="pf-td">${t.V}</span>
+        <span class="pf-td pf-x">${t.E}</span><span class="pf-td pf-x">${t.D}</span><span class="pf-td pf-x">${t.GP}</span><span class="pf-td pf-x">${t.GC}</span>
+        <span class="pf-td">${t.SG > 0 ? '+' : ''}${t.SG}</span></li>`;
+    }).join('');
+    return `<div class="pf-th" aria-hidden="true"><span>#</span><span>Clube</span><span>Pts</span><span>J</span><span>V</span><span class="pf-x">E</span><span class="pf-x">D</span><span class="pf-x">GP</span><span class="pf-x">GC</span><span>SG</span></div><ol class="pf-tbody">${rows}</ol>`;
+  },
+  /** Chaveamento (mata-mata) com mini-camisas. */
+  chavePF(T) {
+    const caixa = j => {
+      const lado = v => v.id ? `<span class="on-ch-t">${this.kitPF(this.visDe(v.id), 'pf-kit--sm')}<b>${esc(this.visDe(v.id).sg)}</b><span class="on-ch-n">${esc(this.nomeClube(v.id))}</span></span>`
+                             : `<span class="on-ch-t vazio"><i class="pf-person__empty"></i><span class="on-ch-n">${esc(OnlineTorneio.rotuloVaga(v, T))}</span></span>`;
+      const meu = j.casa.id === Sala.eu.id || j.fora.id === Sala.eu.id;
+      return `<div class="on-ch-j${meu ? ' me' : ''}">${lado(j.casa)}${lado(j.fora)}</div>`;
+    };
+    return `<div class="on-chave">${T.chave.fases.map(f => `<div class="on-ch-f"><span class="on-sub">${esc(f.nome.toUpperCase())}</span><div class="on-ch-js">${f.jogos.map(caixa).join('')}</div></div>`).join('')}</div>`;
+  },
+  /** Placar da rodada no padrão da Central (rodada navegável por rod-prev / rod-next). */
+  placarPF(T) {
+    const total = OnlineTorneio.totalRodadas(T), r = Math.max(0, Math.min(total - 1, this.verRodada || 0)), jogos = OnlineTorneio.jogosDaRodada(T, r), eu = Sala.eu.id;
+    const lado = (id, vaga, casa) => {
+      const v = id ? this.visDe(id) : null;
+      const nome = id ? `<b class="pf-club__code">${esc(v.sg)}</b>` : `<b class="pf-club__code mute">${esc(OnlineTorneio.rotuloVaga(vaga || {}, T))}</b>`;
+      const k = id ? this.kitPF(v, 'pf-kit--sm') : '<i class="pf-person__empty"></i>';
+      return casa ? `${k}${nome}` : `${nome}${k}`;
+    };
+    const rows = jogos.map((j, k) => {
+      const meu = j.h === eu || j.a === eu, fim = j.hg != null;
+      return `<li class="pf-resitem"><div class="pf-res${meu ? ' is-me' : ''}" style="--i:${k}">
+        <span class="pf-res__t${fim && j.hg > j.ag ? ' is-win' : ''}">${lado(j.h, j.vh, true)}</span>
+        <span class="pf-res__s${fim ? '' : ' is-pend'}">${this.placarJogo(j, T).replace(/^x$/, '<em>x</em>').replace(/^(\d+) x (\d+)/, '$1<em>x</em>$2')}</span>
+        <span class="pf-res__t pf-res__t--a${fim && j.ag > j.hg ? ' is-win' : ''}">${lado(j.a, j.va, false)}</span></div></li>`;
+    }).join('');
+    const grupos = jogos.some(j => j.grupo);
+    const corpo = grupos ? (() => { const g = {}; for (const [i, j] of jogos.entries()) (g[j.grupo] = g[j.grupo] || []).push(rows.split('</li>')[i] + '</li>'); return Object.entries(g).map(([n, l]) => `<li class="on-sub on-sub-pad">GRUPO ${n}</li>${l.join('')}`).join(''); })() : rows;
+    const rotulo = r === T.rodada ? 'a disputar' : r < T.rodada ? 'encerrada' : 'a seguir';
+    return `<header class="pf-panel__head pf-panel__head--ink"><h2 id="on-h-res"><svg class="pf-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Placar da rodada</h2></header>
+      <div class="pf-resnav"><button type="button" class="pf-btn-alt" data-a="rod-prev" ${r === 0 ? 'disabled' : ''} aria-label="Rodada anterior">‹</button>
+        <div class="pf-resnav__t">${esc(OnlineTorneio.nomeRodada(T, r))}<small>${rotulo} · ${r + 1} de ${total}</small></div>
+        <button type="button" class="pf-btn-alt" data-a="rod-next" ${r >= total - 1 ? 'disabled' : ''} aria-label="Próxima rodada">›</button></div>
+      <ul class="pf-reslist">${corpo}</ul>`;
+  },
+  /** Gerenciamento do time: prévia tática com os 11 titulares reais, formação, OVR e setores. Abre Tática & Elenco (data-a="tatica"). */
+  equipePF(L, T) {
+    const R = Tatica.resumo(L), M = (l, f) => l.length ? l.reduce((s, p) => s + f(p), 0) / l.length : 0, ef = p => Tatica.ovrEf(p);
+    const meio = M(Tatica.ativos(L.mei || []), ef);
+    const dots = Tatica.slots(L.form).map(s => {
+      const p = L.slots.get(s.key); if (!p) return '';
+      const c = Painel.posCampo(s), x = (100 - c.top) * 2, y = c.left * 1.2;
+      const cls = s.pos === 'GK' ? 'fp-gk' : s.vaga === 'DEF' ? (/^[LR](WB|B)$/.test(s.pos) ? 'fp-lat' : 'fp-def') : s.vaga === 'MEI' ? 'fp-mei' : 'fp-ata';
+      const imp = Tatica.rotuloImprov(p);
+      return `<rect class="fp-dot ${imp ? 'fp-imp' : cls}" x="${(x - 5).toFixed(1)}" y="${(y - 5).toFixed(1)}" width="10" height="10"><title>${esc(p.nome)}</title></rect>`;
+    }).join('');
+    const faixas = [0, 1, 2, 3, 4, 5, 6, 7].map(k => `<rect x="${k * 25}" y="0" width="25" height="120" fill="${k % 2 ? '#166534' : '#14532D'}"/>`).join('');
+    const al = [];
+    if (R.improv) al.push(`${R.improv} jogador${R.improv > 1 ? 'es' : ''} improvisado${R.improv > 1 ? 's' : ''}`);
+    if (OnlineTorneio.temDesgaste(T.formato) && R.energia < 100) al.push(`energia média ${R.energia}%`);
+    if (L.trocasSusp && L.trocasSusp.length) al.push(`suspenso${L.trocasSusp.length > 1 ? 's' : ''}: ${esc(L.trocasSusp.join(', '))}`);
+    const camisa = '<svg class="pf-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3 3 6 1 11l4 2 1-2v10h12V11l1 2 4-2-2-5-5-3c-1 2-7 2-8 0z"/></svg>';
+    return `<section class="pf-panel pf-team" aria-labelledby="on-h-team">
+      <header class="pf-panel__head pf-panel__head--ice"><h2 id="on-h-team">${camisa}Gerenciamento do time</h2></header>
+      <div class="pf-team__body">
+        <svg class="pf-formpitch" viewBox="0 0 200 120" shape-rendering="crispEdges" role="img" aria-label="Formação ${esc(L.form)} com os 11 titulares">${faixas}
+          <path d="M100 2v116M2 2h196v116H2z" fill="none" stroke="#F8FAFC" stroke-opacity=".55" stroke-width="1.5"/><circle cx="100" cy="60" r="14" fill="none" stroke="#F8FAFC" stroke-opacity=".55" stroke-width="1.5"/>
+          <path d="M2 30h24v60H2M198 30h-24v60h24" fill="none" stroke="#F8FAFC" stroke-opacity=".55" stroke-width="1.5"/>${dots}</svg>
+        <div class="pf-team__stats">
+          <div class="pf-formbox"><span class="pf-formbox__lbl">Formação</span><b class="pf-formbox__v">${esc(L.form)}</b></div>
+          <div class="pf-ovr"><span class="pf-ovr__lbl">OVR</span><b class="pf-ovr__v">${L.ovr.toFixed(1)}</b></div>
+          <div class="pf-sectors"><div class="pf-sector"><span>Ataque</span><b>${Math.round(L.ataque)}</b></div><div class="pf-sector"><span>Meio</span><b>${Math.round(meio)}</b></div><div class="pf-sector"><span>Defesa</span><b>${Math.round(L.defesa)}</b></div></div>
+        </div>
+        <p class="pf-team__alert${al.length ? ' is-warn' : ''}">${al.length ? 'Atenção: ' + al.join(' · ') + '.' : 'Escalação sem alertas.'}</p>
+        <button class="pf-btn-alt pf-btn-alt--ice" id="on-tatica" type="button" data-a="tatica">${camisa}Tática &amp; Elenco</button>
+      </div></section>`;
+  },
   telaCentral() {
-    const E = Sala.estado, T = E.torneio, me = Sala.euP(), L = this.meu(), aberta = !T.prep.fim, times = this.times();
+    const E = Sala.estado, T = E.torneio, me = Sala.euP(), L = this.meu(), aberta = !T.prep.fim, times = this.times(), eu = Sala.eu.id;
     const h = Sala.humanos(), prontos = h.filter(p => p.confirmado).length, total = OnlineTorneio.totalRodadas(T);
     if (this.verRodada == null || this.verSala !== E.codigo || this.verT !== T.rodada) { this.verRodada = T.rodada; this.verSala = E.codigo; this.verT = T.rodada; }
-    const turnos = OnlineTorneio.temTurnos(T.formato) ? ' · ' + TURNOS[T.turnos].nome.toUpperCase() : '';
-    const relogio = aberta
-      ? `<div class="lg-round on-timer on-prep${me && me.confirmado ? ' ok' : ''}"><span>${T.rodada ? 'PRÓXIMA RODADA' : 'TIME INICIAL'}</span><b id="on-timer">--:--</b><i class="on-tbar"><i id="on-tfill"></i></i></div>`
-      : `<div class="lg-round"><span>RODADA</span><b>${Math.min(T.rodada + 1, total)}/${total}</b></div>`;
-    const P = L ? Tatica.POSTURAS[L.postura || 'equilibrada'] : null, R = L ? Tatica.resumo(L) : null;
-    const titulares = L ? Tatica.slots(L.form).map(sl => { const j = L.slots.get(sl.key), imp = Tatica.rotuloImprov(j);
-      return `<div class="on-li tit${imp ? ' imp' : ''}"><em class="on-slot">${esc(sl.rot)}</em><span>${esc(j.nome)}${imp ? ` <i class="on-tag off">${esc(imp.curto)}</i>` : ''}</span><span class="c-ovr">${j.ovr}</span></div>`; }).join('') : '';
+    const taca = '<svg class="pf-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v5a5 5 0 0 1-10 0z"/><path d="M7 5H3v2a4 4 0 0 0 4 4M17 5h4v2a4 4 0 0 1-4 4"/><path d="M12 13v4M8 21h8M9 17h6v4H9z"/></svg>';
+    const apito = '<svg class="pf-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="14" r="5"/><path d="M11 9h11v5h-8M4 6 2 4M8 6V3"/></svg>';
+    const fim = T.etapa === 'fim', turnos = OnlineTorneio.temTurnos(T.formato) ? ' · ' + TURNOS[T.turnos].nome : '';
+    const mj = this.meuJogo(), feitos = (T.jogos || []).filter(x => x.fim).length, tot = (T.jogos || []).length;
+    // posição na tabela (só em formatos com classificação)
+    let lugar = '—';
+    if (T.rodadas) { const t = OnlineTorneio.classificacao(E.part.map(p => p.id), T.rodadas, id => this.nomeClube(id)); lugar = (t.findIndex(x => x.id === eu) + 1) + 'º'; }
+    else if (T.grupos) { const g = T.grupos.find(x => x.ids.includes(eu)); if (g) lugar = (OnlineTorneio.classificacao(g.ids, g.rodadas, id => this.nomeClube(id)).findIndex(x => x.id === eu) + 1) + 'º'; }
+    // um quadrado por rodada: resultado do SEU jogo (verde vitória, branco empate, vermelho derrota)
+    const barra = Array.from({ length: total }, (_, k) => {
+      const j = OnlineTorneio.jogosDaRodada(T, k).find(x => x.h === eu || x.a === eu); let r = '';
+      if (j && j.hg != null) { const pro = j.h === eu ? j.hg : j.ag, contra = j.h === eu ? j.ag : j.hg; r = pro > contra ? 'v' : pro < contra ? 'd' : 'e'; }
+      return `<i class="${r ? 'r-' + r : ''}${k === T.rodada && !fim ? ' now' : ''}" title="${esc(OnlineTorneio.nomeRodada(T, k))}"></i>`;
+    }).join('');
+    // próximo confronto
+    let prox = '';
+    const jr = OnlineTorneio.jogosDaRodada(T, Math.min(T.rodada, total - 1)).find(x => x.h === eu || x.a === eu);
+    if (!fim && jr) {
+      const casa = jr.h === eu, opId = casa ? jr.a : jr.h, ov = opId ? this.visDe(opId) : null;
+      prox = `<div class="pf-nextstrip" aria-label="Próximo confronto">
+        <div class="pf-nextstrip__top"><span class="pf-nextstrip__lbl">${T.etapa === 'jogo' ? 'Em andamento' : 'Próximo'} · <b>${esc(OnlineTorneio.nomeRodada(T, T.rodada))}</b></span><span class="pf-venue${casa ? '' : ' pf-venue--away'}"><i></i>${casa ? 'Em casa' : 'Fora de casa'}</span></div>
+        <div class="pf-nextstrip__vs">${L ? this.kitPF(L.vis, 'pf-kit--md') : ''}<b>${esc(L ? L.vis.sg : '')}</b><span class="pf-nextstrip__x">×</span><b>${opId ? esc(ov.sg) : '?'}</b>${opId ? this.kitPF(ov, 'pf-kit--md') : '<i class="pf-person__empty"></i>'}<em>${opId ? esc(this.nomeClube(opId)) : esc(OnlineTorneio.rotuloVaga((casa ? jr.va : jr.vh) || {}, T))}</em></div></div>`;
+    }
+    const relogio = aberta ? `<div class="pf-prep on-timer on-prep${me && me.confirmado ? ' ok' : ''}"><span>${T.rodada ? 'Próxima rodada' : 'Time inicial'}</span><b id="on-timer">--:--</b><i class="on-tbar"><i id="on-tfill"></i></i></div>` : '';
+    const acao = aberta ? `<button type="button" class="pf-btn ${me && me.confirmado ? 'pf-btn--em' : 'pf-btn--play'}" data-a="pronto-torneio" aria-pressed="${!!(me && me.confirmado)}"><span class="pf-btn__lbl">${me && me.confirmado ? 'Pronto ✓' : 'Marcar pronto'}</span></button>`
+      : mj && !mj.fim && T.etapa === 'jogo' ? `<button type="button" class="pf-btn pf-btn--play" data-a="entrar-jogo"><span class="pf-btn__lbl">Entrar na partida</span></button>` : '';
+    const status = fim ? `<b>Torneio encerrado.</b> Campeão: ${T.campeao ? `<b>${esc(this.nomeClube(T.campeao))}</b> (${esc(Sala.parte(T.campeao).nome)})` : 'definido pela classificação'}.`
+      : T.etapa === 'uni' ? `Escolha dos uniformes em andamento${mj ? '' : ': você não joga esta rodada, acompanhe pela tabela'}.`
+      : T.etapa === 'jogo' ? `<b>${esc(OnlineTorneio.nomeRodada(T, T.rodada))} em andamento:</b> ${feitos} de ${tot} jogos encerrados. ${mj ? (mj.fim ? 'Seu jogo acabou: acompanhe os outros placares aqui.' : 'Seu jogo está rolando.') : 'Você não joga esta rodada.'}`
+      : me && me.confirmado ? `<b>Pronto.</b> Aguardando ${h.length - prontos} técnico${h.length - prontos === 1 ? '' : 's'}. Quem não marcar até o fim do tempo entra pronto automaticamente.`
+      : (T.rodada ? 'Ajuste o time para a próxima rodada e marque PRONTO.' : 'Ajuste o time inicial e marque PRONTO.') + ' No fim do tempo, quem não marcou entra pronto automaticamente.';
+    // tabela / chave
     let tabela;
-    if (T.rodadas) tabela = `<section class="lg-card on-tab"><h3>Classificação <small>${T.turnos === 'unico' ? 'turno único' : 'turno e returno'}</small></h3>${this.tabelaPontos(E.part.map(p => p.id), T.rodadas)}</section>`;
-    else if (T.grupos) tabela = `<section class="lg-card on-tab"><h3>Fase de grupos <small>os 2 primeiros avançam · ${T.turnos === 'unico' ? 'turno único' : 'turno e returno'}</small></h3>
-        <div class="on-grupos">${T.grupos.map(g => `<div class="on-grupo"><span class="on-sub">GRUPO ${g.nome}</span>${this.tabelaPontos(g.ids, g.rodadas, 2, true)}</div>`).join('')}</div></section>
-      <section class="lg-card on-tab">${this.cardChave(T)}</section>`;
-    else tabela = `<section class="lg-card on-tab">${this.cardChave(T)}</section>`;
-    const estadoTec = p => p.tipo === 'bot' ? '<i class="on-tag pronto">BOT · PRONTO</i>' : p.confirmado ? `<i class="on-tag pronto">${p.autoPronto ? 'PRONTO (AUTOMÁTICO)' : 'PRONTO'}</i>` : '<i class="on-tag espera">AJUSTANDO</i>';
+    if (T.rodadas) tabela = `<section class="pf-panel pf-table" aria-labelledby="on-h-tab"><header class="pf-panel__head pf-panel__head--green"><h2 id="on-h-tab">${taca}Classificação</h2><span class="pf-panel__tag">${T.turnos === 'unico' ? 'Turno único' : 'Turno e returno'}</span></header>${this.tabelaPF(E.part.map(p => p.id), T.rodadas)}</section>`;
+    else if (T.grupos) tabela = `<section class="pf-panel pf-table" aria-labelledby="on-h-tab"><header class="pf-panel__head pf-panel__head--green"><h2 id="on-h-tab">${taca}Fase de grupos</h2><span class="pf-panel__tag">2 primeiros avançam</span></header>
+        ${T.grupos.map(g => `<span class="on-sub on-sub-pad">GRUPO ${g.nome}</span>${this.tabelaPF(g.ids, g.rodadas, 2)}`).join('')}</section>
+      <section class="pf-panel" aria-labelledby="on-h-ch"><header class="pf-panel__head pf-panel__head--ink"><h2 id="on-h-ch">${taca}Chaveamento</h2><span class="pf-panel__tag">Jogo único</span></header>${this.chavePF(T)}</section>`;
+    else tabela = `<section class="pf-panel" aria-labelledby="on-h-ch"><header class="pf-panel__head pf-panel__head--green"><h2 id="on-h-ch">${taca}Chaveamento</h2><span class="pf-panel__tag">Jogo único</span></header>${this.chavePF(T)}</section>`;
+    // técnicos e elencos da sala (no lugar da artilharia)
+    const tag = p => !p.online && p.tipo !== 'bot' ? '<span class="pf-tg pf-tg--off">Desconectado</span>' : p.tipo === 'bot' ? '<span class="pf-tg pf-tg--ok">Pronto</span>' : p.confirmado ? '<span class="pf-tg pf-tg--ok">Pronto</span>' : '<span class="pf-tg pf-tg--wait">Ajustando</span>';
+    const ORD = ORDEM_POS, sort = (a, b) => ORD.indexOf(Tatica.rotPos(a)) - ORD.indexOf(Tatica.rotPos(b)) || b.ovr - a.ovr;
     const elencoCard = Tm => {
-      const p = E.part.find(q => q.id === Tm.partId), sort = (a, b) => ORDEM_POS.indexOf(Tatica.rotPos(a)) - ORDEM_POS.indexOf(Tatica.rotPos(b)) || b.ovr - a.ovr;
-      const sorteados = new Set((E.sorteio && E.sorteio.porTime[Tm.partId]) || []);
+      const p = E.part.find(q => q.id === Tm.partId), sorteados = new Set((E.sorteio && E.sorteio.porTime[Tm.partId]) || []);
       const linha = j => `<div class="on-li${j.slotKey ? ' tit' : ''}"><em class="tt-pos p-${j.posicao}">${Tatica.rotPos(j)}</em><span>${esc(j.nome)}${sorteados.has(j.chave) ? ' <i class="on-tag">SORTEADO</i>' : ''}${j.suspenso ? ' <i class="on-tag off">SUSPENSO</i>' : ''}${OnlineTorneio.temDesgaste(T.formato) && j.energia < 95 ? ` <small class="mute">${Math.round(j.energia)}%</small>` : ''}</span><span class="c-ovr">${j.ovr}</span></div>`;
-      return `<details class="on-time"><summary>${strip(Tm.vis)}<b>${esc(Tm.nome)}</b><small>${esc(p.nome)}${p.tipo === 'bot' ? ' · BOT' : ''} · ${Tm.form}</small><span class="c-ovr">${Tm.ovr.toFixed(1)}</span></summary>
+      return `<details class="on-time"><summary>${this.kitPF(Tm.vis, '')}<span class="on-time__id"><b>${esc(Tm.nome)}</b><small>${esc(p.nome)}${p.tipo === 'bot' ? ' · BOT' : ''}${p.id === E.hostId ? ' · líder' : ''}</small></span><span class="c-ovr">${Tm.ovr.toFixed(1)}</span>${tag(p)}</summary>
         <div class="on-lista"><span class="on-sub">TITULARES</span>${Tm.elenco.filter(j => j.slotKey).sort(sort).map(linha).join('')}
         <span class="on-sub">RESERVAS</span>${Tm.elenco.filter(j => !j.slotKey).sort(sort).map(linha).join('')}</div></details>`;
     };
-    const abaC = this.abaDe('central', 'time');
-    const mj = this.meuJogo(), feitos = (T.jogos || []).filter(x => x.fim).length, tot = (T.jogos || []).length;
-    const fimPrep = T.etapa === 'fim' ? `<p class="on-alerta ok"><b>Torneio encerrado.</b> Campeão: ${T.campeao ? `<b>${esc(this.nomeClube(T.campeao))}</b> (${esc(Sala.parte(T.campeao).nome)})` : 'definido pela classificação'}.</p>`
-      : T.etapa === 'uni' ? `<p class="on-alerta ok">Escolha dos uniformes em andamento${mj ? '' : ': você não joga esta rodada, acompanhe pela tabela'}.</p>`
-      : T.etapa === 'jogo' ? `<p class="on-alerta ok"><b>${esc(OnlineTorneio.nomeRodada(T, T.rodada))} em andamento:</b> ${feitos} de ${tot} jogos encerrados. ${mj ? (mj.fim ? 'Seu jogo acabou: acompanhe os outros placares aqui.' : 'Seu jogo está rolando.') : 'Você não joga esta rodada.'}${mj && !mj.fim ? ` <button type="button" class="btn sm" data-a="entrar-jogo">Entrar na partida</button>` : ''}</p>` : '';
-    return `<div class="lg-wrap on-wrap">
-      ${this.cabecalho(`SALA ${esc(E.codigo)} · ${esc(FORMATOS[T.formato].nome.toUpperCase())}${turnos} · ${E.part.length} TIMES`, 'Central do Torneio', relogio,
-        `<button type="button" class="btn alt sm" data-a="sair">Sair da sala</button>`)}
-      ${fimPrep}${this.avisos()}
-      ${this.navAbas('central', abaC, [['time', 'Meu time &amp; rodada', 'Meu time'], ['tabela', T.rodadas ? 'Classificação' : T.grupos ? 'Grupos &amp; chave' : 'Chaveamento', T.rodadas ? 'Tabela' : 'Chave'], ['salas', 'Técnicos &amp; elencos', 'Elencos']])}
-      ${this.paneIni('central', 'time', abaC, 'on-grid on-central')}
-        ${L ? `<section class="lg-card on-meu"><h3>Seu time titular <span class="badge casa">${L.form}</span></h3><div class="lg-pad">
-          <div class="on-meu-id">${strip(L.vis)}<div><b>${esc(L.nome)}</b><small>${esc(me.nome)} · ${esc(P.nome)} · OVR ${L.ovr.toFixed(1)}${R.improv ? ` · ${R.improv} improvisado${R.improv > 1 ? 's' : ''}` : ''}</small></div></div>
-          <div class="on-lista on-xi">${titulares}</div>
-          ${OnlineTorneio.temDesgaste(T.formato) && (R.energia < 100 || L.trocasSusp.length) ? `<p class="tt-d on-desg">Energia média do time: <b>${R.energia}%</b>${L.trocasSusp.length ? ` · <span class="tt-susp">Suspenso${L.trocasSusp.length > 1 ? 's' : ''} nesta rodada: ${esc(L.trocasSusp.join(', '))}</span> (já fora da escalação)` : ''}</p>` : ''}
-          <p class="tt-d">${aberta ? 'Escalação automática: os melhores do seu elenco no 4-3-3. Mude jogadores, formação e postura em Tática &amp; Elenco e marque PRONTO.' : 'Você ainda pode ajustar o time antes da próxima rodada.'}</p>
-          <div class="on-bts"><button type="button" class="btn" data-a="tatica">Tática &amp; Elenco</button></div>
-        </div></section>` : ''}
-        <section class="lg-card on-rodada">${this.cardRodada(T)}</section>
-      </div>
-      ${this.paneIni('central', 'tabela', abaC)}${tabela}</div>
-      ${this.paneIni('central', 'salas', abaC)}<section class="lg-card on-tecs"><h3>Técnicos <small>${prontos}/${h.length} prontos</small></h3><div class="on-parts">
-        ${E.part.map(p => `<div class="on-part${p.id === Sala.eu.id ? ' eu' : ''}${p.online ? '' : ' off'}">${strip(this.visDe(p.id))}<span class="on-pn"><b>${esc(p.nome)}</b><small>${esc(this.nomeClube(p.id))}</small></span>
-          <span class="on-tags">${p.id === E.hostId ? '<i class="on-tag lider">LÍDER</i>' : ''}${p.online ? '' : '<i class="on-tag off">DESCONECTADO</i>'}${estadoTec(p)}</span></div>`).join('')}
-      </div></section>
-      <section class="lg-card on-elencos"><h3>Elencos da sala <small>toque para abrir</small></h3><div class="on-times">${times.map(elencoCard).join('')}</div></section></div>
-      <div class="pk-foot on-foot">
-        <span class="on-status">${aberta ? (me && me.confirmado ? `<b>Pronto.</b> Aguardando ${h.length - prontos} técnico${h.length - prontos === 1 ? '' : 's'}. Quem não marcar até o fim do tempo entra pronto automaticamente.` : (T.rodada ? 'Ajuste o time para a próxima rodada e marque PRONTO.' : 'Ajuste o time inicial e marque PRONTO.') + ' No fim do tempo, quem não marcou entra pronto automaticamente.') : `<b>Rodada ${Math.min(T.rodada + 1, total)}.</b> ${T.etapa === 'fim' ? 'Fim do torneio.' : 'Os jogos acontecem pela tela de partida; você volta para cá no fim.'}`}</span>
-        ${aberta ? `<button type="button" class="btn lg-play ${me && me.confirmado ? 'warn' : ''}" data-a="pronto-torneio" aria-pressed="${!!(me && me.confirmado)}">${me && me.confirmado ? 'Pronto' : 'Marcar pronto'}</button>` : ''}
-      </div>
-    </div>`;
+    const barraRodada = T.rodadas || T.grupos ? `<div class="pf-round"><div class="pf-round__lbl">${fim ? 'Torneio encerrado · ' : ''}${esc(OnlineTorneio.nomeRodada(T, Math.min(T.rodada, total - 1)))} · <b>${Math.min(T.rodada + 1, total)}</b> de ${total}</div>
+              <div class="pf-round__bar" style="grid-template-columns:repeat(${total},1fr)" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${Math.min(T.rodada, total)}" aria-label="Progresso do torneio">${barra}</div></div>` : '';   // mata-mata puro: sem barra de progresso
+    // placar da rodada: oculto no mata-mata puro (o chaveamento já mostra os placares); em pontos corridos fica na coluna direita, entre a classificação e os elencos
+    const placar = `<div class="pf-a-res"><section class="pf-panel" aria-labelledby="on-h-res">${this.placarPF(T)}</section></div>`;
+    const placarEsq = T.grupos ? placar : '', placarDir = T.rodadas ? placar : '';
+    return `<main class="pf-hub pf-hub--on">
+      <div class="pf-hubtop"><button class="pf-foot__btn pf-back" type="button" data-a="sair" aria-label="Sair da sala">‹ Sair da sala</button><span class="pf-hubtop__t">Central do torneio</span>
+        <div class="pf-hubtop__r"><button type="button" class="pf-foot__btn som-btn" aria-pressed="true">SOM: ON</button></div></div>
+      <div class="pf-hubgrid"><div class="pf-oncol pf-oncol--l">
+        <div class="pf-a-head"><div class="pf-stack"><section class="pf-hubhead" aria-labelledby="on-h-club">
+          <div class="pf-hubhead__bar"><span>${taca}${esc(FORMATOS[T.formato].nome)}${esc(turnos)} · ${E.part.length} times</span><b>${esc(E.codigo)}</b></div>
+          <div class="pf-hubhead__body">
+            <div class="pf-save__kitbox pf-save__kitbox--lg">${L ? this.kitPF(L.vis, '') : ''}</div>
+            <div class="pf-hubhead__id"><h1 class="pf-hubhead__club" id="on-h-club">${esc(L ? L.nome : '—')}</h1>
+              <div class="pf-hubhead__pos"><span class="pf-hubhead__rank${lugar === '—' ? ' pf-hubhead__rank--na' : ''}">${lugar}</span><span class="pf-hubhead__lbl">${esc(me ? me.nome : '')}</span></div></div>
+            ${barraRodada}
+            ${prox}${relogio}
+            ${acao ? `<div class="pf-hubhead__acts pf-hubhead__acts--one">${acao}</div>` : ''}
+            <p class="pf-hubhead__status">${status}</p>
+          </div></section>${this.alertas()}</div></div>
+        <div class="pf-a-team">${L ? this.equipePF(L, T) : ''}</div>
+        ${placarEsq}
+      </div><div class="pf-oncol pf-oncol--r">
+        <div class="pf-a-table"><div class="pf-stack">${tabela}</div></div>
+        ${placarDir}
+        <div class="pf-a-sc"><div class="pf-stack">
+          <section class="pf-panel" aria-labelledby="on-h-el"><header class="pf-panel__head pf-panel__head--ice"><h2 id="on-h-el">${apito}Técnicos e elencos</h2><span class="pf-panel__tag">${prontos}/${h.length} prontos</span></header><div class="on-times pf-times">${times.map(elencoCard).join('')}</div></section>
+        </div></div>
+      </div></div>
+    </main>`;
   },
 
   /** Escolha de uniforme (15 s, todos ao mesmo tempo): o mandante escolhe livre; o visitante não pode usar camisa que choque com a dele. */
@@ -526,8 +673,8 @@ const Online = {
       const resta = Math.max(0, a.prazo - Sala.agora()), s = Math.ceil(resta / 1000);
       const txt = a.mmss ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : String(s).padStart(2, '0');
       const t = $id('on-timer'), f = $id('on-tfill'), p = $id('on-tt-timer');
-      if (t) { t.textContent = txt; t.parentElement.classList.toggle('urg', a.urg && s <= (a.mmss ? 15 : 5)); }
-      if (f) f.style.width = (a.dur ? Math.min(100, 100 * resta / a.dur) : 0) + '%';
+      if (t) { if (t.closest('.pf-dr-tm')) t.innerHTML = txt + '<small>s</small>'; else t.textContent = txt; t.parentElement.classList.toggle('urg', a.urg && s <= (a.mmss ? 15 : 5)); }
+      if (f) { f.style.width = (a.dur ? Math.min(100, 100 * resta / a.dur) : 0) + '%'; if (f.closest('.pf-dr-bar')) f.className = a.urg && s <= 5 ? 'low' : a.urg && s <= 10 ? 'warn' : ''; }   // barra do draft: esmeralda > âmbar > vermelho
       if (p) { p.textContent = txt; p.classList.toggle('urg', a.urg && s <= 15); }
     };
     tick(); this.tRelogio = setInterval(tick, 200);
@@ -569,6 +716,12 @@ Online.el.addEventListener('click', e => {
       w.querySelectorAll(`.on-pane[data-g="${g}"]`).forEach(p => p.classList.toggle('on', p.dataset.aba === b.dataset.aba));
       break;
     }
+    case 'dtab': {                                                                 // abas do draft no celular (Meu elenco / Últimas / Times)
+      Online.abas.draft = b.dataset.aba;
+      const w = b.closest('.pf-dr-body') || Online.el; w.dataset.tab = b.dataset.aba;
+      b.parentElement.querySelectorAll('button').forEach(t => t.setAttribute('aria-pressed', t === b));
+      break;
+    }
     case 'uni': Sala.acao({ tipo: 'uniforme', i: +b.dataset.i }); Som.clique(); break;
     case 'uni-ok': Sala.acao({ tipo: 'uniOk' }); Som.clique(); break;
     case 'entrar-jogo': { const j = Online.meuJogo(); if (j && !j.fim) { Online.partidaId = null; Online.verificarPartida(); } break; }
@@ -580,7 +733,7 @@ Online.el.addEventListener('change', e => {
   if (e.target.id === 'on-meu-nome') { const n = e.target.value.trim(); if (n) { Sala.salvarNome(n); Sala.acao({ tipo: 'nome', nome: n }); } }
   if (e.target.id === 'on-nome') Sala.salvarNome(e.target.value.trim());
 });
-Online.el.addEventListener('input', e => { if (e.target.id === 'on-cod') { const c = Sala.normalizarCodigo(e.target.value); e.target.value = c; Online.codigoDigitado = c; } });
+Online.el.addEventListener('input', e => { if (e.target.id === 'on-cod') { const c = Sala.normalizarCodigo(e.target.value); e.target.value = c; Online.codigoDigitado = c; const j = $id('on-entrar'); if (j) j.classList.toggle('is-off', c.length < ONLINE_CFG.TAM_CODIGO); } });
 Online.el.addEventListener('keydown', e => {
   if (e.key !== 'Enter') return;
   if (e.target.id === 'on-cod') Online.entrar();

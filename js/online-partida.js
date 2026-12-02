@@ -132,12 +132,12 @@ class PartidaBase {
 
 /* =============================== VOCÊ x BOT =============================== */
 class PartidaBot extends PartidaBase {
-  constructor(o) { super(o); this.disputa = null; this.fimDoLance = null; this.golNoLance = null; }
+  constructor(o) { super(o); this.disputa = null; this.fimDoLance = null; this.golNoLance = null; this.pausasRestam = PAUSAS; this.pausaAte = 0; this.intervaloAte = 0; this.tPausa = null; }
   comecar() {
     game.startOnlineMatch(this.us, this.op, this.esc, this);
     this.tPlacar = setInterval(() => { if (game.online === this && this.m && !this.m.over) this.reportarPlacar(); }, 2500);
   }
-  encerrar() { clearInterval(this.tPlacar); clearTimeout(this.tPen); }
+  encerrar() { clearInterval(this.tPlacar); clearTimeout(this.tPen); clearInterval(this.tPausa); }
   /** Fim dos 90' (ou 120'): mata-mata empatado vai para a prorrogação e depois para os pênaltis. */
   fimDoTempo() {
     const m = this.m;
@@ -161,13 +161,31 @@ class PartidaBot extends PartidaBase {
     game.feed(105, 'info', '', `Fim do 1º tempo da prorrogação: ${game.placarTxt()}.`); Som.apito('intervalo');
     m.after = () => { game.feed(106, 'info', '', 'Começa o 2º tempo da prorrogação!'); Som.apito('curto'); };
   }
-  intervalo() { this.abrirTatica(true); }
-  podeTatica(m) { return !this.disputa && !m.over && (m.phase === 'run' || m.phase === 'pause'); }
-  /** Contra o bot a tática pausa o relógio (como no campeonato offline). */
+  intervalo() { this.intervaloAte = performance.now() + INTERVALO_S * 1000; this.abrirTatica(true); }
+  /** Intervalo do 1º tempo: livre (não gasta pausa), mas com o mesmo limite de tempo da partida entre técnicos. */
+  noIntervalo(m) { return m.phase === 'pause' && m.minute === 45 && this.intervaloAte > performance.now(); }
+  /** Mesmas regras da partida contra outro técnico: PAUSAS tempos técnicos de PAUSA_S s por time (só com o relógio correndo) e intervalo livre com limite de tempo. */
+  podeTatica(m) { return !this.disputa && !m.over && (this.noIntervalo(m) || (m.phase === 'run' && this.pausasRestam > 0)); }
+  /** Contra o bot a tática também pausa o relógio, mas só durante o tempo técnico (o painel fecha sozinho quando o tempo acaba). */
   abrirTatica(intervalo) {
-    const m = this.m; if (!this.podeTatica(m)) return;
-    this.abrirPainel(`AO VIVO · ${String(Math.min(game.durMin(), m.minute)).padStart(2, '0')}' · ${intervalo ? 'INTERVALO' : 'RELÓGIO PAUSADO'}`, null);
-    if (intervalo) Painel.avisar(`INTERVALO · ${game.placarTxt()}. Ajuste o time e toque em "Voltar ao jogo" para o 2º tempo.`, 'ok'), Painel.render();
+    const m = this.m; if (!this.podeTatica(m) && !intervalo) return;
+    if (Painel.aberta() && Painel.ctx) return;
+    const iv = !!intervalo || this.noIntervalo(m), min = String(Math.min(game.durMin(), m.minute)).padStart(2, '0');
+    let ate;
+    if (iv) ate = this.intervaloAte;
+    else {
+      this.pausasRestam--; ate = performance.now() + PAUSA_S * 1000;
+      game.feed(m.minute, 'tat', '', `TEMPO TÉCNICO (${PAUSA_S} s). Pausas restantes: ${this.pausasRestam}.`);
+    }
+    this.pausaAte = ate; clearInterval(this.tPausa);
+    this.abrirPainel(`AO VIVO · ${min}' · ${iv ? 'INTERVALO' : 'TEMPO TÉCNICO'} · <b id="on-pausa-t" class="on-tt-timer">--</b> s`, () => clearInterval(this.tPausa));
+    const tic = () => {
+      const el = document.getElementById('on-pausa-t'), r = Math.max(0, Math.ceil((this.pausaAte - performance.now()) / 1000));
+      if (el) el.textContent = r;
+      if (r <= 0) { clearInterval(this.tPausa); if (Painel.aberta() && Painel.ctx) { Painel.avisar('Tempo esgotado: o jogo recomeça.', 'ok'); Painel.fechar(); } }
+    };
+    this.tPausa = setInterval(tic, 250); tic();
+    if (iv) Painel.avisar(`INTERVALO · ${game.placarTxt()}. Ajuste o time e toque em "Voltar ao jogo" para o 2º tempo (${INTERVALO_S} s).`, 'ok'), Painel.render();
   }
   taticaMudou() {}
   fimDaPartida() { this.encerrar(); this.reportarResultado(); }

@@ -1,5 +1,6 @@
 import { Tactics, Util } from './motor-campo.js';
-import { Aparencia } from './render-sprites.js';
+import { Aparencia, Cores } from './render-sprites.js';
+import { miniCamisa } from './camisa.js';
 import { Elenco, Liga, Central, Uniformes, Clubes } from './campeonato.js';
 import { game } from './main.js';
 import { Som } from './audio.js';
@@ -351,6 +352,24 @@ const cartoes = (p, vivo) => {
   return h ? `<span class="tt-cards">${h}</span>` : '';
 };
 
+/** Cor do número sobre a camisa (escura em camisa clara, clara em camisa escura). */
+const corNum = hex => { try { return Cores.lum(hex) > 0.55 ? '#0A0F0C' : '#F8FAFC'; } catch (_) { return '#0A0F0C'; } };
+const estiloNum = hex => { const c = corNum(hex), o = c === '#0A0F0C' ? '#F8FAFC' : '#0A0F0C'; return `color:${c};text-shadow:0 0 2px ${o},0 0 2px ${o},0 0 3px ${o}`; };
+/** Camisa do goleiro (amarela) ou do time, em pixel art, com as cores reais do clube. */
+const camisaDe = (L, gk, cls = '') => {
+  const v = gk ? { a: '#F59E0B', b: '#0A0F0C', pad: 'lisa', cal: '#0A0F0C' } : (L.vis || { a: '#F8FAFC', b: '#111827', pad: 'lisa', cal: '#111827' });
+  return miniCamisa(v).replace('class="pf-kit"', `class="pf-kit ${cls}"`);
+};
+const FAM_POS = { GOL: 'gol', ZAG: 'def', LD: 'lat', LE: 'lat', DEF: 'def', MEI: 'mei', ATA: 'ata' };
+const selo = p => `<em class="pf-pb pf-pb--${FAM_POS[Tatica.rotPos(p)] || 'mei'}">${Tatica.rotPos(p)}</em>`;
+const enBar = (e, cls = '') => `<span class="pf-en ${cls}" role="img" aria-label="Energia ${e}%"><i class="${e >= 70 ? 'hi' : e >= 40 ? 'mid' : 'lo'}" style="width:${e}%"></i></span>`;
+const enCls = e => e >= 70 ? 'en-hi' : e >= 40 ? 'en-mid' : 'en-lo';
+const ico = d => `<svg class="pf-ico" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const ICO_CAMISA = '<path d="M8 3 3 6 1 11l4 2 1-2v10h12V11l1 2 4-2-2-5-5-3c-1 2-7 2-8 0z"/>';
+const ICO_CAMPO = '<rect x="2" y="5" width="20" height="14"/><path d="M12 5v14M2 9h3v6H2M22 9h-3v6h3"/><circle cx="12" cy="12" r="2.5"/>';
+const ICO_BOLA = '<circle cx="12" cy="12" r="9.5"/><path d="m12 7.5 4 2.9-1.5 4.6h-5L8 10.4z"/><path d="M12 7.5V2.5M16 10.4l5-1.6M14.5 15l3 4M9.5 15l-3 4M8 10.4 3 8.8"/>';
+const ICO_APITO = '<circle cx="8" cy="14" r="5"/><path d="M11 9h11v5h-8M4 6 2 4M8 6V3"/>';
+
 const Painel = {
   el: $('tatica'), volta: 'central', sel: null, ver: null, msg: '', msgTipo: '',
   /**
@@ -371,18 +390,36 @@ const Painel = {
 
   /** volta: 'central' | 'kits' (pré-jogo) | 'jogo' (transmissão, relógio pausado) | 'online' (preparação do torneio online). */
   abrir(volta = 'central') {
+    this.ctrlAberto = false;                                  // Formação e postura começam recolhidas
     if (volta !== 'online') this.ctx = null;
     if (!this.ctx && (!Liga.S || !Liga.L.length)) return;
     if (volta === 'jogo' && !this.podeAbrirNoJogo()) return;
-    this.volta = volta; this.sel = null; this.ver = null; this.msg = ''; this.msgTipo = '';
+    this.volta = volta; this.sel = null; this.alvo = null; this.ver = null; this.msg = ''; this.msgTipo = '';
+    this.inicial = this.aoVivo() ? new Set([...this.L().slots.values()].map(p => p.nome)) : null;   // quem começou no campo: as substituições ao vivo só se efetivam ao fechar
     if (volta === 'central') Central.ocultar(); else if (volta === 'kits') Uniformes.ocultar();
     game.menuOpen = true; game.input.cancel();                      // menuOpen pausa o relógio da transmissão
     this.el.classList.add('show'); this.render(); this.el.scrollTop = 0;
   },
   /** Abre a tela para um time de fora do campeonato (modo online). */
   abrirOnline(ctx) { this.ctx = ctx; this.abrir('online'); },
+  /** Substituições feitas nesta abertura (ainda pendentes): jogadores em campo que não começaram nele. */
+  novos() { return this.inicial ? [...this.L().slots.values()].filter(p => !this.inicial.has(p.nome)).length : 0; },
+  /** Ao fechar: cada jogador que entrou/saiu vira uma substituição de verdade (contador, "já saiu" e narração). */
+  efetivarSubs() {
+    if (!this.inicial) return;
+    const L = this.L(), tj = game.tj, atuais = new Set([...L.slots.values()].map(p => p.nome));
+    const saem = [...this.inicial].filter(n => !atuais.has(n)).map(n => L.elenco.find(p => p.nome === n)).filter(Boolean);
+    const entram = [...atuais].filter(n => !this.inicial.has(n)).map(n => L.elenco.find(p => p.nome === n)).filter(Boolean);
+    this.inicial = null;
+    for (let i = 0; i < Math.min(saem.length, entram.length); i++) {
+      tj.subs++; tj.saiu.add(saem[i].nome);
+      game.aposMudancaTatica('sub', `SUBSTITUIÇÃO: Sai ${saem[i].nomeFalado}, entra ${entram[i].nomeFalado}.`);
+    }
+    this.salvar();
+  },
   fechar() {
-    this.el.classList.remove('show'); this.sel = null;
+    this.efetivarSubs();
+    this.el.classList.remove('show'); this.sel = null; this.alvo = null;
     if (this.volta === 'online') { const c = this.ctx; if (c) { this.salvar(); this.ctx = null; c.aoFechar(); } }   // solta o time online (a Central volta a ler a liga)
     else if (this.volta === 'central') Central.mostrar();
     else if (this.volta === 'kits') Uniformes.reabrir();
@@ -391,39 +428,63 @@ const Painel = {
   avisar(txt, tipo = '') { this.msg = txt; this.msgTipo = tipo; },
 
   /* ----- Ações ----- */
-  tocarTitular(k) {
-    const L = this.L(), p = L.slots.get(k), s = this.sel; if (!p) return;
-    this.ver = p.nome;                                                   // a ficha mostra o último jogador tocado
-    if (!s && p.expulso) { this.sel = { t: 'tit', k }; this.avisar(`${p.nomeFalado} foi expulso e deixou um buraco na vaga ${Tatica.slots(L.form).find(q => q.key === k).rot}. Toque em outro titular para ele cobrir essa vaga (o buraco passa para a posição dele).`, 'warn'); }
-    else if (!s) { this.sel = { t: 'tit', k }; this.avisar(`${p.nomeFalado} selecionado (${Tatica.slots(L.form).find(q => q.key === k).rot}). Toque em um reserva para trocar ou em outro titular para inverter as posições.`); }
-    else if (s.t === 'tit') { if (s.k === k) { this.sel = null; this.avisar(''); } else this.trocarTitulares(L.slots.get(s.k), p); }
-    else this.substituir(p, L.elenco.find(q => q.nome === s.n));
-    this.render();
+  /** Quem está em cada ponta da seleção: { t:'tit', k } | { t:'res', n } -> jogador. */
+  jog(x) { const L = this.L(); return !x ? null : x.t === 'tit' ? L.slots.get(x.k) : L.elenco.find(q => q.nome === x.n); },
+  /** Escolha de jogadores: 1º toque = ficha dele; 2º toque (outro jogador) = comparação na ficha, com botão para confirmar a troca. */
+  escolher(x) {
+    const A = this.sel, B = this.jog(x), nome = B && B.nome; this.ver = nome; this.msg = ''; this.msgTipo = '';
+    if (!A) { this.sel = x; this.alvo = null; return this.render(); }
+    const same = (u, v) => u.t === v.t && (u.t === 'tit' ? u.k === v.k : u.n === v.n);
+    if (same(A, x)) { this.sel = null; this.alvo = null; return this.render(); }                 // toque de novo no mesmo: solta
+    if (this.alvo && same(this.alvo, x)) { this.alvo = null; return this.render(); }             // toque no comparado: volta só para a ficha do primeiro
+    if (A.t === 'res' && x.t === 'res') { this.sel = x; this.alvo = null; return this.render(); }   // dois reservas não trocam entre si: passa a seleção
+    this.alvo = x; this.render();
   },
+  tocarTitular(k) { const p = this.L().slots.get(k); if (p) this.escolher({ t: 'tit', k }); },
   tocarReserva(n) {
-    const L = this.L(), r = L.elenco.find(q => q.nome === n), s = this.sel; if (!r || r.slotKey) return;
-    this.ver = r.nome;
-    if (r.suspenso) { this.erro(`${r.nomeFalado} está suspenso e não pode jogar esta partida.`); return this.render(); }
-    if (s && s.t === 'tit') this.substituir(L.slots.get(s.k), r);
-    else if (s && s.t === 'res' && s.n === n) { this.sel = null; this.avisar(''); }
-    else { this.sel = { t: 'res', n }; this.avisar(`${r.nomeFalado} selecionado. Agora toque no titular que vai sair.`); }
-    this.render();
+    const r = this.L().elenco.find(q => q.nome === n); if (!r || r.slotKey) return;
+    this.escolher({ t: 'res', n });
+  },
+  cancelarTroca() { this.alvo = null; this.sel = null; this.msg = ''; this.render(); },
+  /** Motivo pelo qual a troca selecionada não pode ser feita ('' = pode). */
+  checarTroca(A, B) {
+    const L = this.L(), vivo = this.aoVivo(), tj = game.tj;
+    const [a, b] = [this.jog(A), this.jog(B)]; if (!a || !b) return 'Seleção inválida.';
+    if (A.t === 'tit' && B.t === 'tit') {
+      if (a.expulso && b.expulso) return 'Os dois foram expulsos: não há quem cobrir a vaga.';
+      if ((a.expulso && b.vaga === 'GOL') || (b.expulso && a.vaga === 'GOL')) return 'O goleiro não pode sair do gol para cobrir a vaga do expulso.';
+      return '';
+    }
+    const sai = A.t === 'tit' ? a : b, entra = A.t === 'tit' ? b : a;
+    if (entra.suspenso) return `${entra.nomeFalado} está suspenso e não pode jogar esta partida.`;
+    if (vivo) {
+      if (this.expulso(sai)) return `${sai.nomeFalado} foi expulso: não pode ser substituído.`;
+      if (tj.saiu.has(entra.nome)) return `${entra.nomeFalado} já foi substituído nesta partida e não pode voltar.`;
+      if (this.inicial) {
+        const delta = (this.inicial.has(entra.nome) ? 0 : 1) - (this.inicial.has(sai.nome) ? 0 : 1);
+        if (tj.subs + this.novos() + delta > Tatica.MAX_SUBS) return `Limite de ${Tatica.MAX_SUBS} substituições (contando as que você já fez nesta tela). Desfaça uma para trocar outro jogador.`;
+      }
+    }
+    return '';
+  },
+  /** Botão "Confirmar": executa a troca que a ficha está comparando. */
+  confirmarTroca() {
+    const A = this.sel, B = this.alvo; if (!A || !B) return;
+    const erro = this.checarTroca(A, B); if (erro) { this.avisar(erro, 'err'); return this.render(); }
+    const [a, b] = [this.jog(A), this.jog(B)];
+    if (A.t === 'tit' && B.t === 'tit') this.trocarTitulares(a, b);
+    else this.substituir(A.t === 'tit' ? a : b, A.t === 'tit' ? b : a);
+    this.sel = null; this.alvo = null; this.ver = null; this.render();
   },
   erro(txt) { this.sel = null; this.avisar(txt, 'err'); },
   substituir(sai, entra) {
     if (!sai || !entra) return;
     const L = this.L(), vivo = this.aoVivo(), tj = game.tj;
-    if (entra.suspenso) return this.erro(`${entra.nomeFalado} está suspenso e não pode jogar esta partida.`);
-    if (vivo) {
-      if (this.expulso(sai)) return this.erro(`${sai.nomeFalado} foi expulso: não pode ser substituído.`);
-      if (tj.subs >= Tatica.MAX_SUBS) return this.erro(`Limite de ${Tatica.MAX_SUBS} substituições atingido nesta partida.`);
-      if (tj.saiu.has(entra.nome)) return this.erro(`${entra.nomeFalado} já foi substituído nesta partida e não pode voltar.`);
-    }
-    Tatica.substituir(L, sai, entra); this.sel = null;
-    if (vivo) { tj.subs++; tj.saiu.add(sai.nome); game.aposMudancaTatica('sub', `SUBSTITUIÇÃO: Sai ${sai.nomeFalado}, entra ${entra.nomeFalado}.`); }
-    this.salvar();
+    const erro = this.checarTroca({ t: 'tit', k: sai.slotKey }, { t: 'res', n: entra.nome }); if (erro) return this.erro(erro);
+    Tatica.substituir(L, sai, entra); this.sel = null; this.alvo = null;
+    this.salvar();                                                    // ao vivo: contador e narração só entram ao fechar (efetivarSubs); dá para desfazer até lá
     const imp = Tatica.rotuloImprov(entra);
-    this.avisar(`Sai ${sai.nomeFalado}, entra ${entra.nomeFalado}${imp ? ' — ' + imp.txt.toLowerCase() : ''}.` + (vivo ? ` Substituições: ${tj.subs}/${Tatica.MAX_SUBS}.` : ''), imp ? 'warn' : 'ok');
+    this.avisar(`Sai ${sai.nomeFalado}, entra ${entra.nomeFalado}${imp ? ' — ' + imp.txt.toLowerCase() : ''}.` + (vivo ? ` Substituições: ${tj.subs + this.novos()}/${Tatica.MAX_SUBS}. Valem ao fechar esta tela; toque no jogador que saiu para desfazer.` : ''), imp ? 'warn' : 'ok');
     Som.apito('curto');
   },
   /** Inverte dois titulares. Com um expulso, o outro passa a cobrir a vaga dele e o buraco muda de setor (o goleiro não sai do gol). */
@@ -477,74 +538,91 @@ const Painel = {
   render() {
     const L = this.L(), vivo = this.aoVivo(), m = game.match, tj = game.tj, R = Tatica.resumo(L), post = L.postura || 'equilibrada';
     const sel = this.sel, selP = sel && sel.t === 'tit' ? L.slots.get(sel.k) : null, selR = sel && sel.t === 'res' ? L.elenco.find(q => q.nome === sel.n) : null;
-    const eyebrow = vivo ? (this.ctx && this.ctx.eyebrow ? `${this.ctx.eyebrow} · SUBSTITUIÇÕES ${tj.subs}/${Tatica.MAX_SUBS}` : `AO VIVO · ${String(Math.min(90, m.minute)).padStart(2, '0')}' · SUBSTITUIÇÕES ${tj.subs}/${Tatica.MAX_SUBS}`)
+    const alv = this.alvo, alvoP = alv && alv.t === 'tit' ? L.slots.get(alv.k) : null, alvoR = alv && alv.t === 'res' ? L.elenco.find(q => q.nome === alv.n) : null;   // 2º jogador da comparação
+    const eyebrow = vivo ? (this.ctx && this.ctx.eyebrow ? `${this.ctx.eyebrow}` : `AO VIVO · ${String(Math.min(90, m.minute)).padStart(2, '0')}'`)
                          : this.ctx ? this.ctx.eyebrow : `PRÉ-JOGO · ${Liga.acabou ? 'CAMPEONATO ENCERRADO' : 'RODADA ' + (Liga.S.round + 1)}`;
-    const cardSlot = s => {
-      const p = L.slots.get(s.key), imp = Tatica.rotuloImprov(p), ex = vivo && this.expulso(p), en = Math.round(p.energia), pos = this.posCampo(s);
-      const fit = selR ? (Tatica.fator(selR, s.vaga, s.pos, s.ala3) === 1 ? ' fit' : '') : '';
-      const cls = 'tt-slot s-' + p.posicao + (imp ? (imp.grave ? ' grave' : ' imp') : '') + (selP === p ? ' on' : '') + (ex ? ' exp' : '') + fit;   // s-GOL/DEF/MEI/ATA: cor do setor
-      const ovr = imp ? Math.round(p.ovr * Tatica.improv(p)) : p.ovr;
-      return `<button type="button" class="${cls}" data-k="${esc(s.key)}" style="left:${pos.left}%;top:${pos.top}%" aria-pressed="${selP === p}"
-          aria-label="${esc(`${s.rot}: ${p.nome}, ${Tatica.rotPos(p)}, OVR ${ovr}, energia ${en}%${imp ? ', ' + imp.txt : ''}`)}">
-        <span class="tt-top"><span class="tt-vaga">${esc(s.rot)}</span>${cartoes(p, vivo)}<span class="tt-num">${p.num}</span></span>
-        <b class="tt-nm">${esc(p.rot)}</b>
-        <span class="tt-meta"><em class="tt-pos p-${p.posicao}">${Tatica.rotPos(p)}</em><span class="tt-ovr${imp ? ' down' : ''}" title="OVR ${p.ovr}">${ovr}</span><span class="tt-enp ${Tatica.estadoEnergia(en)}" title="Energia atual">${ex ? '—' : en + '<small>%</small>'}</span></span>
-        ${barra(en)}
-        ${ex ? '<span class="tt-imp">EXPULSO</span>' : imp ? `<span class="tt-imp">${imp.curto}</span>` : ''}
+    const rotFechar = vivo && this.volta === 'jogo' ? 'Voltar ao jogo' : (this.ctx && this.ctx.rotuloFechar) || 'Salvar escalação';
+    const M = (l, f) => l.length ? l.reduce((s, p) => s + f(p), 0) / l.length : 0, meio = M(Tatica.ativos(L.mei || []), p => Tatica.ovrEf(p));
+
+    /* ----- Campinho: 11 titulares com mini-camisa (data-k = vaga, mesmo gancho de antes) ----- */
+    const chip = s => {
+      const p = L.slots.get(s.key), imp = Tatica.rotuloImprov(p), ex = vivo && this.expulso(p), en = Math.round(p.energia), gk = s.pos === 'GK';
+      const c0 = this.posCampo(s), pos = { left: c0.left, top: gk ? 89 : 11 + (c0.top - 8) * (59 / 76) };   // abre o espaço entre as linhas para caber o card com nome, OVR e energia
+      const fit = selR && Tatica.fator(selR, s.vaga, s.pos, s.ala3) === 1;
+      const ovr = imp ? Math.round(p.ovr * Tatica.improv(p)) : p.ovr, noJogo = vivo && p.cj ? (p.cj.verm != null ? 'verm' : p.cj.am != null ? 'am' : '') : '';
+      const cls = 'pf-chip' + (selP === p ? ' is-sel' : '') + (alvoP === p ? ' is-alvo' : '') + (ex ? ' is-exp' : '') + (fit ? ' is-fit' : '') + (imp ? (imp.grave ? ' is-grave' : ' is-imp') : '');
+      const cartao = p.amarelos >= 2 ? '<i class="pf-flag pf-flag--card pend" title="Pendurado: 2 amarelos acumulados"></i>' : noJogo ? `<i class="pf-flag pf-flag--card ${noJogo === 'verm' ? 'verm' : 'pend'}" title="Cartão nesta partida"></i>` : '';
+      return `<button type="button" class="${cls}" data-k="${esc(s.key)}" style="left:${pos.left}%;top:${pos.top}%" aria-pressed="${selP === p || alvoP === p}"
+          aria-label="${esc(`${s.rot}: ${p.nome}, ${Tatica.rotPos(p)}, OVR ${ovr}, energia ${en}%${imp ? ', ' + imp.txt : ''}${p.amarelos >= 2 ? ', pendurado' : ''}`)}">
+        <span class="pf-chip__kit">${camisaDe(L, gk)}<b class="pf-chip__num" style="${estiloNum(gk ? '#F59E0B' : L.vis.a)}">${p.num}</b>${ex ? '<i class="pf-flag pf-flag--exp">EXP</i>' : imp ? '<i class="pf-flag pf-flag--imp" title="Improvisado">!</i>' : ''}${cartao}</span>
+        <span class="pf-chip__name">${esc(p.rot)}</span>
+        <span class="pf-chip__row">${selo(p)}<b class="${imp ? 'is-down' : ''}" title="OVR ${p.ovr}">${ovr}</b></span>${enBar(en)}
       </button>`;
     };
+
+    /* ----- Banco de reservas (data-n = nome, mesmo gancho de antes) ----- */
     const res = L.elenco.filter(p => !p.slotKey).sort((a, b) => ORDEM_DET.indexOf(Tatica.rotPos(a)) - ORDEM_DET.indexOf(Tatica.rotPos(b)) || b.ovr - a.ovr);
     const linhaRes = p => {
       const saiu = vivo && tj.saiu.has(p.nome), en = Math.round(p.energia), bloq = saiu || p.suspenso;
-      const fit = selP && !bloq ? (Tatica.fator(p, selP.vaga, selP.slotPos, selP.slotAla3) === 1 ? ' fit' : ' nofit') : '';
-      return `<button type="button" class="tt-r s-${p.posicao}${selR === p ? ' on' : ''}${bloq ? ' saiu' : ''}${fit}" data-n="${esc(p.nome)}" ${bloq ? 'disabled' : ''}>
-        <em class="tt-pos p-${p.posicao}">${Tatica.rotPos(p)}</em><span class="tt-rn"><b>${esc(p.nome)}</b>${cartoes(p, vivo)}</span><span class="c-ovr">${p.ovr}</span>
-        <span class="c-en">${barra(en)}<small>${en}%</small></span>${p.suspenso ? '<span class="tag susp">SUSPENSO · cumpre esta rodada</span>' : saiu ? '<span class="tag">JÁ SAIU</span>' : ''}</button>`;
+      const fit = selP && !bloq ? (Tatica.fator(p, selP.vaga, selP.slotPos, selP.slotAla3) === 1 ? ' is-fit' : ' is-nofit') : '';
+      const cj = [p.amarelos >= 2 ? '<i title="Pendurado: 2 amarelos acumulados"></i>' : ''].join('');
+      return `<li><button type="button" class="pf-bench__row${selR === p ? ' is-sel' : ''}${alvoR === p ? ' is-alvo' : ''}${bloq ? ' is-out' : ''}${fit}" data-n="${esc(p.nome)}" ${bloq ? 'disabled' : ''}>
+        ${selo(p)}<span class="pf-bench__name">${esc(p.nome)}${cj ? `<span class="pf-bench__cards">${cj}</span>` : ''}${p.suspenso ? '<small>SUSPENSO · cumpre esta rodada</small>' : saiu ? '<small>JÁ SAIU</small>' : ''}</span>
+        <span class="pf-bench__ovr">${p.ovr}</span>${enBar(en)}<em class="pf-bench__pct ${enCls(en)}">${en}%</em>
+        <span class="pf-swap">${selR === p ? 'Marcado' : alvoR === p ? 'Comparando' : selP && !bloq ? 'Comparar' : 'Ver'}</span></button></li>`;
     };
-    const seg = (a, itens, atual) => itens.map(([v, txt]) => `<button type="button" data-a="${a}" data-v="${v}" class="${v === atual ? 'on' : ''}" aria-pressed="${v === atual}">${txt}</button>`).join('');
+
+    const btnSeg = (a, itens, atual, cls = '') => `<div class="pf-seg ${cls}" role="group">${itens.map(([v, txt]) => `<button type="button" class="pf-seg__btn" data-a="${a}" data-v="${v}" aria-pressed="${v === atual}">${txt}</button>`).join('')}</div>`;
     const dica = vivo
-      ? `Substituições: <b>${tj.subs} de ${Tatica.MAX_SUBS}</b>. Toque no titular que sai e depois no reserva que entra. Inverter dois titulares, trocar a formação ou a postura não conta como substituição.`
-      : 'Toque em um titular e depois em um reserva para trocar, ou em dois titulares para inverter as posições. Antes do jogo as trocas são livres.';
+      ? `Substituições: <b>${tj.subs + this.novos()} de ${Tatica.MAX_SUBS}</b>. Toque em um jogador para ver a ficha e em outro para comparar; confirme na ficha. As substituições só valem ao fechar esta tela e dá para desfazê-las até lá. Inverter titulares, trocar a formação ou a postura não conta como substituição.`
+      : 'Toque em um jogador para ver a ficha e em outro para comparar; confirme a troca na ficha. Antes do jogo as trocas são livres.';
     const msg = this.msg || dica;
-    this.el.innerHTML = `<div class="lg-wrap tt-wrap">
-      <header class="lg-head">
-        <div class="lg-id"><i class="strip2" style="--a:${L.vis.a};--b:${L.vis.b}"></i><div><span class="lg-eyebrow">${eyebrow}</span><b class="lg-club">Tática &amp; Elenco</b></div></div>
-        <div class="lg-actions">${vivo ? '' : '<button type="button" class="btn alt sm" data-a="auto">Escalação automática</button>'}
-          <button type="button" class="btn lg-play" data-a="fechar">${vivo && this.volta === 'jogo' ? 'Voltar ao jogo' : (this.ctx && this.ctx.rotuloFechar) || 'Pronto'}</button></div>
-      </header>
-      <div class="tt-ctl">
-        <section class="lg-card"><h3>Formação</h3><div class="lg-pad"><div class="seg tt-seg tt-forms" role="group" aria-label="Formação">${seg('form', Tatica.FORMACOES.map(f => [f, f]), L.form)}</div>
-          <p class="tt-d">${Tatica.DESC_FORM[L.form]}</p></div></section>
-        <section class="lg-card"><h3>Postura</h3><div class="lg-pad"><div class="seg tt-seg" role="group" aria-label="Postura">${seg('post', Object.entries(Tatica.POSTURAS).map(([k, v]) => [k, v.nome]), post)}</div>
-          <p class="tt-d">${Tatica.POSTURAS[post].desc}</p></div></section>
+    const nSubs = vivo ? tj.subs + this.novos() : 0, subs = vivo ? `<span class="pf-subs${nSubs >= Tatica.MAX_SUBS ? ' is-full' : ''}" id="t-subs">Subs: <b>${nSubs}/${Tatica.MAX_SUBS}</b></span>` : '';
+    this.el.innerHTML = `<main class="pf-tact">
+      <div class="pf-tacttop"><button class="pf-foot__btn pf-back" id="t-back" type="button" data-a="fechar">‹ ${vivo && this.volta === 'jogo' ? 'Voltar ao jogo' : 'Voltar'}</button>
+        <button class="pf-btn pf-btn--green" id="t-save" type="button" data-a="fechar">${esc(rotFechar)}</button></div>
+      <div class="pf-tactgrid">
+        <div class="pf-a-title"><section class="pf-panel pf-tbar" aria-labelledby="h-tact">
+          <header class="pf-panel__head pf-panel__head--gold"><h2 id="h-tact">${ico(ICO_CAMISA)}Tática &amp; Elenco</h2>
+            <div class="pf-badges"><span class="pf-fbadge" id="t-form">${esc(L.form)}</span>${subs}</div></header>
+          <div class="pf-tctx">${eyebrow}</div>
+          <div class="pf-tstats">
+            <div class="pf-tcell pf-tcell--ovr"><span>OVR efetivo</span><b id="t-ovr">${L.ovr.toFixed(1)}</b></div>
+            <div class="pf-tcell pf-tcell--ice"><span>Ataque</span><b id="t-ata">${Math.round(L.ataque)}</b></div>
+            <div class="pf-tcell pf-tcell--ice"><span>Meio</span><b id="t-mei">${Math.round(meio)}</b></div>
+            <div class="pf-tcell pf-tcell--ice"><span>Defesa</span><b id="t-def">${Math.round(L.defesa)}</b></div>
+            <div class="pf-tcell pf-tcell--en${R.criticos ? ' is-alert' : ''}"><span>Energia média</span><b id="t-en">${R.energia}%</b></div>
+            <div class="pf-tcell pf-tcell--imp${R.improv ? ' is-alert' : ''}" id="t-impcell"><span>Improvisados</span><b id="t-imp">${R.improv}</b></div>
+          </div></section></div>
+        <div class="pf-a-ctrl"><section class="pf-panel pf-ctrl${this.ctrlAberto ? ' is-open' : ''}" aria-label="Formação e postura">
+          <button type="button" class="pf-ctrl__tg" data-a="ctrl" aria-expanded="${!!this.ctrlAberto}" aria-controls="t-ctrl-body">
+            <span class="pf-ctrl__tt">${ico(ICO_CAMPO)}Formação<span class="pf-ctrl__e"> e postura</span></span>
+            <span class="pf-ctrl__cur"><b>${esc(L.form)}</b> · ${esc(Tatica.POSTURAS[post].nome)}</span><i class="pf-ctrl__chev" aria-hidden="true"></i></button>
+          <div class="pf-ctrl__body" id="t-ctrl-body"${this.ctrlAberto ? '' : ' hidden'}>
+            <div><h3>${ico(ICO_CAMPO)}Formação</h3>${btnSeg('form', Tatica.FORMACOES.map(f => [f, f]), L.form, 'pf-seg--forms')}<p class="pf-ctrl__d">${Tatica.DESC_FORM[L.form]}</p></div>
+            <div><h3>${ico(ICO_APITO)}Postura em campo</h3>${btnSeg('post', Object.entries(Tatica.POSTURAS).map(([k, v]) => [k, v.nome]), post, 'pf-seg--3')}<p class="pf-ctrl__d">${Tatica.POSTURAS[post].desc}</p>
+              ${vivo ? '' : '<button type="button" class="pf-btn-alt pf-ctrl__auto" data-a="auto" style="margin-top:12px">Escalação automática</button>'}</div>
+            <p class="pf-ctrl__dica">${dica}</p>
+          </div>
+          ${this.msg ? `<p class="pf-tmsg ${this.msgTipo}" role="status">${esc(msg)}</p>` : ''}
+        </section></div>
+        <div class="pf-a-pitch"><section class="pf-panel" aria-labelledby="h-fld">
+          <header class="pf-panel__head pf-panel__head--green"><h2 id="h-fld">${ico(ICO_BOLA)}Titulares</h2><span class="pf-panel__tag">${esc(L.form)} · gol embaixo</span></header>
+          <div class="pf-fp" id="t-fp"><svg class="pf-fp__lines" viewBox="0 0 100 148" preserveAspectRatio="none" aria-hidden="true"><rect x="3" y="3" width="94" height="142"/><path d="M3 74h94"/><circle cx="50" cy="74" r="11"/>
+            <path d="M28 3v18h44V3M28 145v-18h44v18M39 3v8h22V3M39 145v-8h22v8"/><path d="M41 25a10 6 0 0 0 18 0M41 123a10 6 0 0 1 18 0"/></svg>
+            <div id="t-chips">${Tatica.slots(L.form).map(chip).join('')}</div></div></section></div>
+        <div class="pf-a-sheet"><section class="pf-panel pf-sheet" aria-labelledby="h-sheet">${this.ficha(L, vivo)}</section></div>
+        <div class="pf-a-bench"><section class="pf-panel" aria-labelledby="h-bench">
+          <header class="pf-panel__head pf-panel__head--ink"><h2 id="h-bench">${ico(ICO_APITO)}Banco de reservas</h2><span class="pf-panel__tag" id="t-benchcount">${res.length}</span></header>
+          <ol class="pf-bench" id="t-bench">${res.map(linhaRes).join('')}</ol></section></div>
       </div>
-      <div class="tt-sum">
-        <div><b>${Math.round(L.ataque)}</b><span>ATAQUE</span></div><div><b>${Math.round(L.defesa)}</b><span>DEFESA</span></div>
-        <div><b>${L.ovr.toFixed(1)}</b><span>OVR EFETIVO</span></div>
-        <div class="${R.criticos ? 'bad' : R.cansados ? 'warn' : ''}"><b>${R.energia}%</b><span>ENERGIA MÉDIA</span></div>
-        <div class="${R.improv ? 'bad' : ''}"><b>${R.improv}</b><span>IMPROVISADOS</span></div>
-        ${vivo ? `<div class="${tj.subs >= Tatica.MAX_SUBS ? 'bad' : ''}"><b>${tj.subs}/${Tatica.MAX_SUBS}</b><span>SUBSTITUIÇÕES</span></div>` : ''}
-      </div>
-      <p class="tt-msg ${this.msg ? this.msgTipo : ''}" role="status">${this.msg ? esc(msg) : msg}</p>
-      ${this.ficha(L, vivo)}
-      <div class="tt-grid">
-        <section class="lg-card"><h3>Titulares <small>${L.form} · seu gol embaixo</small></h3>
-          <div class="tt-campo"><i class="tt-l meio"></i><i class="tt-l circ"></i><i class="tt-l ponto"></i><i class="tt-l area-a"></i><i class="tt-l area-d"></i><i class="tt-l peq-a"></i><i class="tt-l peq-d"></i><i class="tt-l lua-a"></i><i class="tt-l lua-d"></i>${Tatica.slots(L.form).map(cardSlot).join('')}</div></section>
-        <section class="lg-card"><h3>Reservas <small>${res.length} disponíveis</small></h3>
-          <div class="tt-res"><div class="tt-rh"><span>POS</span><span>NOME</span><span>OVR</span><span>ENERGIA</span></div>${res.map(linhaRes).join('')}</div></section>
-      </div>
-      <div class="tt-foot">
-        <div class="tt-regras">
-          <div class="tt-rg rg-imp"><h5>Improvisação</h5><p>−20% em setor vizinho (DEF↔MEI, MEI↔ATA), −30% entre defesa e ataque, goleiro improvisado −55%.
-            Na defesa: lateral do outro lado −10%, lateral de zagueiro (ou o contrário) −15%; lateral na ala do seu lado −5%.</p></div>
-          <div class="tt-rg rg-en"><h5>Energia</h5><p><span class="tt-en-leg"><span><i class="ok"></i>60% ou mais</span><span><i class="baixa"></i>abaixo de 60%</span><span><i class="crit"></i>abaixo de 35%</span></span>
-            Abaixo de 60% o jogador perde velocidade, drible, marcação e reflexo; abaixo de 35% fica crítico. Fôlego alto cansa mais devagar.</p></div>
-          <div class="tt-rg rg-cart"><h5>Cartões</h5><p><i class="pend"></i> pendurado (2 amarelos acumulados: o 3º suspende) · <span class="cj"><i class="cj-c am"></i>34'</span> cartão nesta partida.
-            2 amarelos no mesmo jogo = expulsão. Expulso não pode ser substituído e cumpre suspensão na rodada seguinte.</p></div>
-          <div class="tt-rg rg-sub"><h5>Substituições</h5><p>Até ${Tatica.MAX_SUBS} por partida, com o relógio pausado. Trocar formação, postura ou inverter titulares não conta. Expulso deixa um buraco: mova-o trocando de posição com outro titular.</p></div>
-        </div>
-        <button type="button" class="btn lg-play" data-a="fechar">${vivo && this.volta === 'jogo' ? 'Voltar ao jogo' : (this.ctx && this.ctx.rotuloFechar) || 'Pronto'}</button></div>
-    </div>`;
+      <details class="pf-rules"><summary>Regras de improviso, energia e cartões</summary>
+        <h5>Improvisação</h5><p>−20% em setor vizinho (DEF↔MEI, MEI↔ATA), −30% entre defesa e ataque, goleiro improvisado −55%. Na defesa: lateral do outro lado −10%, lateral de zagueiro (ou o contrário) −15%; lateral na ala do seu lado −5%.</p>
+        <h5>Energia</h5><p>Abaixo de 60% o jogador perde velocidade, drible, marcação e reflexo; abaixo de 35% fica crítico. Fôlego alto cansa mais devagar.</p>
+        <h5>Cartões</h5><p>Cartão amarelo no canto da camisa = pendurado (2 amarelos acumulados: o 3º suspende). 2 amarelos no mesmo jogo = expulsão. Expulso não pode ser substituído e cumpre suspensão na rodada seguinte.</p>
+        <h5>Substituições</h5><p>Até ${Tatica.MAX_SUBS} por partida, com o relógio pausado. Trocar formação, postura ou inverter titulares não conta. Expulso deixa um buraco: mova-o trocando de posição com outro titular.</p>
+      </details>
+    </main>`;
   },
 
   /**
@@ -553,30 +631,73 @@ const Painel = {
    * Em campo, o valor efetivo (improviso + cansaço) aparece ao lado quando for menor que o do jogador inteiro.
    */
   ficha(L, vivo) {
+    if (this.sel && this.alvo) return this.comparar(L, vivo);
+    const cab = `<header class="pf-panel__head pf-panel__head--ice"><h2 id="h-sheet">${ico(ICO_CAMISA)}Ficha do jogador</h2>`;
     const p = this.ver ? L.elenco.find(q => q.nome === this.ver) : null;
-    if (!p) return `<section class="lg-card tt-ficha vazia" aria-live="polite"><h3>Ficha do jogador</h3>
-      <p class="tt-fi-dica">Toque em um jogador (titular ou reserva) para ver os atributos dele.</p></section>`;
+    if (!p) return `${cab}</header><p class="pf-sheet__empty" aria-live="polite">Toque em um jogador (titular ou reserva) para ver os atributos dele.</p>`;
     const nasc = p.nascimento ? new Date(p.nascimento + 'T12:00:00') : null, hoje = new Date();
     const idade = nasc && !isNaN(nasc) ? hoje.getFullYear() - nasc.getFullYear() - (hoje < new Date(hoje.getFullYear(), nasc.getMonth(), nasc.getDate()) ? 1 : 0) : null;
-    const emCampo = !!p.slotKey, imp = emCampo ? Tatica.rotuloImprov(p) : null;
-    const ovrEf = emCampo ? Math.round(Tatica.ovrEf(p)) : p.ovr;
+    const emCampo = !!p.slotKey, imp = emCampo ? Tatica.rotuloImprov(p) : null, en = Math.round(p.energia);
+    const ovrEf = emCampo ? Math.round(Tatica.ovrEf(p)) : p.ovr, gk = emCampo ? p.slotPos === 'GK' : p.posicao === 'GOL';
     const nivel = v => v >= 80 ? 'a' : v >= 70 ? 'b' : v >= 60 ? 'c' : 'd';
     const linha = ([k, rot]) => {
       const v = Number.isFinite(p[k]) ? Math.round(p[k]) : 0;
       const ef = emCampo && k !== 'folego' ? Math.round(Tatica.ef(p, k)) : v;
-      return `<div class="tt-fa"><span>${rot}</span><span class="tt-fb ${nivel(v)}"><i style="width:${Util.clamp(v, 0, 99)}%"></i></span>
-        <b>${v}</b>${ef < v ? `<small title="Valor em campo agora (improviso e cansaço)">${ef}</small>` : '<small></small>'}</div>`;
+      return `<div class="pf-attr"><span>${rot}</span><span class="pf-attr__bar"><i class="${nivel(v)}" style="width:${Util.clamp(v, 0, 99)}%"></i></span><b>${v}${ef < v ? `<small title="Valor em campo agora (improviso e cansaço)">${ef}</small>` : ''}</b></div>`;
     };
     const onde = emCampo ? `Titular · ${Tatica.slots(L.form).find(s => s.key === p.slotKey).rot}` : 'Reserva';
-    return `<section class="lg-card tt-ficha" aria-live="polite"><h3>Ficha do jogador <small>${esc(onde)}</small>
-        <button type="button" class="tt-fi-x" data-a="ficha-x" aria-label="Fechar ficha">×</button></h3>
-      <div class="tt-fi">
-        <div class="tt-fi-id"><em class="tt-pos p-${p.posicao}">${Tatica.rotPos(p)}</em><b>${esc(p.nome)}</b>
-          <span>${idade != null ? idade + ' anos · ' : ''}energia ${Math.round(p.energia)}%${p.suspenso ? ' · <span class="tt-susp">suspenso</span>' : ''}</span>
-          ${imp ? `<span class="tt-fi-imp">${esc(imp.txt)}</span>` : ''}</div>
-        <div class="tt-fi-ovr"><b>${p.ovr}</b><span>OVR</span>${emCampo && ovrEf < p.ovr ? `<small title="OVR em campo agora (improviso e cansaço)">em campo ${ovrEf}</small>` : ''}</div>
-        <div class="tt-fi-at">${FICHA_ATTR.map(linha).join('')}</div>
-      </div></section>`;
+    const tags = (imp ? `<span class="pf-tag pf-tag--imp">! ${esc(imp.txt)}</span>` : '') + (p.amarelos >= 2 ? '<span class="pf-tag pf-tag--card"><i></i>Pendurado</span>' : '') + (p.suspenso ? '<span class="pf-tag pf-tag--imp">Suspenso</span>' : '');
+    return `${cab}<button type="button" class="pf-sheet__x" data-a="ficha-x" aria-label="Fechar ficha">×</button></header>
+      <div class="pf-sheet__body" aria-live="polite">
+        <div class="pf-sheet__top">
+          <div class="pf-sheet__kit">${camisaDe(L, gk)}<b style="${estiloNum(gk ? '#F59E0B' : L.vis.a)}">${p.num != null ? p.num : ''}</b></div>
+          <div><h3 class="pf-sheet__name">${esc(p.nome)}</h3><div class="pf-sheet__meta">${selo(p)}<span class="pf-sheet__role">${esc(onde)}${idade != null ? ' · <b>' + idade + ' anos</b>' : ''}</span></div></div>
+          <div class="pf-ovrbox"><span>OVR</span><b>${p.ovr}</b>${emCampo && ovrEf < p.ovr ? `<small title="OVR em campo agora (improviso e cansaço)">em campo ${ovrEf}</small>` : ''}</div>
+        </div>
+        <div class="pf-sheet__en"><span>Energia</span>${enBar(en, 'pf-en--lg')}<b class="${enCls(en)}">${en}%</b></div>
+        ${tags ? `<div class="pf-sheet__tags">${tags}</div>` : ''}
+        <div class="pf-attrs">${FICHA_ATTR.map(linha).join('')}</div>
+      </div>`;
+  },
+
+  /** Ficha em modo COMPARAÇÃO: os dois jogadores lado a lado, com o efeito da troca e o botão de confirmar. */
+  comparar(L, vivo) {
+    const A = this.sel, B = this.alvo, a = this.jog(A), b = this.jog(B);
+    const cab = `<header class="pf-panel__head pf-panel__head--ice"><h2 id="h-sheet">${ico(ICO_CAMISA)}Comparar jogadores</h2></header>`;
+    if (!a || !b) return `${cab}<p class="pf-sheet__empty">Seleção inválida.</p>`;
+    const tt = A.t === 'tit' && B.t === 'tit', erro = this.checarTroca(A, B);
+    const sai = tt ? a : (A.t === 'tit' ? a : b), entra = tt ? b : (A.t === 'tit' ? b : a);
+    const emCampo = p => !!p.slotKey, gk = p => (emCampo(p) ? p.slotPos === 'GK' : p.posicao === 'GOL');
+    const en = p => Math.round(p.energia);
+    // OVR do jogador na vaga do outro (improviso pesa): mostra o efeito real da troca
+    const naVaga = (p, v) => Math.round(p.ovr * Tatica.fator(p, v.vaga, v.slotPos, v.slotAla3));
+    const cartao = p => `<div class="pf-cmp__p"><div class="pf-sheet__kit">${camisaDe(L, gk(p))}<b style="${estiloNum(gk(p) ? '#F59E0B' : L.vis.a)}">${p.num != null ? p.num : ''}</b></div>
+      <h3 class="pf-sheet__name">${esc(p.nomeFalado || p.nome)}</h3><div class="pf-sheet__meta">${selo(p)}<span class="pf-sheet__role">${emCampo(p) ? 'Titular' : 'Reserva'}</span></div>
+      <div class="pf-ovrbox"><span>OVR</span><b>${p.ovr}</b></div></div>`;
+    const linha = (rot, va, vb, fmt = v => v) => `<div class="pf-cmprow"><b class="${va > vb ? 'win' : va < vb ? 'lose' : ''}">${fmt(va)}</b><span>${rot}</span><b class="${vb > va ? 'win' : vb < va ? 'lose' : ''}">${fmt(vb)}</b></div>`;
+    const num = (p, k) => Number.isFinite(p[k]) ? Math.round(p[k]) : 0;
+    const efA = naVaga(a, b), efB = naVaga(b, a);
+    const efeito = tt
+      ? `<p class="pf-cmp__fx"><b>${esc(a.nomeFalado)}</b> vai para a vaga de ${esc(b.nomeFalado)} (OVR em campo <b>${efA}</b>) e <b>${esc(b.nomeFalado)}</b> para a de ${esc(a.nomeFalado)} (<b>${efB}</b>).</p>`
+      : `<p class="pf-cmp__fx"><b>${esc(entra.nomeFalado)}</b> entra no lugar de <b>${esc(sai.nomeFalado)}</b>: OVR em campo <b>${naVaga(entra, sai)}</b> (${sai.ovr} do titular).</p>`;
+    const rotOk = tt ? 'Confirmar troca de posições' : 'Confirmar substituição';
+    return `${cab}<div class="pf-sheet__body pf-cmp" aria-live="polite">
+      <div class="pf-cmp__top">${cartao(a)}<span class="pf-cmp__vs">VS</span>${cartao(b)}</div>
+      <div class="pf-cmprows">${linha('Energia', en(a), en(b), v => v + '%')}${FICHA_ATTR.map(([k, r]) => linha(r, num(a, k), num(b, k))).join('')}</div>
+      ${efeito}
+      ${erro ? `<p class="pf-tmsg err" role="alert">${esc(erro)}</p>` : ''}
+      <div class="pf-cmp__btns"><button type="button" class="pf-btn pf-btn--green" data-a="conf"${erro ? ' disabled' : ''}>${rotOk}</button>
+        <button type="button" class="pf-btn-alt" data-a="cancel">Cancelar</button></div></div>`;
+  },
+
+  /** Linha de alertas do time para o Gerenciamento do time (Central): improvisados, cansados, suspensos e pendurados. */
+  alertas() {
+    const L = this.L(), R = Tatica.resumo(L), nomes = l => l.map(p => esc(p.nomeFalado)).join(', ');
+    const susp = L.elenco.filter(p => p.suspenso), pend = L.elenco.filter(p => p.amarelos >= 2 && !p.suspenso);
+    const itens = [R.improv ? `<b>${R.improv}</b> titular${R.improv > 1 ? 'es' : ''} fora de posição` : '', R.cansados ? `<b>${R.cansados}</b> titular${R.cansados > 1 ? 'es' : ''} abaixo de 60% de energia` : '',
+                   susp.length ? `Suspenso${susp.length > 1 ? 's' : ''}: <b>${nomes(susp)}</b>` : '', pend.length ? `Pendurado${pend.length > 1 ? 's' : ''}: <b>${nomes(pend)}</b>` : '',
+                   ...(Liga.avisoSusp || []).map(t => `${esc(t.entra.nomeFalado)} entra no lugar de ${esc(t.sai.nomeFalado)}`)].filter(Boolean);
+    return itens.length ? itens.join(' · ') : `Energia média <b>${R.energia}%</b> · titulares descansados e todos na posição de origem.`;
   },
 
   /** Card resumido da Central do Campeonato. */
@@ -603,6 +724,9 @@ Painel.el.addEventListener('click', e => {
   if (b.dataset.n) return Painel.tocarReserva(b.dataset.n);
   switch (b.dataset.a) {
     case 'fechar': Painel.fechar(); break;
+    case 'conf': Painel.confirmarTroca(); break;
+    case 'cancel': Painel.cancelarTroca(); break;
+    case 'ctrl': Painel.ctrlAberto = !Painel.ctrlAberto; Painel.render(); break;                // recolhe/expande Formação e Postura (só apresentação)
     case 'form': Painel.formacao(b.dataset.v); Painel.render(); break;
     case 'post': Painel.postura(b.dataset.v); Painel.render(); break;
     case 'auto': Painel.automatica(); Painel.render(); break;
