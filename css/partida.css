@@ -144,6 +144,7 @@
 /* Fim de jogo (mesmo tema) */
 #end{background:rgba(5,12,8,.86)}
 #end .card{background:var(--board-green);color:var(--chalk);border:var(--stroke-firm) solid var(--out);border-top:8px solid var(--gold);border-radius:var(--radius-lg);box-shadow:var(--shadow-card)}
+#end .res,#end .sumrow b{color:var(--chalk)}   /* placar e números do resumo: --azul aqui é o contorno escuro (--out) e sumia no fundo verde */
 
 /* ===================== 3) LANCE JOGÁVEL: HUD DISCRETO SOBRE O CAMPO ===================== */
 /* Sem a barra branca de largura total: o gramado ocupa a tela inteira; só um mini-placar e botões flutuantes semitransparentes. */

@@ -68,18 +68,31 @@ const CFG = {
   CAM_PAD: 36,
 
   FIXED_DT: 1 / 120,
+  // RITMO: fator de tempo da simulação, FIXO para todos os modos (bola, jogadores, IA e goleiro andam juntos, sem mudar o
+  // equilíbrio entre eles). 1 = ritmo original (frenético). Os tempos de interface (mira, 1º toque, câmera de contato)
+  // seguem em tempo real, então sobra mais tempo para pensar.
+  RITMO: 0.8,
+  // ACEL: rapidez com que cada boneco chega à velocidade desejada (por segundo, em tempo de simulação). Mais baixo = mais
+  // inércia (arrancada e mudança de direção legíveis). Antes: atacante 7, zaga 8, recomposição 6.
+  ACEL: { ATK: 4.5, DEF: 5.5, RECOMP: 4 },
   SLOWMO: 0.16,
   STRIKE_TIME: 1.8,
   STRIKE_TIME_PARADA: 4,     // s para escolher o ponto de contato em bola parada (falta, escanteio, pênalti): sem pressão de desarme
   STRIKE_SLOWMO: 0.1,
   AIM_TIME: 2.5,
+  // MIRA COM TEMPO PARADO: ao puxar o estilingue, o jogo fica 100% congelado por AIM_FREEZE s (tempo real) só para mirar;
+  // depois entra a câmera lenta (SLOWMO) e só então o relógio da mira (AIM_TIME / AIM_TIME_PARADA) começa a contar.
+  // Contra abuso (soltar e puxar de novo para congelar para sempre): uma mira nova só ganha o congelamento cheio depois de
+  // AIM_FREEZE_RECARGA s de jogo rodando ou de um novo domínio de bola; antes disso, herda o que sobrou da mira anterior.
+  AIM_FREEZE: 2,
+  AIM_FREEZE_RECARGA: 1,
   AIM_TIME_PARADA: 6,
   // RECOMPOSIÇÃO: adversário que estava fora do lance entra pela parte de baixo da tela e corre para pressionar o portador
   RECOMP: { DEPOIS: 8,         // s de lance (bola rolando, após o 1º toque) até o 1º jogador voltar
             RECUADO: 4,        // ... ou só 4 s se a bola fica recuada (antes do meio de campo, LINHA)
             LINHA: 52.5 * 16,  // px do mundo a partir do gol: o meio de campo (52,5 m); daí para trás conta como "bola recuada"
             SEGUNDO: 6,        // s depois do 1º para vir o 2º (máximo 2 por lance)
-            VEL_MIN: 6.0, VEL_MAX: 7.6 },   // m/s (pela Marcação do adversário): quem dispara para o gol escapa, quem toca para trás é alcançado        // s para mirar em bola parada antes de a bola escapar (na bola rolando continua AIM_TIME)
+            VEL_MIN: 5.9, VEL_MAX: 7.5 },   // m/s (pela Marcação do adversário; original 6,0 -> 7,6): quem dispara para o gol escapa, quem toca para trás é alcançado        // s para mirar em bola parada antes de a bola escapar (na bola rolando continua AIM_TIME)
   DECIDE_TIME: 1.6,
 
   AIM_MARGIN: 175,            // px do mundo entre a bola e a borda da tela (espaço para puxar o estilingue; MAX_PULL = 150)
@@ -130,7 +143,7 @@ const AI = {
     HOME_Y: 16.5 * M + 1 * M,
     HOME_DX: 8 * M,
     TRIGGER: 20 * M,
-    SPEED_MIN: 4.0, SPEED_MAX: 7.6,       // m/s do marcador (Marcação 1 -> 99); antes 3,4 -> 7,2: o atacante rápido corria mais que qualquer zagueiro
+    SPEED_MIN: 3.95, SPEED_MAX: 7.5,     // m/s do marcador (Marcação 1 -> 99); original 4,0 -> 7,6 (zaga ~1,5% mais lenta que o original)
     REACT_MIN: 4.5, REACT_MAX: 15,        // quão rápido o zagueiro "enxerga" o portador (por segundo); antes 3 -> 14
     GAP_MIN: 7.5 * M, GAP_MAX: 2.4 * M,
     LANE_LOOSE: 0.5, LANE_TIGHT: 0.2,
@@ -342,7 +355,7 @@ class Player {
         dvx = dx / d * spd; dvy = dy / d * spd;
       }
     }
-    const k = 1 - Math.exp(-7 * h);
+    const k = 1 - Math.exp(-CFG.ACEL.ATK * h);                 // inércia do atacante (CFG.ACEL)
     this.vx += (dvx - this.vx) * k;
     this.vy += (dvy - this.vy) * k;
     this.x += this.vx * h; this.y += this.vy * h;
@@ -1352,6 +1365,7 @@ class Game {
     if (spec.recv) { this.sinceRecv = 0.3; this.recvInfo = spec.recv; }                  // segunda bola: o 1º toque já é "de primeira"
     this.firstTouched = false; this.touchT = 0;               // limite para o primeiro toque (só na partida)
     this.aim = null; this.strike = null; this.path = [];
+    this.ultimaMira = null; this.semMirar = 0;              // congelamento da mira: lance novo = 2 s cheios
     this.scored = false; this.out = false; this.stopped = false; this.postHit = false;
     this.msg = null; this.toast = null; this.resetTimer = 0; this.decide = null;
     this.cooldown = 0; this.acc = 0; this.timeScale = 1; this.goalCounted = false; this.goalLog = null;
@@ -1501,7 +1515,12 @@ class Game {
     return Math.hypot(p.x - this.ball.x, p.y - this.ball.y) <= grab ||
            Math.hypot(p.x - this.player.x, p.y - this.player.y) <= grab;
   }
-  startAim(sx, sy) { this.aim = { sx, sy, dx: 0, dy: 0, t: 0, lim: this.setPiece ? CFG.AIM_TIME_PARADA : CFG.AIM_TIME }; }   // lim: bola parada dá mais tempo
+  startAim(sx, sy) {
+    const ant = this.ultimaMira;                                // mira anterior nesta posse (null = acabou de dominar / lance novo)
+    const frz = !ant || this.semMirar >= CFG.AIM_FREEZE_RECARGA ? CFG.AIM_FREEZE : ant.frz;   // frz: segundos de tempo parado que restam
+    this.aim = { sx, sy, dx: 0, dy: 0, t: 0, frz, lim: this.setPiece ? CFG.AIM_TIME_PARADA : CFG.AIM_TIME };   // lim: bola parada dá mais tempo
+    this.ultimaMira = this.aim; this.semMirar = 0;
+  }
   aimEscape() {
     const b = this.ball, p = this.player;
     if (b.state !== 'carried') { this.aim = null; return; }
@@ -1917,7 +1936,7 @@ class Game {
       this.decide = { t: CFG.DECIDE_TIME };
       this.timeScale = 0; this.acc = 0;
     }
-    b.state = 'carried'; b.vz = 0; b.z = 0; this.sinceRecv = 0;   // acabou de dominar: chute agora é "de primeira"
+    b.state = 'carried'; b.vz = 0; b.z = 0; this.sinceRecv = 0; this.ultimaMira = null;   // acabou de dominar: chute agora é "de primeira"
     this.setActive(a);
     this.pass = null; this.path = [];
   }
@@ -2084,7 +2103,7 @@ class Game {
           dvx = dx / dd * spd; dvy = dy / dd * spd;
         }
       }
-      const k = 1 - Math.exp(-8 * h);
+      const k = 1 - Math.exp(-CFG.ACEL.DEF * h);               // inércia do zagueiro (CFG.ACEL)
       d.vx += (dvx - d.vx) * k; d.vy += (dvy - d.vy) * k;
       d.x += d.vx * h; d.y += d.vy * h;
       if (inSet) this.keepFromBall(d);                      // falta: nunca entra nos 9,15 m da bola
@@ -2167,7 +2186,7 @@ class Game {
         const dx = alvo.x - d.x, dy = alvo.y - d.y, dd = Math.hypot(dx, dy);
         if (dd > 3) { const spd = vmax * (d.fv || 1) * (d.fg || 1) * Util.clamp(dd / 30, 0.2, 1); dvx = dx / dd * spd; dvy = dy / dd * spd; }
       }
-      const k = 1 - Math.exp(-6 * h);
+      const k = 1 - Math.exp(-CFG.ACEL.RECOMP * h);            // inércia de quem volta para recompor (CFG.ACEL)
       d.vx += (dvx - d.vx) * k; d.vy += (dvy - d.vy) * k;
       d.x += d.vx * h; d.y += d.vy * h;
       d.x = Util.clamp(d.x, CFG.PLAYER_R, CFG.FIELD.w - CFG.PLAYER_R);
@@ -2477,10 +2496,13 @@ class Game {
     if (!paused && on && on.assistindo) on.quadro(dt);              // assistindo o lance de outro técnico: sem física, só as posições recebidas
     else if (!paused) {
       this.input.tick();
-      if (this.aim) { this.aim.t += dt; if (this.aim.t >= this.aim.lim) this.aimEscape(); }
+      if (this.aim) {
+        if (this.aim.frz > 0) this.aim.frz = Math.max(0, this.aim.frz - dt);   // fase 1: tempo parado, o relógio da mira não corre
+        else { this.aim.t += dt; if (this.aim.t >= this.aim.lim) this.aimEscape(); }   // fase 2: câmera lenta + relógio
+      } else this.semMirar += dt * this.timeScale;            // tempo de jogo rodando sem mira (recarrega o congelamento)
       if (this.decide && !this.aim && !this.strike) { this.decide.t -= dt; if (this.decide.t <= 0) this.decide = null; }
       // Câmera de contato (this.strike): o tempo fica 100% congelado para todos os jogadores — nenhum zagueiro rouba a bola enquanto o atacante escolhe o ponto de contato
-      const frozen = !!this.strike || (this.decide && !this.aim);
+      const frozen = !!this.strike || (this.decide && !this.aim) || (!!this.aim && this.aim.frz > 0);   // mira: parado nos primeiros AIM_FREEZE s
       const target = this.aim ? CFG.SLOWMO : frozen ? 0 : 1;
       this.timeScale = frozen ? 0 : this.timeScale + (target - this.timeScale) * (1 - Math.exp(-12 * dt));
       if (this.strike) {
@@ -2494,7 +2516,7 @@ class Game {
 
       this.tickFirstTouch(dt);
       const waiting = this.mode === 'match' && !this.firstTouched && !this.locked;   // lance parado até o 1º toque (com tolerância de FIRST_TOUCH_TIME s)
-      if (!waiting) this.acc += dt * this.timeScale; else this.acc = 0;
+      if (!waiting) this.acc += dt * this.timeScale * CFG.RITMO; else this.acc = 0;   // ritmo fixo (CFG.RITMO)
       let n = 0;
       while (this.acc >= CFG.FIXED_DT && n < 30) { this.step(CFG.FIXED_DT); this.acc -= CFG.FIXED_DT; n++; }
       if (n === 30) this.acc = 0;

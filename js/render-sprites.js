@@ -363,10 +363,10 @@ const Visual = {
     const pausado = game.menuOpen || !!game.trans || (game.match && game.match.over);
     const vx = pausado ? 0 : (e.vx || 0), vy = pausado || gk ? 0 : (e.vy || 0);       // o goleiro só desliza no eixo x
     const sp = Math.hypot(vx, vy);
-    A.t += dt;
-    if (A.kick) { A.kick.t += dt; if (A.kick.t >= A.kick.dur) A.kick = null; }
-    if (A.salto) { A.salto.t += dt; if (A.salto.t >= A.salto.dur) A.salto = null; }
-    if (A.lanc) { A.lanc.t += dt; if (A.lanc.t >= A.lanc.dur) A.lanc = null; }
+    A.t += sim;                                                   // tempo de jogo: com o tempo parado ninguém respira nem anima
+    if (A.kick) { A.kick.t += sim; if (A.kick.t >= A.kick.dur) A.kick = null; }
+    if (A.salto) { A.salto.t += sim; if (A.salto.t >= A.salto.dur) A.salto = null; }
+    if (A.lanc) { A.lanc.t += sim; if (A.lanc.t >= A.lanc.dur) A.lanc = null; }
     const segura = e === game.player && game.arremesso && game.ball.state === 'carried';   // cobrador do lateral com a bola nas mãos
 
     // --- qual animação? ---
@@ -742,10 +742,14 @@ class Renderer {
   /* ----- Quadro dinâmico ----- */
   draw(game, t, dt = 0.016) {
     const ctx = this.ctx, p = game.player, b = game.ball;
+    // Relógio do MUNDO (ms): anda junto com o tempo do jogo (timeScale). Na mira com tempo parado, na câmera de contato e na
+    // decisão o timeScale é 0, então torcida, rede, respiração e pulsos congelam; só a mira e os relógios (t real) se mexem.
+    this.tw = this.tw == null ? t : this.tw + dt * 1000 * game.timeScale;
+    const tw = this.tw;
     this.updateCamera(game, dt);
     this.setWorld(ctx);
     this.drawPitch(ctx);
-    Estadio.desenhar(ctx, this, t, this.festa(game));                // ambientação do mandante, só fora das linhas
+    Estadio.desenhar(ctx, this, tw, this.festa(game));                // ambientação do mandante, só fora das linhas
     if (game.aids && !game.noOffside) this.drawOffsideLine(ctx, game);
 
     if (game.path.length > 1) {
@@ -756,14 +760,14 @@ class Renderer {
     }
 
     if (p.target) {
-      const pulse = (t % 800) / 800;
+      const pulse = (tw % 800) / 800;
       ctx.strokeStyle = `rgba(255,255,255,${0.8 - pulse * 0.6})`; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(p.target.x, p.target.y, 4 + pulse * 8, 0, Math.PI * 2); ctx.stroke();
       ctx.fillStyle = 'rgba(255,255,255,.8)';
       ctx.beginPath(); ctx.arc(p.target.x, p.target.y, 1.8, 0, Math.PI * 2); ctx.fill();
     }
 
-    this.drawJogadores(ctx, game, t, dt);                          // ETAPA 4B: goleiro, zagueiros e atacantes em pixel art
+    this.drawJogadores(ctx, game, tw, dt);                          // ETAPA 4B: goleiro, zagueiros e atacantes em pixel art
     if (game.setPiece) {                                           // ETAPA 4: rótulo da barreira
       const w = game.defenders.filter(d => d.wall);
       if (w.length) this.label(ctx, 'BARREIRA', w.reduce((s, d) => s + d.x, 0) / w.length, Math.min(...w.map(d => d.y)) - 36 - 6 / this.s, 10, '#fecaca');
@@ -772,7 +776,7 @@ class Renderer {
     if (noGol) ctx.globalAlpha = 0.5;                              // bola dentro do gol: aparece "por trás" da rede
     this.drawBall(ctx, this.ballVisual(game, dt));
     ctx.globalAlpha = 1;
-    this.drawNet(ctx, game, t);                                    // rede animada POR CIMA da bola
+    this.drawNet(ctx, game, tw);                                    // rede animada POR CIMA da bola
     if (game.aim) this.drawAim(ctx, game, t);
 
     // ----- Elementos em espaço de tela -----
@@ -835,7 +839,7 @@ class Renderer {
     if (!(game.strike || assiste) && hint) this.placaTela(ctx, hint, this.w / 2, this.h - 22, 14, 'rgba(10,15,12,.78)', PAL.chalk, 'rgba(248,250,252,.28)', FNB);
 
     if (!game.strike && !game.trans) this.drawOffscreenArrows(ctx, game);
-    if (!game.strike && !game.trans && !game.locked && !assiste) this.drawPainelFolego(ctx, game, t);
+    if (!game.strike && !game.trans && !game.locked && !assiste) this.drawPainelFolego(ctx, game, tw);
     if (game.banner && !game.trans) this.drawBanner(ctx, game.banner);
     if (game.trans) this.drawTransition(ctx, game.trans);
   }
@@ -984,7 +988,7 @@ class Renderer {
    * (quem está mais embaixo na tela aparece na frente); (3) textos: número, função tática e IMPEDIDO.
    */
   drawJogadores(ctx, game, t, dt) {
-    const p = game.player, b = game.ball, s = this.s, DY = Sprites.PES_DY, sim = dt * game.timeScale;
+    const p = game.player, b = game.ball, s = this.s, DY = Sprites.PES_DY, sim = dt * game.timeScale * CFG.RITMO;   // ritmo fixo: a passada acompanha a velocidade real
 
     // 0) animação de cada boneco (corrida sincronizada com a velocidade real; câmera lenta respeitada)
     Visual.atualizar(game.keeper, 'goleiro', game, dt, sim);

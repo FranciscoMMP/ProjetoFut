@@ -61,7 +61,7 @@ document.getElementById('e-new').addEventListener('click', () => {
 
 // ----- Transmissão ao vivo (ETAPA 7): velocidade, status e simular resto (amistoso) -----
 // (o botão TÁTICA / SUBSTITUIR do campeonato é ligado em tatica.js)
-document.getElementById('bc-speed').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { game.speed = +b.dataset.s; game._hudKey = ''; } });
+document.getElementById('bc-speed').addEventListener('click', e => { const b = e.target.closest('button'); if (b && !game.online) { game.speed = +b.dataset.s; game._hudKey = ''; } });
 document.getElementById('bc-status').addEventListener('click', () => document.getElementById('bc-stpanel').classList.toggle('show'));
 document.getElementById('bc-sim').addEventListener('click', () => game.quickSim());
 document.getElementById('bc-menu').addEventListener('click', () => openMenu());

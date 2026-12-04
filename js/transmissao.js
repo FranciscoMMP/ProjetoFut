@@ -719,6 +719,10 @@ class TransmissaoMetodos {
       this.$('t-hud').textContent = `Lance ${ts.plays + 1} • Gols ${ts.goals}` + (ts.plays ? ` • ${Math.round(ts.goals / ts.plays * 100)}%` : ''); return;
     }
     const m = this.match, dur = this.durMin(), min = Math.min(dur, Math.floor(m.clock));
+    // Online (inclusive contra bot): sem controle de velocidade, para o relógio de todos andar igual
+    const ocultaVel = !!this.online, bcs = this.$('bc-speed');
+    if (ocultaVel && this.speed !== 1) this.speed = 1;
+    if (bcs.hidden !== ocultaVel) { bcs.hidden = ocultaVel; bcs.style.display = ocultaVel ? 'none' : ''; }
     const key = `${m.home}x${m.away}|${min}|${m.phase}|${this.speed}|${m.plays}|${m.cards.us.y}${m.cards.us.r}${m.cards.opp.y}${m.cards.opp.r}`;
     if (key === this._hudKey) return; this._hudKey = key;
     const [gl, gr] = this.lr(), sc = `${gl} x ${gr}`, sc2 = `${gl} - ${gr}`, pct = (min / dur * 100) + '%';
