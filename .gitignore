@@ -9,3 +9,8 @@ revisao-elencos/
 # Python
 __pycache__/
 *.pyc
+
+# Coletor de elencos: cache de respostas da API e relatorio
+ferramentas/cache/
+ferramentas/relatorio_coleta.json
+ferramentas/cache.zip

@@ -5,6 +5,7 @@ import { miniCamisa } from './camisa.js';
 import { Painel } from './tatica.js';
 import { Som } from './audio.js';
 import { Online } from './online-lobby.js';
+import { Carr, EscolhaCarreira } from './carreira-ui.js';
 import { Treino, Ajustes } from './treino.js';
 
 /* =============================================================================
@@ -69,7 +70,7 @@ document.getElementById('bc-menu').addEventListener('click', () => openMenu());
 // ----- Menu principal (treino / lances de partida) -----
 const menuEl = document.getElementById('menu');
 /** Alguma tela do campeonato por cima do jogo (com ela aberta o relógio não anda). */
-const telaAberta = () => Central.aberta() || Escolha.aberta() || Uniformes.aberta() || Painel.aberta() || Online.aberta() || Treino.aberto();
+const telaAberta = () => Carr.aberta() || EscolhaCarreira.aberta() || Central.aberta() || Escolha.aberta() || Uniformes.aberta() || Painel.aberta() || Online.aberta() || Treino.aberto();
 function openMenu() {
   game.menuOpen = true; game.input.cancel();
   const tela = telaAberta();
@@ -78,6 +79,7 @@ function openMenu() {
   document.getElementById('m-cont').style.display = canResume ? '' : 'none';
   document.getElementById('m-cont-t').textContent = game.mode === 'train' ? 'Continuar treino' : 'Continuar partida';
   ligaMenu(true);                              // o card do Brasileirão abre sempre com Continuar / Novo campeonato visíveis
+  carreiraMenu(true);                          // idem para o card da Carreira
   menuEl.classList.add('show');
 }
 /** Card do Brasileirão 2026 no menu: save (mini-camisa + posição), Continuar (se houver save) e Novo (com aviso de perda do save). */
@@ -102,19 +104,41 @@ function ligaMenu(aberto) {
       `<div class="pf-save__meta">${fase} · ${r.pos}º lugar · ${r.pts} pt${r.pts === 1 ? '' : 's'}</div></div>`;
   } else $m('m-liga-save').textContent = '';
 }
+/** Card da Carreira no menu: save (mini-camisa, divisão, ano), Continuar (se houver save) e Nova carreira (com aviso de perda do save). */
+function carreiraMenu(aberto) {
+  const r = Carr.resumoSalvo(), card = $m('m-carr').closest('.mode');
+  card.classList.toggle('aberto', aberto); card.classList.toggle('tem-save', !!r);
+  $m('m-carr-op').hidden = !aberto; $m('m-carr-aviso').hidden = true;
+  $m('m-carr-cont').hidden = !r; $m('m-carr-save').hidden = !r || !aberto; $m('m-carr-vazio').hidden = !!r || !aberto;
+  if (r) {
+    const fase = r.fase === 'jogando' ? `Série ${r.divisao} · ${r.ano}${r.pos ? ' · ' + r.pos + 'º lugar' : ''}` : `Entre temporadas · ${r.ano}`;
+    $m('m-carr-info').textContent = fase; $m('m-carr-perde').textContent = `${r.clube} · ${fase}`;
+    $m('m-carr-save').innerHTML = `<div class="pf-save__kitbox">${miniCamisa(Clubes.visual(r.clube), r.clube)}</div><div><div class="pf-save__club">${esc(r.clube)}</div><div class="pf-save__meta">${fase}</div></div>`;
+  } else $m('m-carr-save').textContent = '';
+}
+/** Fecha as telas da carreira (ao entrar em outro modo). */
+const fecharCarreira = () => { Carr.ocultar(); EscolhaCarreira.ocultar(); };
 function closeMenu() { game.menuOpen = telaAberta(); menuEl.classList.remove('show'); }
 document.getElementById('menu-btn').addEventListener('click', openMenu);
 document.getElementById('m-cont').addEventListener('click', closeMenu);
-document.getElementById('m-train').addEventListener('click', () => { Central.ocultar(); Escolha.ocultar(); Online.ocultar(); Treino.fechar(); game.startTraining(); closeMenu(); });
-document.getElementById('m-match').addEventListener('click', () => { Central.ocultar(); Escolha.ocultar(); Online.ocultar(); Treino.fechar(); game.startMatch(); closeMenu(); });
+document.getElementById('m-train').addEventListener('click', () => { fecharCarreira(); Central.ocultar(); Escolha.ocultar(); Online.ocultar(); Treino.fechar(); game.startTraining(); closeMenu(); });
+document.getElementById('m-match').addEventListener('click', () => { fecharCarreira(); Central.ocultar(); Escolha.ocultar(); Online.ocultar(); Treino.fechar(); game.startMatch(); closeMenu(); });
 // Modo online: lobby + snake draft (a sala continua conectada se você voltar ao menu)
-$m('m-online').addEventListener('click', () => { menuEl.classList.remove('show'); Online.abrir(); });
-$m('m-liga-cont').addEventListener('click', () => { menuEl.classList.remove('show'); Online.ocultar(); continuarCampeonato(); });
+$m('m-online').addEventListener('click', () => { fecharCarreira(); menuEl.classList.remove('show'); Online.abrir(); });
+$m('m-liga-cont').addEventListener('click', () => { fecharCarreira(); menuEl.classList.remove('show'); Online.ocultar(); continuarCampeonato(); });
 $m('m-liga-novo').addEventListener('click', () => {
   if (Liga.resumoSalvo()) { $m('m-liga-aviso').hidden = false; $m('m-liga-sim').focus(); }      // há save: confirma antes de apagar
-  else { menuEl.classList.remove('show'); Online.ocultar(); novoCampeonato(); }
+  else { fecharCarreira(); menuEl.classList.remove('show'); Online.ocultar(); novoCampeonato(); }
 });
-$m('m-liga-sim').addEventListener('click', () => { menuEl.classList.remove('show'); Online.ocultar(); novoCampeonato(); });
+$m('m-liga-sim').addEventListener('click', () => { fecharCarreira(); menuEl.classList.remove('show'); Online.ocultar(); novoCampeonato(); });
+// Carreira: continuar (abre o painel do manager) e nova (escolha entre os 60 clubes)
+$m('m-carr-cont').addEventListener('click', () => { menuEl.classList.remove('show'); Online.ocultar(); Central.ocultar(); Escolha.ocultar(); Carr.continuar(); });
+$m('m-carr-novo').addEventListener('click', () => {
+  if (Carr.resumoSalvo()) { $m('m-carr-aviso').hidden = false; $m('m-carr-sim').focus(); }
+  else { menuEl.classList.remove('show'); Online.ocultar(); Central.ocultar(); Escolha.ocultar(); EscolhaCarreira.mostrar(); }
+});
+$m('m-carr-sim').addEventListener('click', async () => { await Carr.apagar(); menuEl.classList.remove('show'); Online.ocultar(); Central.ocultar(); Escolha.ocultar(); EscolhaCarreira.mostrar(); });
+$m('m-carr-nao').addEventListener('click', () => { $m('m-carr-aviso').hidden = true; });
 $m('m-liga-nao').addEventListener('click', () => { $m('m-liga-aviso').hidden = true; });
 
 

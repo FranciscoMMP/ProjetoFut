@@ -3,6 +3,14 @@ import { Rnd, Gen } from './motor-campo.js';
 import { Som } from './audio.js';
 import { game, openMenu } from './main.js';
 import { Tatica, Painel } from './tatica.js';
+import { registrarUniformes } from './clubes-visual.js';
+import { Base } from './base.js';
+import { Lesao } from './lesao.js';
+import { sortearCartoes } from './cartoes.js';
+import { POT } from './potencial.js';
+import { chaveJ, atribuirIds } from './identidade.js';
+import { AJUSTE_FOLEGO } from './fisico.js';
+import { registrarCartoes as registrarCartoesClube } from './saude.js';
 import { miniCamisa } from './camisa.js';
 
 /* =============================================================================
@@ -80,6 +88,8 @@ const Clubes = {
   },
   esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); },
 };
+/** Uniformes dos clubes das Séries B/C e da Conmebol (clubes-visual.js); os da Série A, acima, não são sobrescritos. */
+registrarUniformes(Clubes.VIS);
 
 /* ------------------------------- Carga do JSON -------------------------------- */
 const Dados = {
@@ -111,7 +121,7 @@ const Elenco = {
   mean(l, f) { return l.length ? l.reduce((s, p) => s + f(p), 0) / l.length : 0; },
   /** "Giorgian de Arrascaeta" -> "Arrascaeta" (nome curto do rótulo em campo); com até 2 palavras a narração usa o nome inteiro. */
   curto(nome) {
-    const p = nome.trim().split(/\s+/), suf = /^(jr\.?|júnior|junior|filho|neto|sobrinho)$/i; let k = p.length - 1;
+    const p = nome.trim().split(/\s+/), suf = /^(jr\.?|júnior|junior|filho|neto|sobrinho|\(\d+\))$/i; let k = p.length - 1;
     if (k > 0 && suf.test(p[k])) k--;
     return p[k];
   },
@@ -120,7 +130,8 @@ const Elenco = {
   /** Monta o clube: elenco completo (com fôlego e energia), escalação padrão no 4-3-3 com os titulares do JSON, camisas e forças. */
   montar(clube, idx) {
     const vis = Clubes.visual(clube.nome);
-    const elenco = clube.jogadores.map(p => ({ ...p, folego: Tatica.folego(p), nomeFalado: this.falado(p.nome), rot: this.curto(p.nome), clube: idx,
+    const bonus = AJUSTE_FOLEGO[Liga.divisao] || 0;                        // divisão inferior: bônus de fôlego (fisico.js) para o desgaste médio ser igual nas três séries
+    const elenco = clube.jogadores.map(p => ({ ...p, folego: Math.min(99, Tatica.folego(p) + bonus), nomeFalado: this.falado(p.nome), rot: this.curto(p.nome), clube: idx,
                                                energia: 100, num: null, slotKey: null, slotPos: null, vaga: null }));
     const L = { idx, nome: clube.nome, sg: vis.sg, vis, elenco, postura: 'equilibrada' };
     Tatica.escalar(L, this.FORM, Tatica.auto(this.FORM, elenco.filter(p => p.titular)));
@@ -203,26 +214,34 @@ const Sim = {
   },
   /**
    * Joga uma partida (h = time da casa, a = visitante, como lineups). aj = { h, a }: pontos de ataque somados a cada lado
-   * (postura do usuário quando ele só simula a partida). Devolve { hg, ag, g:[[minuto, 'h'|'a', autor]] }.
+   * (postura do usuário quando ele só simula a partida). Devolve { hg, ag, g:[[minuto, 'h'|'a', autor]], cartoes: { clube: [{ nome, am, verm }] } }.
    */
   jogo(h, a, aj = {}) {
     const hg = Math.min(8, this.poisson(this.lambda(h.ataque + (aj.h || 0), a.defesa, true))), ag = Math.min(8, this.poisson(this.lambda(a.ataque + (aj.a || 0), h.defesa, false))), g = [];
     for (let i = 0; i < hg; i++) g.push([Rnd.i(1, 90), 'h', this.autor(h).nome]);
     for (let i = 0; i < ag; i++) g.push([Rnd.i(1, 90), 'a', this.autor(a).nome]);
     g.sort((u, v) => u[0] - v[0]);
-    return { hg, ag, g };
+    // Cartões do jogo simulado (amarelos acumulam, vermelho suspende), no mesmo formato da transmissão: valem para os DOIS times
+    const cartoes = { [h.idx]: sortearCartoes(h.tit), [a.idx]: sortearCartoes(a.tit) };
+    return { hg, ag, g, cartoes };
   },
 };
 
 /* ------------------------ Campeonato: calendário, tabela, save ------------------------ */
 const Liga = {
+  /** Divisão do campeonato em jogo ('A', 'B' ou 'C'): define o bônus de fôlego do elenco (fisico.js). Modo carreira muda isto antes de montar os elencos. */
+  divisao: 'A',
   KEY: 'nst_liga_v1',
   S: null,          // estado salvo: { v, user, round, nomes, fx: [rodada][jogo] = { h, a, hg, ag, g }, tat: {form, postura, tit}, energia: {nome: %},
-                    //                 disc: {clube: {nome: {am: amarelos acumulados, susp: jogos de suspensão}}} }
+                    //                 disc: {clube: {nome: {am: amarelos acumulados, susp: jogos de suspensão}}}, les: {clube: {nome: {fora, tipo, grau, ret, n}}} (lesões, ver lesao.js) }
   avisoSusp: [],    // trocas automáticas da última rodada no seu time (suspenso sai, reserva entra), para o card da Central
   L: [],            // times (lineups) na ordem do JSON
   /** Monta os times a partir do JSON carregado e calibra a simulação (com as escalações padrão, todos descansados). */
-  prepararDados() { this.L = Dados.json.clubes.map((c, i) => Elenco.montar(c, i)); Sim.calibrar(this.L); },
+  prepararDados() {
+    const ano = ((Dados.json.campeonato || '').match(/\d{4}/) || [])[0]; if (ano) POT.ANO_PADRAO = +ano;   // ano da temporada: base da idade dos jogadores (cansaço e lesões)
+    atribuirIds(Dados.json);                                                 // todo jogador do JSON ganha id estável (idempotente)
+    this.L = Dados.json.clubes.map((c, i) => Elenco.montar(c, i)); Sim.calibrar(this.L);
+  },
 
   /**
    * Turno e returno pelo método do círculo (tabela de Berger): n clubes -> 2(n-1) rodadas de n/2 jogos.
@@ -255,22 +274,24 @@ const Liga = {
   },
 
   novo(user) {
-    this.S = { v: 1, user, round: 0, nomes: this.L.map(l => l.nome), fx: this.calendario(this.L.length), criado: Date.now() };
+    this.S = { v: 2, user, round: 0, nomes: this.L.map(l => l.nome), fx: this.calendario(this.L.length), les: {}, lesDias: true, disc: {}, criado: Date.now() };
     Tatica.carregar(this.L[user], this.S);                                     // escalação padrão, todos com 100% de energia
     this.aplicarDisciplina();
+    Base.iniciar();                                                            // primeira safra da base (garotos com potencial)
   },
   /* ----- Disciplina: cartões acumulados e suspensões (todos os clubes) ----- */
-  disc(i) { const d = this.S.disc || (this.S.disc = {}); return d[i] || (d[i] = {}); },
+  /** Estado de disciplina (S.disc) é indexado pelo ID do jogador: { [id]: { am: amarelos acumulados, susp: jogos de suspensão } }. */
   /**
-   * Marca em cada elenco quem está suspenso (p.suspenso) e quantos amarelos acumula (p.amarelos), e tira os suspensos da escalação:
+   * Marca em cada elenco quem está suspenso (p.suspenso), quantos amarelos acumula (p.amarelos) e quem está lesionado (p.lesionado), e tira os indisponíveis da escalação:
    * no seu clube, o titular suspenso dá lugar ao melhor reserva da posição (o resto da sua escalação não muda); os bots voltam
    * à escalação padrão e cobrem os suspensos do mesmo jeito. Salva o estado tático.
    */
   aplicarDisciplina() {
     this.avisoSusp = [];
     for (const L of this.L) {
-      const d = (this.S.disc && this.S.disc[L.idx]) || {};
-      for (const p of L.elenco) { const r = d[p.nome]; p.suspenso = !!(r && r.susp > 0); p.amarelos = r ? r.am : 0; }
+      const d = this.S.disc || {};
+      for (const p of L.elenco) { const r = d[chaveJ(p)]; p.suspenso = !!(r && r.susp > 0); p.amarelos = r ? r.am : 0; }
+      Lesao.marcarElenco(this.S, L);                                       // lesionados (p.lesionado) também ficam de fora, como os suspensos
       if (L.idx === this.S.user) this.avisoSusp = Tatica.cobrirSuspensos(L);
       else { Tatica.escalar(L, Elenco.FORM, Tatica.auto(Elenco.FORM, L.elenco.filter(p => p.titular))); Tatica.cobrirSuspensos(L); }
     }
@@ -279,20 +300,26 @@ const Liga = {
   /**
    * Fim da rodada: quem estava suspenso cumpriu (todos os clubes jogam toda rodada); depois entram os cartões desta partida:
    * expulsão = fora da próxima rodada (os amarelos que viraram vermelho não acumulam); amarelo soma 1 e o 3º em jogos
-   * diferentes suspende da próxima rodada e zera a contagem. cartoes = { clube: [{ nome, am, verm }] }.
+   * diferentes suspende da próxima rodada e zera a contagem. cartoes = { clube: [{ id, nome, am, verm }] }.
    */
   registrarCartoes(cartoes) {
-    for (const d of Object.values(this.S.disc || {})) for (const r of Object.values(d)) if (r.susp > 0) r.susp--;
-    for (const [i, lst] of Object.entries(cartoes || {})) {
-      const d = this.disc(i);
+    for (const r of Object.values(this.S.disc || {})) if (r.susp > 0) r.susp--;
+    const d = this.S.disc || (this.S.disc = {});
+    for (const lst of Object.values(cartoes || {})) {
       for (const c of lst) {
-        const r = d[c.nome] || (d[c.nome] = { am: 0, susp: 0 });
+        const k = c.id || c.nome, r = d[k] || (d[k] = { am: 0, susp: 0 });
         if (c.verm) r.susp = 1;
         else if (c.am) { r.am++; if (r.am >= 3) { r.am = 0; r.susp = 1; } }
       }
     }
   },
-  salvar() { try { localStorage.setItem(this.KEY, JSON.stringify(this.S)); } catch (_) {} },
+  /** Grava o campeonato simples. No modo carreira (S.calendario) NÃO grava aqui (a carreira tem o save dela, no Armazem): só avisa o orquestrador. */
+  salvar() {
+    if (this.S && this.S.calendario) { if (this.aoSalvar) this.aoSalvar(); return; }
+    try { localStorage.setItem(this.KEY, JSON.stringify(this.S)); } catch (_) {}
+  },
+  aoSalvar: null,       // modo carreira: chamado quando a tática/energia do usuário mudou (a ponte guarda na carreira)
+  aoConcluir: null,     // modo carreira: chamado quando a partida do usuário (liga ou copa) termina em campo; recebe o jogo (fx)
   /** Grava o estado tático do seu clube (formação, postura, titulares e energias) junto com o campeonato. */
   salvarTatica() {
     if (!this.S || !this.L[this.S.user]) return;
@@ -300,14 +327,32 @@ const Liga = {
     this.S.tat = Tatica.serializar(L); this.S.energia = Tatica.energias(L);
     this.salvar();
   },
+  /**
+   * Save v1 guardava disciplina, lesões, energia e escalação por NOME do jogador (dentro de cada clube). Converte para a chave de identidade
+   * (id) usando os elencos já montados. Jogador que não for achado (saiu do JSON) é descartado; sem id, o nome continua valendo como chave.
+   * Altera `o` no lugar e o marca como v2.
+   */
+  migrarV1(o) {
+    const nomeParaChave = i => { const L = this.L[i], m = new Map(); if (L) for (const p of L.elenco) m.set(p.nome, chaveJ(p)); return m; };
+    const disc = {}, les = {};
+    for (const [i, mapa] of Object.entries(o.disc || {})) { const m = nomeParaChave(+i); for (const [nome, r] of Object.entries(mapa)) if (m.has(nome)) disc[m.get(nome)] = r; }
+    for (const [i, mapa] of Object.entries(o.les || {})) { const m = nomeParaChave(+i); for (const [nome, r] of Object.entries(mapa)) if (m.has(nome)) les[m.get(nome)] = r; }
+    const mu = nomeParaChave(o.user);
+    if (o.energia) o.energia = Object.fromEntries(Object.entries(o.energia).filter(([n]) => mu.has(n)).map(([n, e]) => [mu.get(n), e]));
+    if (o.tat && o.tat.tit) o.tat.tit = Object.fromEntries(Object.entries(o.tat.tit).map(([k, n]) => [k, mu.get(n) || n]));
+    o.disc = disc; o.les = les; o.v = 2;
+  },
   /** Lê o campeonato salvo; descarta se o elenco/JSON mudou de clubes ou o arquivo estiver corrompido. */
   carregar() {
     try {
       const s = localStorage.getItem(this.KEY); if (!s) return false;
       const o = JSON.parse(s), n = this.L.length;
-      if (!o || o.v !== 1 || !Array.isArray(o.fx) || o.fx.length !== 2 * (n - 1) || o.fx.some(r => r.length !== n / 2) || o.nomes.join('|') !== this.L.map(l => l.nome).join('|') || !(o.user >= 0 && o.user < n)) return false;
+      if (o && o.v === 1) this.migrarV1(o);                                    // save com chaves por NOME -> chaves por ID
+      Lesao.migrarParaDias(o);                                                 // save com lesões contadas em jogos -> dias
+      if (!o || o.v !== 2 || !Array.isArray(o.fx) || o.fx.length !== 2 * (n - 1) || o.fx.some(r => r.length !== n / 2) || o.nomes.join('|') !== this.L.map(l => l.nome).join('|') || !(o.user >= 0 && o.user < n)) return false;
       if (o.round === 0 && this.maiorSequencia(o.fx, n) > 2) o.fx = this.calendario(n);   // save antigo sem jogos: tabela nova
-      this.S = o; Tatica.carregar(this.L[o.user], o);                          // save antigo sem tática: escalação padrão e 100% de energia
+      this.S = o; Base.aoCarregar();                                           // promovidos da base voltam ao elenco antes da tática
+      Tatica.carregar(this.L[o.user], o);                          // save antigo sem tática: escalação padrão e 100% de energia
       this.aplicarDisciplina();                                                // save antigo sem disciplina: ninguém suspenso
       return true;
     } catch (_) { return false; }
@@ -318,7 +363,7 @@ const Liga = {
   resumoSalvo() {
     try {
       const o = JSON.parse(localStorage.getItem(this.KEY) || 'null');
-      if (!o || o.v !== 1 || !Array.isArray(o.fx) || !Array.isArray(o.nomes) || !o.nomes[o.user]) return null;
+      if (!o || (o.v !== 1 && o.v !== 2) || !Array.isArray(o.fx) || !Array.isArray(o.nomes) || !o.nomes[o.user]) return null;
       // Classificação geral (mesmos critérios de tabela(): pontos, vitórias, saldo, gols pró, nome) para mostrar a posição no menu
       const t = o.nomes.map((nome, i) => ({ i, nome, P: 0, V: 0, GP: 0, GC: 0 }));
       for (const r of o.fx) for (const f of r) if (f.hg !== null) {
@@ -338,28 +383,119 @@ const Liga = {
   jogoDoUsuario(r = this.S.round) { return (this.S.fx[r] || []).find(f => f.h === this.S.user || f.a === this.S.user) || null; },
 
   /**
+   * Prepara o campeonato de UMA divisão (A, B ou C) a partir do JSON dessa divisão ({ clubes: [{ nome, jogadores }] }, ex.: mundo.ligaJSON()).
+   * Monta os elencos com o bônus de fôlego da divisão. Use antes de novoCarreira().
+   */
+  prepararDivisao(json, divisao) {
+    Dados.json = json; this.divisao = divisao; this.prepararDados();
+  },
+  /**
+   * MODO CARREIRA: começa o campeonato do usuário com o calendário e o estado de saúde do MUNDO. `liga` = { nomes, fx } de competicoes.js (fx
+   * com nomes de clube); `saude` = mundo.saude, cujos mapas de lesões e cartões (por id de jogador) passam a ser os MESMOS do campeonato.
+   * Com `S.calendario` ligado: as outras partidas são simuladas pelo calendário (saude.js), não por aqui; a recuperação de energia e das lesões
+   * vem de Liga.passarDias() com os dias reais até o próximo jogo.
+   */
+  novoCarreira(user, liga, saude, tat = null) {
+    this.S = { v: 2, user, round: 0, nomes: this.L.map(l => l.nome), fx: this.fixturesDeNomes(liga), les: saude.les, lesDias: true, disc: saude.disc, calendario: true, criado: Date.now(),
+               energia: { ...saude.energia }, tat };
+    const r = this.S.fx.findIndex(rd => rd.some(f => (f.h === user || f.a === user) && f.hg === null)); this.S.round = r < 0 ? this.S.fx.length : r;     // próxima rodada do usuário
+    Tatica.carregar(this.L[user], this.S); this.aplicarDisciplina(); Base.iniciar();
+  },
+  /** Converte os jogos de competicoes.js (nomes de clube) para o formato do campeonato (índices). */
+  fixturesDeNomes(liga) {
+    const idx = new Map(this.L.map((l, i) => [l.nome, i]));
+    return liga.fx.map(rd => rd.map(j => ({ h: idx.get(j.h), a: idx.get(j.a), hg: j.hg, ag: j.ag, g: j.g ? [...j.g] : [] })));
+  },
+  /** Copia os placares já jogados pelo calendário (competicoes.js) para a tabela do campeonato do usuário (menos o jogo do próprio usuário). */
+  importarResultados(liga) {
+    const idx = new Map(this.L.map((l, i) => [l.nome, i]));
+    liga.fx.forEach((rd, k) => rd.forEach((j, n) => {
+      const f = this.S.fx[k] && this.S.fx[k].find(x => x.h === idx.get(j.h) && x.a === idx.get(j.a)); if (!f || f.hg !== null || j.hg === null) return;
+      f.hg = j.hg; f.ag = j.ag; f.g = j.g ? [...j.g] : [];
+    }));
+  },
+  /**
    * Registra o resultado da partida do usuário e SIMULA os outros jogos da rodada (bots). Avança a rodada e salva.
    * g = gols [[minuto, 'h'|'a', autor]]; cartoes = cartões da partida do usuário (ver registrarCartoes). Devolve o índice da rodada.
    */
-  concluirRodada(fx, hg, ag, g, cartoes = {}) {
+  concluirRodada(fx, hg, ag, g, cartoes = {}, ja = []) {
+    if (fx.avulso) return this.concluirAvulso(fx, hg, ag, g, cartoes);
     const r = this.S.round; if (this.feito(fx)) return r;
     fx.hg = hg; fx.ag = ag; fx.g = g;
-    for (const f of this.S.fx[r]) if (f !== fx && !this.feito(f)) { const s = Sim.jogo(this.L[f.h], this.L[f.a]); f.hg = s.hg; f.ag = s.ag; f.g = s.g; }
+    if (this.S.calendario) {                                                 // modo carreira: os outros jogos vêm do calendário; aqui só o jogo do usuário
+      const ids = new Set([...this.L[fx.h].elenco, ...this.L[fx.a].elenco].map(p => chaveJ(p)));
+      registrarCartoesClube(this.S, Object.values(cartoes).flat(), ids);       // cada clube cumpre a suspensão no SEU jogo (não a cada rodada de todos)
+      const opp = fx.h === this.S.user ? fx.a : fx.h;                          // lesões do adversário (bot) neste jogo; as do usuário já foram sorteadas na partida
+      Lesao.rolarPartida(this.S, this.L[opp], p => Tatica.energiaMedia(p));
+      this.S.round = r + 1; this.aplicarDisciplina();
+      if (this.aoConcluir) this.aoConcluir(fx);
+      return r;
+    }
+    const todos = { ...cartoes }, rolar = [];                                // cartões de TODOS os jogos da rodada (os dos bots vêm da simulação)
+    for (const f of this.S.fx[r]) {
+      if (f !== fx && !this.feito(f)) { const s = Sim.jogo(this.L[f.h], this.L[f.a]); f.hg = s.hg; f.ag = s.ag; f.g = s.g; Object.assign(todos, s.cartoes); }
+      for (const i of [f.h, f.a]) if (!ja.includes(i)) rolar.push(i);        // `ja`: clubes cujas lesões já foram sorteadas (na transmissão ou na simulação do usuário)
+    }
     this.S.round = r + 1;
-    this.registrarCartoes(cartoes); this.aplicarDisciplina();               // suspensões cumpridas/novas e escalações da próxima rodada (salva)
+    for (const i of rolar) Lesao.rolarPartida(this.S, this.L[i], p => Tatica.energiaMedia(p));   // lesões dos jogos simulados (bots), com o cansaço típico de um titular
+    if (!this.S.calendario) Lesao.passarDias(this.S);                        // campeonato simples: a rodada passou, 7 dias (no modo carreira o calendário chama Liga.passarDias)
+    this.registrarCartoes(todos); this.aplicarDisciplina();                 // suspensões e lesões viram indisponibilidade; escalações da próxima rodada (salva)
     return r;
+  },
+  /**
+   * MODO CARREIRA, jogo de COPA do usuário em campo: monta o adversário (clube do mundo, `clube` = { nome, divisao, elenco }) como um time EXTRA no fim de
+   * Liga.L e devolve o jogo avulso (mesmo formato dos jogos da liga, com `avulso: true`), pronto para Uniformes.abrir(fx) / startLeagueMatch(fx).
+   * O time extra só existe durante a partida (removerAvulso). Não mexe na rodada da liga.
+   */
+  montarAvulso(clube, casa) {
+    this.removerAvulso();
+    const div = this.divisao; this.divisao = clube.divisao || 'A';                // o bônus de fôlego depende da divisão do adversário
+    const idx = this.L.length; this.L.push(Elenco.montar({ nome: clube.nome, jogadores: clube.elenco }, idx)); this.divisao = div;
+    this.L[idx].avulso = true; this.L[idx].estrangeiro = !!clube.estrangeiro;   // estrangeiro: elenco só para a partida (sem lesões/cartões guardados)
+    const u = this.S.user;
+    return (this.avulso = { h: casa ? u : idx, a: casa ? idx : u, hg: null, ag: null, g: [], avulso: true });
+  },
+  /** Tira o time extra do jogo de copa (a tabela e as telas da liga voltam a ter só os clubes da divisão). */
+  removerAvulso() { while (this.L.length && this.L[this.L.length - 1].avulso) this.L.pop(); this.avulso = null; },
+  /** Fim de um jogo de copa do usuário: placar, cartões dos dois clubes (suspensões) e lesões do adversário. Não avança a rodada da liga. */
+  concluirAvulso(fx, hg, ag, g, cartoes = {}) {
+    fx.hg = hg; fx.ag = ag; fx.g = g;
+    const opp = fx.h === this.S.user ? fx.a : fx.h, fora = this.L[opp].estrangeiro;
+    const ids = new Set((fora ? this.L[this.S.user].elenco : [...this.L[fx.h].elenco, ...this.L[fx.a].elenco]).map(p => chaveJ(p)));
+    registrarCartoesClube(this.S, Object.values(cartoes).flat().filter(c => ids.has(c.id || c.nome)), ids);
+    if (!fora) Lesao.rolarPartida(this.S, this.L[opp], p => Tatica.energiaMedia(p));
+    this.aplicarDisciplina();
+    if (this.aoConcluir) this.aoConcluir(fx);
+    return -1;
+  },
+  /**
+   * Dias de recuperação a aplicar ao fim da partida do usuário: 7 no campeonato simples (uma rodada por semana). No modo carreira
+   * (S.calendario ligado) devolve null: quem recupera é o calendário, com os dias reais até o próximo jogo (Liga.passarDias).
+   */
+  diasDeRecuperacao() { return this.S && this.S.calendario ? null : 7; },
+  /**
+   * O calendário avançou `dias` dias até o próximo jogo do usuário: o elenco descansa proporcionalmente (3 dias = cerca de metade de uma semana),
+   * as lesões do clube se aproximam da cura e a tática é salva. No modo carreira só o clube do usuário passa por aqui (os outros: saude.js).
+   */
+  passarDias(dias) {
+    if (!this.S || dias <= 0) return;
+    const eu = this.L[this.S.user];
+    Tatica.recuperarDias(eu, dias);
+    Lesao.passarDias(this.S, dias, this.S.calendario ? new Set(eu.elenco.map(p => chaveJ(p))) : null);
+    this.aplicarDisciplina(); Tatica.recalc(eu); this.salvarTatica();
   },
   /** Joga a partida do usuário só por simulação (sem entrar no campo): a postura pesa no placar e os titulares se desgastam. */
   simularUsuario() {
     const fx = this.jogoDoUsuario(); if (!fx) return -1;
     const u = this.S.user, eu = this.L[u], P = Tatica.POSTURAS[eu.postura] || Tatica.POSTURAS.equilibrada, casa = fx.h === u;
     const s = Sim.jogo(this.L[fx.h], this.L[fx.a], casa ? { h: P.simEu, a: P.simEle } : { h: P.simEle, a: P.simEu });
-    Tatica.desgastar(eu, eu.postura, 90, false); Tatica.recuperar(eu); Tatica.recalc(eu); this.salvarTatica();
-    return this.concluirRodada(fx, s.hg, s.ag, s.g);
+    Lesao.rolarPartida(this.S, eu, p => Math.max(0, p.energia - Tatica.gastoPorMin(p, eu.postura) * 45), Math.random, { ritmos: { [u]: P.ritmo } });   // lesões do SEU time (energia média do jogo)
+    Tatica.desgastar(eu, eu.postura, 90, false); const dr = this.diasDeRecuperacao(); if (dr !== null) Tatica.recuperarDias(eu, dr); Tatica.recalc(eu); this.salvarTatica();
+    return this.concluirRodada(fx, s.hg, s.ag, s.g, s.cartoes, [u]);
   },
   /** Classificação: Pontos, Vitórias, Saldo de Gols, Gols Pró (e nome, só para não oscilar). */
   tabela() {
-    const t = this.L.map((l, i) => ({ i, P: 0, J: 0, V: 0, E: 0, D: 0, GP: 0, GC: 0, SG: 0 }));
+    const t = this.L.slice(0, this.S.nomes.length).map((l, i) => ({ i, P: 0, J: 0, V: 0, E: 0, D: 0, GP: 0, GC: 0, SG: 0 }));      // (o adversário avulso de uma copa não entra na tabela)
     for (const rod of this.S.fx) for (const f of rod) {
       if (!this.feito(f)) continue;
       const H = t[f.h], A = t[f.a];
@@ -457,7 +593,9 @@ const Central = {
   ocultar() { this.el.classList.remove('show'); },
   /** A partida do usuário nesta rodada já está rolando (dá para retomar sem perder o placar). */
   emAndamento() { const fx = Liga.jogoDoUsuario(); return !!(fx && game.lineups && game.match && !game.match.over && game.match.fx === fx); },
+  aoCarreira: null,   // modo carreira: a ponte põe aqui a função que abre o painel do manager (a Central do campeonato simples não é usada)
   mostrar() {
+    if (Liga.S && Liga.S.calendario && this.aoCarreira) return this.aoCarreira();
     Escolha.ocultar(); $id('menu').classList.remove('show'); game.menuOpen = true; game.input.cancel();
     this.ver = Liga.acabou ? Liga.total - 1 : Math.max(0, Liga.S.round - 1);       // placar: última rodada concluída (ou a 1ª, antes de jogar)
     this.el.classList.add('show'); this.render(); this.el.scrollTop = 0;
@@ -548,6 +686,7 @@ const Central = {
         </div>
         <p class="pf-team__alert${R.improv || R.cansados ? ' is-warn' : ''}">${alerta}</p>
         <button class="pf-btn-alt pf-btn-alt--ice" id="liga-tatica" type="button" data-a="tat">${'<svg class="pf-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3 3 6 1 11l4 2 1-2v10h12V11l1 2 4-2-2-5-5-3c-1 2-7 2-8 0z"/></svg>'}Tática &amp; Elenco</button>
+        <button class="pf-btn-alt pf-btn-alt--amber" id="liga-base" type="button" data-a="base">Base${Base.E && Base.pendentes().length ? ` <b>(${Base.pendentes().length})</b>` : ''}</button>
       </div></section>`;
   },
 
@@ -625,6 +764,7 @@ Central.el.addEventListener('click', e => {
     case 'sim': Central.simular(); break;
     case 'menu': openMenu(); break;
     case 'tat': Painel.abrir('central'); break;
+    case 'base': Central.ocultar(); Base.abrir(); break;                // aba da Base (volta para a Central ao fechar)
     case 'aba':                                                       // troca de aba sem refazer a tela (mantém a rolagem)
       Central.aba = b.dataset.aba;
       Central.el.querySelectorAll('.lg-tab').forEach(t => t.classList.toggle('on', t === b));
@@ -753,5 +893,8 @@ async function iniciarCampeonato() {
   Liga.prepararDados();
   if (Liga.carregar()) Central.mostrar(); else Escolha.mostrar();
 }
+
+/** Liga a Base ao campeonato (evita importação circular: ela só usa estes módulos dentro de funções). */
+Base.ligar({ Liga, Elenco, Tatica, aoFechar: () => Central.mostrar() });
 
 export { Clubes, Elenco, Liga, Sim, Central, Escolha, Uniformes, Dados, iniciarCampeonato, continuarCampeonato, novoCampeonato };

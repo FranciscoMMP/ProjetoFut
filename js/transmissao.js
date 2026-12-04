@@ -4,6 +4,7 @@ import { syncSliders } from './main.js';
 import { Cores, Estadio } from './render-sprites.js';
 import { Som } from './audio.js';
 import { Tatica, Painel } from './tatica.js';
+import { Lesao } from './lesao.js';
 
 /* =============================================================================
    TRANSMISSÃO: narração (Ctx + bancos de frases), relógio da partida, minuto a minuto, cartões, gols do adversário,
@@ -220,14 +221,15 @@ class TransmissaoMetodos {
   cartoesDaPartida() {
     const out = {};
     for (const T of [this.lineups.us, this.lineups.op])
-      out[T.idx] = T.elenco.filter(p => p.cj).map(p => ({ nome: p.nome, am: p.cj.am != null, verm: p.cj.verm != null }));
+      out[T.idx] = T.elenco.filter(p => p.cj).map(p => ({ id: p.id, nome: p.nome, am: p.cj.am != null, verm: p.cj.verm != null }));
     return out;
   }
   /** Campeonato: grava o resultado e os cartões (suspensões), simula os outros 9 jogos da rodada (bots) e salva. */
   registrarLiga(cartoes) {
     const m = this.match, fx = m.fx, casa = fx.h === Liga.S.user;
     const g = m.log.slice().sort((a, b) => a.min - b.min).map(e => [Math.max(1, Math.min(90, e.min)), (e.us === casa) ? 'h' : 'a', e.scorer || 'Autor não informado']);
-    Liga.concluirRodada(fx, casa ? m.home : m.away, casa ? m.away : m.home, g, cartoes);
+    if (m.pen) fx.pen = { eu: m.pen.eu, ele: m.pen.ele };                                  // decisão por pênaltis em campo (copas): a carreira respeita
+    Liga.concluirRodada(fx, casa ? m.home : m.away, casa ? m.away : m.home, g, cartoes, [fx.h, fx.a]);   // lesões dos dois times já foram sorteadas minuto a minuto
   }
 
   /* ----- Sistema tático durante a partida (campeonato) ----- */
@@ -240,15 +242,74 @@ class TransmissaoMetodos {
    * Depois de uma expulsão no campeonato: o time fica com um a menos (forças, atributos e lances recalculados) e o buraco fica
    * no setor do expulso. O rival (bot) recompõe a zaga trazendo um atacante; no seu time a narração avisa e você decide.
    */
-  aposExpulsao(side, p, min) {
+  aposExpulsao(side, p, min, motivo) {
     const L = this.lineups, T = side === 'us' ? L.us : L.op;
     if (side === 'opp' && p.vaga === 'DEF') {
       const a = Tatica.ativos(T.ata).find(q => !q.expulso);
       if (a && !a.expulso) { Tatica.trocarPosicoes(T, p, a); this.feed(min, 'tat', '', this.cx.fmt(`{O} se reorganiza: ${a.nomeFalado} recua para cobrir a defesa e o time fica com um a menos no ataque.`), false, 'op'); }
     }
-    if (side === 'us') this.feed(min, 'tat', '', this.cx.fmt(Narracao.EXPULSO_US[p.vaga] || Narracao.EXPULSO_US.MEI), false, 'us');
+    if (side === 'us' && motivo !== 'lesao') this.feed(min, 'tat', '', this.cx.fmt(Narracao.EXPULSO_US[p.vaga] || Narracao.EXPULSO_US.MEI), false, 'us');
     this.atualizarVazios(); Tatica.recalc(T); Object.assign(this.attr, Elenco.attr(L.us, L.op));
     this.ajustarPlano(); this._hudKey = ''; this.refreshStatus();
+    if (side === 'us') this.forcarTatica(motivo === 'lesao'
+      ? `LESÃO: ${p.nomeFalado} não pode continuar e não há substituição possível. Reorganize o time e toque em "Voltar ao jogo".`
+      : `EXPULSÃO: ${p.nomeFalado} está fora. Reorganize o time (formação, postura, cobertura do setor) e toque em "Voltar ao jogo".`);
+  }
+  /**
+   * Abre sozinha a Tática & Elenco quando o SEU time perde um jogador em campo (expulsão, ou lesão com troca automática).
+   * Offline o relógio fica parado enquanto a tela está aberta; online (contra bot ou outro técnico) quem decide é o controlador
+   * da partida, que abre a tela por tempo limitado SEM gastar um dos tempos técnicos. Nada acontece em simulações silenciosas.
+   */
+  forcarTatica(texto) {
+    if (this._quiet || !this.lineups || !this.tj || !this.match || this.match.simulated || this.match.over) return;
+    if (this.online) { if (this.online.taticaForcada) this.online.taticaForcada(texto); return; }
+    if (Painel.aberta()) { Painel.avisar(texto, 'warn'); Painel.render(); return; }       // já aberta (ex.: intervalo): só avisa
+    Painel.abrir('jogo'); if (!Painel.aberta()) return;                                   // fora da transmissão (lance do usuário) não abre
+    Painel.avisar(texto, 'warn'); Painel.render();
+  }
+  /**
+   * Lesões minuto a minuto (campeonato): cada jogador em campo tem uma chance pequena, multiplicada pelo cansaço de AGORA,
+   * pela idade, pela volta recente de lesão e pela postura (regras em lesao.js). No máximo 2 lesões por time e jogo.
+   */
+  sortearLesoes(min) {
+    const L = this.lineups, m = this.match, cont = m.lesoes || (m.lesoes = { us: 0, op: 0 });
+    for (const side of ['us', 'op']) {
+      const T = L[side], post = side === 'us' ? Tactics.postura : 'equilibrada', ritmo = (Tatica.POSTURAS[post] || Tatica.POSTURAS.equilibrada).ritmo;
+      if (cont[side] >= 2) continue;
+      for (const p of T.tit) {
+        if (p.expulso) continue;
+        const pr = Lesao.riscoMinuto(p, { energia: p.energia, ritmo, entrada: Lesao.entrada(Liga.S, p) });
+        if (Math.random() < pr) { this.lesionar(side, T, p, min); break; }
+      }
+    }
+  }
+  /**
+   * Um jogador se machuca: a lesão é gravada no campeonato (fica fora os próximos jogos) e ele deixa o campo.
+   * Se ainda há substituições (limite de 5) e alguém no banco, entra o reserva mais adequado à vaga; senão o time segue com um a menos.
+   */
+  lesionar(side, T, p, min) {
+    const m = this.match, L = this.lineups, cx = this.cx, t = side === 'us' ? 'us' : 'op', g = Lesao.gravidade(p);
+    Lesao.registrar(Liga.S, p, g); (m.lesoes || (m.lesoes = { us: 0, op: 0 }))[side]++;
+    p.lesionado = g.dias; p.lesao = { tipo: g.tipo, grau: g.grau };
+    const saiu = side === 'us' ? this.tj.saiu : (m.saiuOp || (m.saiuOp = new Set())), feitas = side === 'us' ? this.tj.subs : (m.subsOp || 0);
+    const slot = Tatica.slots(T.form).find(s => s.key === p.slotKey);
+    const banco = T.elenco.filter(q => !q.slotKey && !Tatica.indisp(q) && !q.expulso && !saiu.has(q.nome));
+    const fim = `${g.tipo.toLowerCase()}, fora por ${Lesao.fmtDias(g.dias)}`;
+    Som.apito('curto');
+    if (slot && banco.length && feitas < Tatica.MAX_SUBS) {
+      const melhor = Math.max(...banco.map(q => Tatica.fator(q, slot.vaga, slot.pos, slot.ala3)));
+      const entra = banco.filter(q => Tatica.fator(q, slot.vaga, slot.pos, slot.ala3) === melhor).sort((a, b) => Tatica.valorVaga(slot, b) - Tatica.valorVaga(slot, a))[0];
+      saiu.add(p.nome);
+      if (side === 'us') this.tj.subs++; else m.subsOp = feitas + 1;
+      Tatica.substituir(T, p, entra);
+      const texto = `LESÃO: ${p.nomeFalado} sente e não consegue continuar (${fim}). Entra ${entra.nomeFalado}.`;
+      if (side === 'us') { this.aposMudancaTatica('sub', texto); this.forcarTatica(`${texto} Confira o time e toque em "Voltar ao jogo".`); }
+      else { this.atualizarVazios(); Tatica.recalc(T); Object.assign(this.attr, Elenco.attr(L.us, L.op)); this.feed(min, 'sub', '', cx.fmt(`LESÃO no {O}: ${p.nomeFalado} deixa o campo (${fim}). Entra ${entra.nomeFalado}.`), false, 'op'); this.ajustarPlano(); this._hudKey = ''; this.refreshStatus(); }
+    } else {
+      p.expulso = true; p.lesaoJogo = true;                                          // sem substituição possível: o time joga com um a menos (o buraco pesa no setor dele)
+      this.feed(min, 'tat', '', cx.fmt(`LESÃO: ${p.nomeFalado} se machuca (${fim}) e {${side === 'us' ? 'U' : 'O'}} segue com um a menos: ${feitas >= Tatica.MAX_SUBS ? 'não há mais substituições' : 'não há quem substituí-lo'}.`), false, t);
+      this.aposExpulsao(side, p, min, 'lesao');
+    }
   }
   /**
    * Um minuto de jogo: todos em campo perdem energia (seu time no ritmo da postura escolhida, o rival no ritmo normal),
@@ -257,6 +318,7 @@ class TransmissaoMetodos {
   minutoTatico(min, quiet) {
     const L = this.lineups; if (!L || !this.match) return;
     Tatica.desgastar(L.us, Tactics.postura, 1); Tatica.desgastar(L.op, 'equilibrada', 1);
+    if (this.match.fx && Liga.S && !this.online) { this._quiet = !!quiet; try { this.sortearLesoes(min); } finally { this._quiet = false; } }   // campeonato: o cansaço de agora alimenta o risco de lesão (simulação silenciosa não abre telas)
     Tatica.recalc(L.us); Tatica.recalc(L.op);
     Object.assign(this.attr, Elenco.attr(L.us, L.op));
     if (quiet || !this.tj) return;
@@ -658,7 +720,7 @@ class TransmissaoMetodos {
     if (this.lineups && m.fx && !m.registrado) {                                                   // campeonato: resultado + simulação dos outros jogos
       m.registrado = true;
       const cartoes = this.cartoesDaPartida();                                                  // antes de limpar o estado da partida
-      Tatica.fimPartida(this.lineups.us, this.lineups.op); this.atualizarVazios(); Liga.salvarTatica();   // recuperação; rival volta inteiro
+      Tatica.fimPartida(this.lineups.us, this.lineups.op, Liga.S ? Liga.diasDeRecuperacao() : 7); this.atualizarVazios(); Liga.salvarTatica();   // recuperação; rival volta inteiro
       this.registrarLiga(cartoes);                                                              // resultado, suspensões e próxima rodada
     }
     this.$('end').classList.add('show');

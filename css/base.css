@@ -1,0 +1,49 @@
+/* ===== Tela "Base" (categorias de base): usa o tema pf-* do jogo; classes próprias com prefixo bs- ===== */
+#base { position: fixed; inset: 0; z-index: 60; display: none; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  background-color: var(--pitch-900); background-image: var(--estadio); color: var(--chalk); font-family: var(--font-body); font-size: 15px; line-height: 21px; }
+#base.show { display: block; }
+#base *, #base *::before, #base *::after { box-sizing: border-box; }
+.bs-wrap { min-height: 100%; max-width: 980px; margin: 0 auto; padding-bottom: var(--space-6, 32px); }
+.bs-panel { margin: var(--space-4, 16px); }
+.bs-body { padding: var(--space-4, 16px); display: flex; flex-direction: column; gap: 12px; }
+.bs-dica { margin: 0; color: var(--chalk-muted); }
+.bs-msg { margin: 0; padding: 8px 12px; border: 2px solid var(--gold); color: var(--gold); }
+.bs-alerta { margin: 0; padding: 8px 12px; border: 2px solid var(--red-card); color: var(--red-card); font-weight: 700; }
+.bs-vazio { margin: 0; padding: 24px 0; text-align: center; color: var(--chalk-muted); }
+.bs-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.bs-card { display: grid; grid-template-columns: minmax(0, 2fr) 64px minmax(120px, 1.4fr) auto; gap: 12px; align-items: center; padding: 10px 12px;
+  background: var(--pitch-800); border: 2px solid var(--out); }
+.bs-card.is-ult { border-color: var(--red-card); }
+.bs-card__id { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.bs-card__id > div { min-width: 0; display: flex; flex-direction: column; }
+.bs-nome { font: 800 18px/1.1 var(--font-display); letter-spacing: .03em; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bs-card small { color: var(--chalk-muted); font-size: 12px; }
+.bs-ult { color: var(--red-card); font-weight: 700; }
+.bs-card__num, .bs-card__pot { display: flex; flex-direction: column; gap: 2px; }
+.bs-card__num span, .bs-card__pot span { font: 700 11px/1 var(--font-display); letter-spacing: .1em; color: var(--chalk-muted); }
+.bs-card__pot i { font-style: normal; text-transform: lowercase; letter-spacing: 0; }
+.bs-card__num b, .bs-card__pot b { font: 800 26px/1 var(--font-display); }
+.bs-card__pot b { color: var(--gold); }
+.bs-bar { position: relative; height: 8px; background: rgba(255,255,255,.12); }
+.bs-bar__ovr { position: absolute; left: 0; top: 0; bottom: 0; background: var(--field-green, #22a05a); }
+.bs-bar__est { position: absolute; top: -2px; bottom: -2px; border: 2px solid var(--gold); background: rgba(250,204,21,.25); }
+.bs-card__acts { display: flex; gap: 8px; }
+.bs-card__acts .pf-btn-alt { min-height: 44px; padding: 0 14px; }
+.bs-conf { color: var(--red-card); border-color: var(--red-card); }
+.bs-rodape { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.bs-rodape .pf-btn { width: auto; padding: 0 var(--space-4, 16px); }
+.bs-rodape small { color: var(--chalk-muted); }
+.bs-rel summary { cursor: pointer; color: var(--chalk-muted); }
+.bs-rel ul { margin: 8px 0 0; padding-left: 18px; columns: 2; }
+@media (max-width: 640px) {
+  .bs-card { grid-template-columns: 1fr 1fr; }
+  .bs-card__id { grid-column: 1 / -1; }
+  .bs-card__pot { grid-column: 2; }
+  .bs-card__acts { grid-column: 1 / -1; }
+  .bs-card__acts .pf-btn-alt { flex: 1; }
+  .bs-rel ul { columns: 1; }
+}
+
+/* ===== Lesões na tela Tática & Elenco ===== */
+.pf-les { color: var(--red-card, #ef4444); font-weight: 700; }
+.pf-les--ret { color: var(--amber-500, #f59e0b); }

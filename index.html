@@ -29,6 +29,8 @@ html,body{background:#0B1912}
 <link rel="stylesheet" href="./css/partida.css?v=12">
 <link rel="stylesheet" href="./css/online.css?v=3">
 <link rel="stylesheet" href="./css/escolha.css?v=1">
+<link rel="stylesheet" href="./css/base.css?v=1">
+<link rel="stylesheet" href="./css/carreira.css?v=1">
 <link rel="stylesheet" href="./css/animacoes.css?v=2">
 </head>
 <body>
@@ -262,6 +264,24 @@ html,body{background:#0B1912}
           <div id="m-liga-aviso" class="pf-aviso maviso" role="alert" hidden>
             <p><b>Atenção:</b> começar um novo campeonato apaga o campeonato salvo (<span id="m-liga-perde"></span>). Não dá para desfazer.</p>
             <div class="pf-aviso__bt"><button id="m-liga-sim" class="pf-btn pf-btn--red" type="button">Apagar e começar novo</button><button id="m-liga-nao" class="pf-btn-alt" type="button">Cancelar</button></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- CARREIRA (verde-gramado): manager das Séries A, B e C, copas e Conmebol -->
+      <section class="mode pf-mode pf-mode--league pf-mode--career" aria-labelledby="m-carr-tt">
+        <div id="m-carr" class="pf-mode__head" style="cursor:default">
+          <svg class="pf-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3 3 6 1 11l4 2 1-2v10h12V11l1 2 4-2-2-5-5-3c-1 2-7 2-8 0z"/></svg>
+          <span class="pf-mode__title" id="m-carr-tt">Carreira <small>Manager</small></span>
+        </div>
+        <div id="m-carr-save" class="pf-save" hidden></div>
+        <p id="m-carr-vazio" class="pf-mode__copy">Comande um clube das Séries A, B ou C: liga, Copa do Brasil, Libertadores, transferências e base, temporada após temporada.</p>
+        <div id="m-carr-op" class="pf-mode__actions">
+          <button id="m-carr-cont" class="pf-btn" type="button" hidden><span>Continuar carreira</span><small id="m-carr-info"></small></button>
+          <button id="m-carr-novo" class="pf-btn-alt" type="button"><svg class="pf-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Nova carreira</button>
+          <div id="m-carr-aviso" class="pf-aviso maviso" role="alert" hidden>
+            <p><b>Atenção:</b> começar uma nova carreira apaga a carreira salva (<span id="m-carr-perde"></span>). Não dá para desfazer.</p>
+            <div class="pf-aviso__bt"><button id="m-carr-sim" class="pf-btn pf-btn--red" type="button">Apagar e começar nova</button><button id="m-carr-nao" class="pf-btn-alt" type="button">Cancelar</button></div>
           </div>
         </div>
       </section>

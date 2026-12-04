@@ -167,27 +167,34 @@ class PartidaBot extends PartidaBase {
   /** Mesmas regras da partida contra outro técnico: PAUSAS tempos técnicos de PAUSA_S s por time (só com o relógio correndo) e intervalo livre com limite de tempo. */
   podeTatica(m) { return !this.disputa && !m.over && (this.noIntervalo(m) || (m.phase === 'run' && this.pausasRestam > 0)); }
   /** Contra o bot a tática também pausa o relógio, mas só durante o tempo técnico (o painel fecha sozinho quando o tempo acaba). */
-  abrirTatica(intervalo) {
-    const m = this.m; if (!this.podeTatica(m) && !intervalo) return;
+  abrirTatica(intervalo, forcada) {
+    const m = this.m;
+    if (forcada ? (this.disputa || m.over) : (!this.podeTatica(m) && !intervalo)) return;
     if (Painel.aberta() && Painel.ctx) return;
-    const iv = !!intervalo || this.noIntervalo(m), min = String(Math.min(game.durMin(), m.minute)).padStart(2, '0');
+    const iv = !forcada && (!!intervalo || this.noIntervalo(m)), min = String(Math.min(game.durMin(), m.minute)).padStart(2, '0');
     let ate;
     if (iv) ate = this.intervaloAte;
-    else {
+    else if (forcada) {                                                    // perdi um jogador: a tela abre sozinha, PAUSA_S s, sem gastar tempo técnico
+      ate = performance.now() + PAUSA_S * 1000;
+      game.feed(m.minute, 'tat', '', `Tela do time aberta (${PAUSA_S} s) sem gastar tempo técnico. Pausas restantes: ${this.pausasRestam}.`);
+    } else {
       this.pausasRestam--; ate = performance.now() + PAUSA_S * 1000;
       game.feed(m.minute, 'tat', '', `TEMPO TÉCNICO (${PAUSA_S} s). Pausas restantes: ${this.pausasRestam}.`);
     }
     this.pausaAte = ate; clearInterval(this.tPausa);
-    this.abrirPainel(`AO VIVO · ${min}' · ${iv ? 'INTERVALO' : 'TEMPO TÉCNICO'} · <b id="on-pausa-t" class="on-tt-timer">--</b> s`, () => clearInterval(this.tPausa));
+    this.abrirPainel(`AO VIVO · ${min}' · ${iv ? 'INTERVALO' : forcada ? 'JOGADOR A MENOS' : 'TEMPO TÉCNICO'} · <b id="on-pausa-t" class="on-tt-timer">--</b> s`, () => clearInterval(this.tPausa));
     const tic = () => {
       const el = document.getElementById('on-pausa-t'), r = Math.max(0, Math.ceil((this.pausaAte - performance.now()) / 1000));
       if (el) el.textContent = r;
       if (r <= 0) { clearInterval(this.tPausa); if (Painel.aberta() && Painel.ctx) { Painel.avisar('Tempo esgotado: o jogo recomeça.', 'ok'); Painel.fechar(); } }
     };
     this.tPausa = setInterval(tic, 250); tic();
+    if (forcada) Painel.avisar(`${forcada} Você tem ${PAUSA_S} s; não conta como tempo técnico.`, 'warn'), Painel.render();
     if (iv) Painel.avisar(`INTERVALO · ${game.placarTxt()}. Ajuste o time e toque em "Voltar ao jogo" para o 2º tempo (${INTERVALO_S} s).`, 'ok'), Painel.render();
   }
   taticaMudou() {}
+  /** Chamado por game.forcarTatica quando meu time perde um jogador (expulsão): abre a tela de graça, com limite de tempo. */
+  taticaForcada(texto) { this.abrirTatica(false, texto); }
   fimDaPartida() { this.encerrar(); this.reportarResultado(); }
 
   /* ----- Disputa de pênaltis: você bate os seus e assiste o bot batendo ----- */
@@ -336,7 +343,9 @@ class PartidaPvP extends PartidaBase {
       S.fase = 'lance'; S.lance = { lado: p.lado, min }; S.ate = performance.now() + LANCE_MAX_S * 1000;
       return this.evento({ k: 'lance', l: p.lado, min });
     }
-    this.evento({ k: 'min', min, n: this.narracaoArbitro(min) });
+    const n = this.narracaoArbitro(min);
+    this.evento({ k: 'min', min, n });
+    for (const c of n) if (c.t === 'cartao' && c.verm && this.ladoConectado(c.l)) this.concederPausa(c.l, true);   // expulsão: o time do expulso ganha a tela do time de graça
   }
   ladoConectado(l) { const id = l === this.meuLado ? Sala.eu.id : this.adv.id; return id === Sala.eu.id || this.online.has(id); }
   /** Narração de um minuto sem lance (os gols só saem dos lances jogados); cartões com o jogador real. */
@@ -461,10 +470,12 @@ class PartidaPvP extends PartidaBase {
     else { this.fase = 'run'; if (m.phase !== 'prompt' && m.phase !== 'play') m.phase = 'run'; }
     game.feed(m.minute, 'info', '', `Você reconectou: partida em ${m.minute} min, ${game.placarTxt()}.`); game._hudKey = '';
   }
-  concederPausa(l) {
-    const S = this.S; if (!S || S.fase !== 'run' || S.pausas[l] <= 0) return;
-    S.pausas[l]--; S.fase = 'pausa'; S.pausaDe = l; S.ate = performance.now() + PAUSA_S * 1000;
-    this.evento({ k: 'pausa', l, s: PAUSA_S, restam: { ...S.pausas } });
+  /** gratis = pausa por expulsão: o time do expulso reorganiza a equipe sem gastar um dos tempos técnicos. */
+  concederPausa(l, gratis) {
+    const S = this.S; if (!S || S.fase !== 'run' || (!gratis && S.pausas[l] <= 0)) return;
+    if (!gratis) S.pausas[l]--;
+    S.fase = 'pausa'; S.pausaDe = l; S.ate = performance.now() + PAUSA_S * 1000;
+    this.evento({ k: 'pausa', l, s: PAUSA_S, restam: { ...S.pausas }, gratis: !!gratis });
   }
   /** Aplica um evento do árbitro no meu navegador (o árbitro aplica os próprios também). */
   aplicar(e) {
@@ -496,8 +507,10 @@ class PartidaPvP extends PartidaBase {
       }
       case 'pausa': {
         this.pausasRestam = e.restam; this.fase = 'pausa'; this.pausaAte = performance.now() + e.s * 1000; m.phase = 'pause';
-        game.feed(m.minute, 'tat', '', `TEMPO TÉCNICO de ${cx.club(lado)} (${e.s} s). Pausas restantes: ${cx.club('us')} ${this.pausasRestam[this.meuLado]}, ${cx.club('op')} ${this.pausasRestam[this.ladoDele]}.`, false, meu ? 'us' : 'op');
-        if (meu) { this.pausaMinha = true; this.abrirPainelPartida('TEMPO TÉCNICO'); }
+        game.feed(m.minute, 'tat', '', e.gratis
+          ? `${cx.club(lado)} reorganiza o time depois da expulsão (${e.s} s, não gasta tempo técnico).`
+          : `TEMPO TÉCNICO de ${cx.club(lado)} (${e.s} s). Pausas restantes: ${cx.club('us')} ${this.pausasRestam[this.meuLado]}, ${cx.club('op')} ${this.pausasRestam[this.ladoDele]}.`, false, meu ? 'us' : 'op');
+        if (meu) { this.pausaMinha = true; this.abrirPainelPartida(e.gratis ? 'JOGADOR A MENOS' : 'TEMPO TÉCNICO'); if (e.gratis) { Painel.avisar(`Você perdeu um jogador. Tem ${e.s} s para reorganizar o time; não conta como tempo técnico.`, 'warn'); Painel.render(); } }
         break;
       }
       case 'lance': this.fase = 'lance'; if (meu) this.meuLanceComeca(e.min); break;                 // o lance do rival é anunciado pelo spec (specDele)
@@ -735,6 +748,8 @@ class PartidaPvP extends PartidaBase {
     if (this.arbitro) this.concederPausa(this.meuLado); else this.enviar('pedePausa', { l: this.meuLado });
   }
   abrirTaticaLivre(rot) { this.abrirPainelPartida(rot); }
+  /** No PvP a abertura vem do árbitro (evento 'pausa' gratuito): o hook do game não faz nada aqui. */
+  taticaForcada() {}
   abrirPainelPartida(rot) {
     this.abrirPainel(`AO VIVO · ${String(this.m.minute).padStart(2, '0')}' · ${rot} · <b id="on-pausa-t" class="on-tt-timer">--</b> s`, () => {
       // fechar a tela: devolve a pausa (ou marca pronto no intervalo)

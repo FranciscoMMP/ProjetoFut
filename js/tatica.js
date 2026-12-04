@@ -4,6 +4,10 @@ import { miniCamisa } from './camisa.js';
 import { Elenco, Liga, Central, Uniformes, Clubes } from './campeonato.js';
 import { game } from './main.js';
 import { Som } from './audio.js';
+import { chaveJ } from './identidade.js';
+import { Lesao } from './lesao.js';
+import { DESC, fatorDias } from './descanso.js';
+import { idadeDe } from './potencial.js';
 
 /* =============================================================================
    SISTEMA TÁTICO DO CAMPEONATO
@@ -103,7 +107,7 @@ const Tatica = {
   exposicao(L) { return this.expulsos(L).reduce((f, p) => f * (this.EXPOSICAO[p.vaga] || 1), 1); },
   reducaoAtaque(L) { return this.expulsos(L).reduce((f, p) => f * (this.REDUCAO[p.vaga] || 1), 1); },
   /** Zera o estado de UMA partida (expulsão e cartões recebidos no jogo); a disciplina acumulada fica no save. */
-  limparPartida(L) { for (const p of L.elenco) { p.expulso = false; p.cj = null; } },
+  limparPartida(L) { for (const p of L.elenco) { p.expulso = false; p.cj = null; p.lesaoJogo = false; } },
 
   /* ---------------------------------- Vagas ---------------------------------- */
   _slots: new Map(),
@@ -203,16 +207,42 @@ const Tatica = {
     const med = lin.reduce((s, q) => s + this.fatorCampo(q, k), 0) / (lin.length || 1);
     return Util.clamp(this.fatorCampo(p, k) / (med || 1), 0.55, 1.3);
   },
-  /** Desgaste por minuto: fôlego alto cansa bem mais devagar; postura ofensiva acelera; goleiro quase não cansa. */
+  /** Idade do jogador na temporada do jogo (data de nascimento do JSON; sem ela, 26 anos). */
+  idade(p) { return idadeDe(p); },
+  /**
+   * Efeito da IDADE no cansaço. Até os 27 anos é neutro; depois o desgaste por minuto cresce de forma acelerada
+   * (30 anos ≈ +9%, 33 ≈ +25%, 36 ≈ +50%, teto +75%). Cada jogador tem ainda uma "condição física" individual fixa (±8%),
+   * então um de 30 anos pode cansar menos que um de 29: a idade pesa na média, mas não é regra rígida.
+   */
+  fatorIdadeGasto(a) { const d = Math.max(0, a - 27); return Math.min(1.75, 1 + 0.015 * d + 0.0045 * d * d); },
+  condicao(p) { return 1 + ((Aparencia.hash(p.nome) % 17) - 8) / 100; },
+  /** Recuperação entre rodadas pela idade: igual até os 30 anos; depois cai ~1,8% por ano (piso 78%). */
+  fatorRecuperacao(a) { return a <= 30 ? 1 : Math.max(0.78, 1 - 0.018 * (a - 30)); },
+  /** Desgaste por minuto: fôlego alto cansa bem mais devagar; postura ofensiva acelera; goleiro quase não cansa; a idade (e a condição individual) acelera. */
   gastoPorMin(p, postura) {
     const k = 1.6 - 1.2 * Util.clamp(p.folego, 1, 99) / 100, P = this.POSTURAS[postura] || this.POSTURAS.equilibrada;
-    return this.DESGASTE * k * P.ritmo * (p.vaga === 'GOL' ? 0.35 : 1);
+    return this.DESGASTE * k * P.ritmo * (p.vaga === 'GOL' ? 0.35 : 1) * this.fatorIdadeGasto(this.idade(p)) * this.condicao(p);
   },
+  /**
+   * Energia média de um jogador que é titular toda rodada no ritmo normal (jogos de bots, onde o cansaço não é acompanhado):
+   * simula algumas rodadas de desgaste e recuperação e devolve a média durante o jogo. O piso de 50% representa o rodízio do técnico.
+   */
+  energiaMedia(p) {
+    const g = this.gastoPorMin(p, 'equilibrada') * 90, rec = this.recuperacao(p); let ini = 100;
+    for (let i = 0; i < 8; i++) ini = Math.min(100, Math.max(0, ini - g) + rec);
+    return Util.clamp((ini + Math.max(0, ini - g)) / 2, 50, 100);
+  },
+  recuperacao(p) { return (30 + 0.2 * p.folego) * this.fatorRecuperacao(this.idade(p)); },
   desgastar(L, postura, min = 1, ruido = true) {
     for (const p of L.tit) if (!p.expulso) p.energia = Math.max(0, p.energia - this.gastoPorMin(p, postura) * min * (ruido ? 0.85 + Math.random() * 0.3 : 1));
   },
-  /** Recuperação entre uma rodada e outra: +40% a +50% conforme o fôlego. Quem jogou 90' no limite começa a próxima abaixo de 100%. */
-  recuperar(L) { for (const p of L.elenco) p.energia = Math.min(100, p.energia + 30 + 0.2 * p.folego); },
+  /**
+   * Recuperação por DIAS DE DESCANSO (descanso.js): `recuperacao(p)` é o que o jogador recupera em 7 dias; com 3 ou 4 dias é cerca de metade, e uma
+   * folga maior recupera um pouco mais (teto de 1,5x). Vale para todo o elenco (quem não jogou também descansa).
+   */
+  recuperarDias(L, dias) { const f = fatorDias(dias); for (const p of L.elenco) p.energia = Math.min(100, p.energia + this.recuperacao(p) * f); },
+  /** Recuperação de uma semana (um jogo por semana, como antes do calendário com dias). */
+  recuperar(L) { this.recuperarDias(L, DESC.REF_DIAS); },
   /** Intervalo: fôlego extra para quem está em campo. */
   intervalo(L) { for (const p of L.tit) if (!p.expulso) p.energia = Math.min(100, p.energia + 3); },
 
@@ -262,9 +292,11 @@ const Tatica = {
   },
   /** Nota de um jogador para uma vaga: OVR + atributo da função, pesando a energia atual. */
   valorVaga(s, p) { return (0.75 * p.ovr + 0.25 * (p[PAPEL[s.pos] || 'velocidade'] || p.ovr)) * (0.4 + 0.6 * this.fatorEnergia(p.energia)); },
-  /** Melhor escalação do elenco inteiro para a formação atual (suspensos ficam de fora). */
+  /** Melhor escalação do elenco inteiro para a formação atual (suspensos e lesionados ficam de fora). */
+  /** Não pode jogar agora: suspenso ou lesionado. */
+  indisp(p) { return !!p.suspenso || p.lesionado > 0; },
   melhor(L) {
-    this.escalar(L, L.form, this.auto(L.form, L.elenco.filter(p => !p.suspenso), (s, p) => this.valorVaga(s, p)));
+    this.escalar(L, L.form, this.auto(L.form, L.elenco.filter(p => !this.indisp(p)), (s, p) => this.valorVaga(s, p)));
   },
   /**
    * Suspensão: tira da escalação quem está suspenso e põe no lugar o melhor reserva disponível da MESMA posição da vaga
@@ -272,8 +304,8 @@ const Tatica = {
    * Devolve as trocas feitas [{ sai, entra }] para avisar o usuário.
    */
   cobrirSuspensos(L) {
-    const fora = L.tit.filter(p => p.suspenso); if (!fora.length) return [];
-    const mapa = new Map(L.slots), livres = L.elenco.filter(p => !p.slotKey && !p.suspenso), trocas = [];
+    const fora = L.tit.filter(p => this.indisp(p)); if (!fora.length) return [];
+    const mapa = new Map(L.slots), livres = L.elenco.filter(p => !p.slotKey && !this.indisp(p)), trocas = [];
     for (const sai of fora) {
       const s = this.slots(L.form).find(q => q.key === sai.slotKey); if (!livres.length) break;
       const best = Math.max(...livres.map(p => this.fator(p, s.vaga, s.pos, s.ala3)));
@@ -297,17 +329,17 @@ const Tatica = {
   /* ----------------------------- Partida e save ----------------------------- */
   lerEnergias(L, S) {
     const en = (S && S.energia) || {};
-    for (const p of L.elenco) { const e = en[p.nome]; p.energia = Number.isFinite(e) ? Util.clamp(e, 0, 100) : 100; }
+    for (const p of L.elenco) { const e = en[chaveJ(p)] ?? en[p.nome]; p.energia = Number.isFinite(e) ? Util.clamp(e, 0, 100) : 100; }   // (p.nome: save antigo)
   },
   /** Aplica o estado tático salvo (formação, postura, titulares e energias) no clube do usuário; sem save válido, usa a escalação padrão. */
   carregar(L, S) {
     this.lerEnergias(L, S);
-    const t = S && S.tat, nomes = new Map(L.elenco.map(p => [p.nome, p]));
+    const t = S && S.tat, nomes = new Map(L.elenco.map(p => [chaveJ(p), p])), porNome = new Map(L.elenco.map(p => [p.nome, p]));
     let form = this.PADRAO, mapa = null;
     if (t && this.FORMACOES.includes(t.form) && t.tit) {
       const usados = new Set(); mapa = new Map();
       for (const s of this.slots(t.form)) {
-        const p = nomes.get(t.tit[s.key]);
+        const p = nomes.get(t.tit[s.key]) || porNome.get(t.tit[s.key]);
         if (!p || usados.has(p)) { mapa = null; break; }
         usados.add(p); mapa.set(s.key, p);
       }
@@ -317,12 +349,13 @@ const Tatica = {
     L.postura = t && this.POSTURAS[t.postura] ? t.postura : 'equilibrada';
     this.escalar(L, form, mapa);
   },
-  serializar(L) { return { form: L.form, postura: L.postura || 'equilibrada', tit: Object.fromEntries([...L.slots].map(([k, p]) => [k, p.nome])) }; },
-  energias(L) { return Object.fromEntries(L.elenco.map(p => [p.nome, Math.round(p.energia * 10) / 10])); },
+  serializar(L) { return { form: L.form, postura: L.postura || 'equilibrada', tit: Object.fromEntries([...L.slots].map(([k, p]) => [k, chaveJ(p)])) }; },
+  energias(L) { return Object.fromEntries(L.elenco.map(p => [chaveJ(p), Math.round(p.energia * 10) / 10])); },
   /** Rival volta inteiro (o cansaço de uma partida não pode vazar para a simulação das rodadas seguintes). */
   resetarRival(L) { for (const p of L.elenco) p.energia = 100; this.recalc(L); },
   prepararPartida(us, op, S) { this.limparPartida(us); this.limparPartida(op); this.lerEnergias(us, S); this.recalc(us); this.resetarRival(op); },
-  fimPartida(us, op) { this.limparPartida(us); this.limparPartida(op); this.recuperar(us); this.recalc(us); this.resetarRival(op); },
+  /** Fim da partida. `dias` = recuperação a aplicar já (7 = uma semana, o padrão); null = não recuperar agora (o calendário da carreira recupera com Liga.passarDias). */
+  fimPartida(us, op, dias = DESC.REF_DIAS) { this.limparPartida(us); this.limparPartida(op); if (dias !== null) this.recuperarDias(us, dias); this.recalc(us); this.resetarRival(op); },
   resumo(L) {
     const t = this.ativos(L.tit);
     return { energia: Math.round(t.reduce((s, p) => s + p.energia, 0) / t.length), cansados: t.filter(p => p.energia < 60).length,
@@ -457,8 +490,9 @@ const Painel = {
     }
     const sai = A.t === 'tit' ? a : b, entra = A.t === 'tit' ? b : a;
     if (entra.suspenso) return `${entra.nomeFalado} está suspenso e não pode jogar esta partida.`;
+    if (entra.lesionado > 0) return `${entra.nomeFalado} está lesionado (${entra.lesao ? entra.lesao.tipo.toLowerCase() : 'lesão'}) e não pode jogar.`;
     if (vivo) {
-      if (this.expulso(sai)) return `${sai.nomeFalado} foi expulso: não pode ser substituído.`;
+      if (this.expulso(sai)) return sai.lesaoJogo ? `${sai.nomeFalado} se lesionou e não há como substituí-lo: o time segue com um a menos.` : `${sai.nomeFalado} foi expulso: não pode ser substituído.`;
       if (tj.saiu.has(entra.nome)) return `${entra.nomeFalado} já foi substituído nesta partida e não pode voltar.`;
       if (this.inicial) {
         const delta = (this.inicial.has(entra.nome) ? 0 : 1) - (this.inicial.has(sai.nome) ? 0 : 1);
@@ -563,11 +597,11 @@ const Painel = {
     /* ----- Banco de reservas (data-n = nome, mesmo gancho de antes) ----- */
     const res = L.elenco.filter(p => !p.slotKey).sort((a, b) => ORDEM_DET.indexOf(Tatica.rotPos(a)) - ORDEM_DET.indexOf(Tatica.rotPos(b)) || b.ovr - a.ovr);
     const linhaRes = p => {
-      const saiu = vivo && tj.saiu.has(p.nome), en = Math.round(p.energia), bloq = saiu || p.suspenso;
+      const saiu = vivo && tj.saiu.has(p.nome), en = Math.round(p.energia), bloq = saiu || Tatica.indisp(p);
       const fit = selP && !bloq ? (Tatica.fator(p, selP.vaga, selP.slotPos, selP.slotAla3) === 1 ? ' is-fit' : ' is-nofit') : '';
       const cj = [p.amarelos >= 2 ? '<i title="Pendurado: 2 amarelos acumulados"></i>' : ''].join('');
       return `<li><button type="button" class="pf-bench__row${selR === p ? ' is-sel' : ''}${alvoR === p ? ' is-alvo' : ''}${bloq ? ' is-out' : ''}${fit}" data-n="${esc(p.nome)}" ${bloq ? 'disabled' : ''}>
-        ${selo(p)}<span class="pf-bench__name">${esc(p.nome)}${cj ? `<span class="pf-bench__cards">${cj}</span>` : ''}${p.suspenso ? '<small>SUSPENSO · cumpre esta rodada</small>' : saiu ? '<small>JÁ SAIU</small>' : ''}</span>
+        ${selo(p)}<span class="pf-bench__name">${esc(p.nome)}${cj ? `<span class="pf-bench__cards">${cj}</span>` : ''}${p.suspenso ? '<small>SUSPENSO · cumpre esta rodada</small>' : p.lesionado > 0 ? `<small class="pf-les">LESIONADO · ${esc(p.lesao ? p.lesao.tipo : 'lesão')} · volta em ${Lesao.fmtDias(p.lesionado)}</small>` : saiu ? '<small>JÁ SAIU</small>' : p.retorno != null && p.retorno < 3 ? '<small class="pf-les pf-les--ret">VOLTOU DE LESÃO · risco maior</small>' : ''}</span>
         <span class="pf-bench__ovr">${p.ovr}</span>${enBar(en)}<em class="pf-bench__pct ${enCls(en)}">${en}%</em>
         <span class="pf-swap">${selR === p ? 'Marcado' : alvoR === p ? 'Comparando' : selP && !bloq ? 'Comparar' : 'Ver'}</span></button></li>`;
     };
@@ -618,7 +652,7 @@ const Painel = {
       </div>
       <details class="pf-rules"><summary>Regras de improviso, energia e cartões</summary>
         <h5>Improvisação</h5><p>−20% em setor vizinho (DEF↔MEI, MEI↔ATA), −30% entre defesa e ataque, goleiro improvisado −55%. Na defesa: lateral do outro lado −10%, lateral de zagueiro (ou o contrário) −15%; lateral na ala do seu lado −5%.</p>
-        <h5>Energia</h5><p>Abaixo de 60% o jogador perde velocidade, drible, marcação e reflexo; abaixo de 35% fica crítico. Fôlego alto cansa mais devagar.</p>
+        <h5>Energia</h5><p>Abaixo de 60% o jogador perde velocidade, drible, marcação e reflexo; abaixo de 35% fica crítico. Fôlego alto cansa mais devagar; depois dos 28 anos o jogador cansa mais rápido e recupera pior entre as rodadas.</p>
         <h5>Cartões</h5><p>Cartão amarelo no canto da camisa = pendurado (2 amarelos acumulados: o 3º suspende). 2 amarelos no mesmo jogo = expulsão. Expulso não pode ser substituído e cumpre suspensão na rodada seguinte.</p>
         <h5>Substituições</h5><p>Até ${Tatica.MAX_SUBS} por partida, com o relógio pausado. Trocar formação, postura ou inverter titulares não conta. Expulso deixa um buraco: mova-o trocando de posição com outro titular.</p>
       </details>
@@ -635,8 +669,7 @@ const Painel = {
     const cab = `<header class="pf-panel__head pf-panel__head--ice"><h2 id="h-sheet">${ico(ICO_CAMISA)}Ficha do jogador</h2>`;
     const p = this.ver ? L.elenco.find(q => q.nome === this.ver) : null;
     if (!p) return `${cab}</header><p class="pf-sheet__empty" aria-live="polite">Toque em um jogador (titular ou reserva) para ver os atributos dele.</p>`;
-    const nasc = p.nascimento ? new Date(p.nascimento + 'T12:00:00') : null, hoje = new Date();
-    const idade = nasc && !isNaN(nasc) ? hoje.getFullYear() - nasc.getFullYear() - (hoje < new Date(hoje.getFullYear(), nasc.getMonth(), nasc.getDate()) ? 1 : 0) : null;
+    const idade = Tatica.idade(p);                                      // idade na temporada do jogo (a mesma que pesa no cansaço e nas lesões)
     const emCampo = !!p.slotKey, imp = emCampo ? Tatica.rotuloImprov(p) : null, en = Math.round(p.energia);
     const ovrEf = emCampo ? Math.round(Tatica.ovrEf(p)) : p.ovr, gk = emCampo ? p.slotPos === 'GK' : p.posicao === 'GOL';
     const nivel = v => v >= 80 ? 'a' : v >= 70 ? 'b' : v >= 60 ? 'c' : 'd';
@@ -646,7 +679,7 @@ const Painel = {
       return `<div class="pf-attr"><span>${rot}</span><span class="pf-attr__bar"><i class="${nivel(v)}" style="width:${Util.clamp(v, 0, 99)}%"></i></span><b>${v}${ef < v ? `<small title="Valor em campo agora (improviso e cansaço)">${ef}</small>` : ''}</b></div>`;
     };
     const onde = emCampo ? `Titular · ${Tatica.slots(L.form).find(s => s.key === p.slotKey).rot}` : 'Reserva';
-    const tags = (imp ? `<span class="pf-tag pf-tag--imp">! ${esc(imp.txt)}</span>` : '') + (p.amarelos >= 2 ? '<span class="pf-tag pf-tag--card"><i></i>Pendurado</span>' : '') + (p.suspenso ? '<span class="pf-tag pf-tag--imp">Suspenso</span>' : '');
+    const tags = (imp ? `<span class="pf-tag pf-tag--imp">! ${esc(imp.txt)}</span>` : '') + (p.amarelos >= 2 ? '<span class="pf-tag pf-tag--card"><i></i>Pendurado</span>' : '') + (p.suspenso ? '<span class="pf-tag pf-tag--imp">Suspenso</span>' : '') + (p.lesionado > 0 ? `<span class="pf-tag pf-tag--imp">Lesionado: ${esc(p.lesao ? p.lesao.tipo : 'lesão')} (${p.lesionado} jogo${p.lesionado > 1 ? 's' : ''})</span>` : '') + (p.retorno != null && p.retorno < 3 ? '<span class="pf-tag pf-tag--card"><i></i>Voltou de lesão: risco maior</span>' : '') + (idade >= 31 ? '<span class="pf-tag pf-tag--card"><i></i>Veterano: cansa mais rápido</span>' : '');
     return `${cab}<button type="button" class="pf-sheet__x" data-a="ficha-x" aria-label="Fechar ficha">×</button></header>
       <div class="pf-sheet__body" aria-live="polite">
         <div class="pf-sheet__top">
@@ -694,8 +727,10 @@ const Painel = {
   alertas() {
     const L = this.L(), R = Tatica.resumo(L), nomes = l => l.map(p => esc(p.nomeFalado)).join(', ');
     const susp = L.elenco.filter(p => p.suspenso), pend = L.elenco.filter(p => p.amarelos >= 2 && !p.suspenso);
+    const les = L.elenco.filter(p => p.lesionado > 0), ret = L.tit.filter(p => p.retorno != null && p.retorno < 3);
     const itens = [R.improv ? `<b>${R.improv}</b> titular${R.improv > 1 ? 'es' : ''} fora de posição` : '', R.cansados ? `<b>${R.cansados}</b> titular${R.cansados > 1 ? 'es' : ''} abaixo de 60% de energia` : '',
                    susp.length ? `Suspenso${susp.length > 1 ? 's' : ''}: <b>${nomes(susp)}</b>` : '', pend.length ? `Pendurado${pend.length > 1 ? 's' : ''}: <b>${nomes(pend)}</b>` : '',
+                   les.length ? `Lesionado${les.length > 1 ? 's' : ''}: <b>${les.map(p => `${esc(p.nomeFalado)} (${Lesao.fmtDias(p.lesionado)})`).join(', ')}</b>` : '', ret.length ? `Recém-recuperado${ret.length > 1 ? 's' : ''} em campo (risco maior): <b>${nomes(ret)}</b>` : '',
                    ...(Liga.avisoSusp || []).map(t => `${esc(t.entra.nomeFalado)} entra no lugar de ${esc(t.sai.nomeFalado)}`)].filter(Boolean);
     return itens.length ? itens.join(' · ') : `Energia média <b>${R.energia}%</b> · titulares descansados e todos na posição de origem.`;
   },
@@ -705,9 +740,11 @@ const Painel = {
     const L = this.L(), R = Tatica.resumo(L), P = Tatica.POSTURAS[L.postura || 'equilibrada'];
     const nomes = l => l.map(p => esc(p.nomeFalado)).join(', ');
     const susp = L.elenco.filter(p => p.suspenso), pend = L.elenco.filter(p => p.amarelos >= 2 && !p.suspenso);
+    const les = L.elenco.filter(p => p.lesionado > 0);
     const alerta = [R.improv ? `${R.improv} titular${R.improv > 1 ? 'es' : ''} fora de posição` : '', R.cansados ? `${R.cansados} titular${R.cansados > 1 ? 'es' : ''} abaixo de 60% de energia` : '',
                     susp.length ? `<span class="tt-susp">Suspenso${susp.length > 1 ? 's' : ''}: ${nomes(susp)}</span>` : '',
                     pend.length ? `<i class="pend"></i> Pendurado${pend.length > 1 ? 's' : ''}: ${nomes(pend)}` : '',
+                    les.length ? `Lesionado${les.length > 1 ? 's' : ''}: ${les.map(p => `${esc(p.nomeFalado)} (${Lesao.fmtDias(p.lesionado)})`).join(', ')}` : '',
                     ...(Liga.avisoSusp || []).map(t => `${esc(t.entra.nomeFalado)} entra no lugar de ${esc(t.sai.nomeFalado)}`)]
       .filter(Boolean).join(' · ');
     return `<h3>Tática &amp; Elenco <span class="badge casa">${L.form}</span></h3><div class="lg-pad">
