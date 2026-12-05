@@ -519,7 +519,7 @@ const Online = {
           <div class="pf-sectors"><div class="pf-sector"><span>Ataque</span><b>${Math.round(L.ataque)}</b></div><div class="pf-sector"><span>Meio</span><b>${Math.round(meio)}</b></div><div class="pf-sector"><span>Defesa</span><b>${Math.round(L.defesa)}</b></div></div>
         </div>
         <p class="pf-team__alert${al.length ? ' is-warn' : ''}">${al.length ? 'Atenção: ' + al.join(' · ') + '.' : 'Escalação sem alertas.'}</p>
-        <button class="pf-btn-alt pf-btn-alt--ice" id="on-tatica" type="button" data-a="tatica">${camisa}Tática &amp; Elenco</button>
+        <button class="pf-btn-alt pf-btn-alt--ice" id="on-tatica" type="button" data-a="tatica">${camisa}Escalação &amp; Tática</button>
       </div></section>`;
   },
   telaCentral() {

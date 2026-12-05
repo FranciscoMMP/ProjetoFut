@@ -8,6 +8,7 @@ import { chaveJ } from './identidade.js';
 import { Lesao } from './lesao.js';
 import { DESC, fatorDias } from './descanso.js';
 import { idadeDe } from './potencial.js';
+import { Taticas, TS } from './taticas-salvas.js';
 
 /* =============================================================================
    SISTEMA TÁTICO DO CAMPEONATO
@@ -428,6 +429,7 @@ const Painel = {
     if (!this.ctx && (!Liga.S || !Liga.L.length)) return;
     if (volta === 'jogo' && !this.podeAbrirNoJogo()) return;
     this.volta = volta; this.sel = null; this.alvo = null; this.ver = null; this.msg = ''; this.msgTipo = '';
+    this.tsMsg = null; this.tsRen = null; this.tsDel = null; this.tsRenTxt = null;
     this.inicial = this.aoVivo() ? new Set([...this.L().slots.values()].map(p => p.nome)) : null;   // quem começou no campo: as substituições ao vivo só se efetivam ao fechar
     if (volta === 'central') Central.ocultar(); else if (volta === 'kits') Uniformes.ocultar();
     game.menuOpen = true; game.input.cancel();                      // menuOpen pausa o relógio da transmissão
@@ -450,7 +452,13 @@ const Painel = {
     }
     this.salvar();
   },
+  /** Titular machucado que ainda está em campo (o jogo só volta depois de substituí-lo). */
+  lesionadoEmCampo() { const L = this.L(); return L.tit.find(p => p.lesaoPendente && p.lesionado > 0 && !p.expulso) || null; },
   fechar() {
+    if (this.aoVivo() && this.volta === 'jogo') {
+      const ml = this.lesionadoEmCampo();
+      if (ml) { this.avisar(`${ml.nomeFalado} está lesionado e não pode continuar: substitua-o (toque nele e escolha um reserva) para voltar ao jogo.`, 'err'); return this.render(); }
+    }
     this.efetivarSubs();
     this.el.classList.remove('show'); this.sel = null; this.alvo = null;
     if (this.volta === 'online') { const c = this.ctx; if (c) { this.salvar(); this.ctx = null; c.aoFechar(); } }   // solta o time online (a Central volta a ler a liga)
@@ -465,11 +473,11 @@ const Painel = {
   jog(x) { const L = this.L(); return !x ? null : x.t === 'tit' ? L.slots.get(x.k) : L.elenco.find(q => q.nome === x.n); },
   /** Escolha de jogadores: 1º toque = ficha dele; 2º toque (outro jogador) = comparação na ficha, com botão para confirmar a troca. */
   escolher(x) {
-    const A = this.sel, B = this.jog(x), nome = B && B.nome; this.ver = nome; this.msg = ''; this.msgTipo = '';
+    const A = this.sel, B = this.jog(x), nome = B && B.nome; this.ver = nome; this.msg = ''; this.msgTipo = '';   // (ver = quem aparece na ficha; abaixo volta para o 1º quando o 2º é solto)
     if (!A) { this.sel = x; this.alvo = null; return this.render(); }
     const same = (u, v) => u.t === v.t && (u.t === 'tit' ? u.k === v.k : u.n === v.n);
     if (same(A, x)) { this.sel = null; this.alvo = null; return this.render(); }                 // toque de novo no mesmo: solta
-    if (this.alvo && same(this.alvo, x)) { this.alvo = null; return this.render(); }             // toque no comparado: volta só para a ficha do primeiro
+    if (this.alvo && same(this.alvo, x)) { this.alvo = null; this.ver = (this.jog(A) || {}).nome || null; return this.render(); }             // toque no comparado: volta só para a ficha do primeiro
     if (A.t === 'res' && x.t === 'res') { this.sel = x; this.alvo = null; return this.render(); }   // dois reservas não trocam entre si: passa a seleção
     this.alvo = x; this.render();
   },
@@ -478,7 +486,7 @@ const Painel = {
     const r = this.L().elenco.find(q => q.nome === n); if (!r || r.slotKey) return;
     this.escolher({ t: 'res', n });
   },
-  cancelarTroca() { this.alvo = null; this.sel = null; this.msg = ''; this.render(); },
+  cancelarTroca() { if (this.alvo && this.sel) this.ver = (this.jog(this.sel) || {}).nome || null; else this.sel = null; this.alvo = null; this.msg = ''; this.render(); },   // com comparação aberta, cancelar volta à ficha do 1º jogador (que segue selecionado)
   /** Motivo pelo qual a troca selecionada não pode ser feita ('' = pode). */
   checarTroca(A, B) {
     const L = this.L(), vivo = this.aoVivo(), tj = game.tj;
@@ -557,6 +565,61 @@ const Painel = {
     this.salvar();
     this.avisar(`Postura ${Tatica.POSTURAS[k].nome}: ${Tatica.POSTURAS[k].desc}`, 'ok');
   },
+  /* ----- Táticas salvas (taticas-salvas.js): salvar, aplicar, editar (atualizar), renomear e excluir; só fora de partida ----- */
+  clubeTs() { return this.L().nome; },
+  /** Lê os campos de texto da seção (o painel é redesenhado a cada ação). */
+  tsAviso(txt, tipo = 'ok') { this.tsMsg = { txt, tipo }; },
+  tsSalvarNova() {
+    const L = this.L(), r = Taticas.salvar(this.clubeTs(), this.tsNome, L);
+    if (!r.ok) return this.tsAviso(r.motivo, 'err');
+    this.tsNome = ''; this.tsAtiva = r.t.id; this.tsAviso(`Tática "${r.t.nome}" salva: ${r.t.form} · ${Tatica.POSTURAS[r.t.postura].nome}.`);
+  },
+  tsAplicar(id) {
+    if (this.aoVivo()) return; const L = this.L(), t = Taticas.listar(this.clubeTs()).find(x => x.id === id); if (!t) return;
+    const r = Taticas.resolver(Tatica, L, t); if (!r) return this.tsAviso('Formação da tática não existe mais.', 'err');
+    if (r.faltam) return this.tsAviso(`Jogadores insuficientes para o ${t.form}: faltam ${r.faltam}.`, 'err');
+    L.postura = t.postura; Tatica.escalar(L, t.form, r.mapa); this.sel = null; this.alvo = null; this.ver = null; this.tsAtiva = id; this.salvar();
+    this.tsAviso(`Tática "${t.nome}" aplicada (${t.form} · ${Tatica.POSTURAS[t.postura].nome}).` + (r.trocas.length ? ` Indisponíveis no esquema, entram: ${r.trocas.map(x => x.entra.nomeFalado).join(', ')}.` : ''), r.trocas.length ? 'warn' : 'ok');
+  },
+  tsAtualizar(id) {
+    const r = Taticas.atualizar(this.clubeTs(), id, this.L()); if (!r.ok) return this.tsAviso(r.motivo, 'err');
+    this.tsAtiva = id; this.tsAviso(`Tática "${r.t.nome}" atualizada com o esquema atual.`);
+  },
+  tsRenomear(id, nome) {
+    const r = Taticas.renomear(this.clubeTs(), id, nome); if (!r.ok) return this.tsAviso(r.motivo, 'err');
+    this.tsRen = null; this.tsAviso(`Renomeada para "${r.t.nome}".`);
+  },
+  tsExcluir(id) {
+    const t = Taticas.listar(this.clubeTs()).find(x => x.id === id), r = Taticas.excluir(this.clubeTs(), id); this.tsDel = null;
+    if (!r.ok) return this.tsAviso(r.motivo, 'err'); if (this.tsAtiva === id) this.tsAtiva = null; this.tsAviso(`Tática "${t ? t.nome : ''}" excluída.`);
+  },
+  /** Seção "Táticas salvas" (painel recolhível, abaixo de Formação e postura). Fora de partida apenas. */
+  secaoTaticasSalvas(L, vivo) {
+    if (vivo) return '';                                                   // durante a partida a seção nem aparece
+    const lista = Taticas.listar(this.clubeTs()), ativa = lista.find(t => t.id === this.tsAtiva), igual = ativa && Taticas.igual(ativa, L), aberto = !!this.tsAberto;
+    const cur = ativa ? `<b>${esc(ativa.nome)}</b>${igual ? '' : ' · alterada'}` : `${lista.length} salva${lista.length === 1 ? '' : 's'}`;
+    const msg = this.tsMsg ? `<p class="pf-tmsg ${this.tsMsg.tipo}" role="status">${esc(this.tsMsg.txt)}</p>` : '';
+    const item = t => {
+      const eh = t.id === this.tsAtiva, alt = eh && !Taticas.igual(t, L), esta = Taticas.igual(t, L);
+      if (this.tsRen === t.id) return `<li class="pf-ts__it is-edit"><input class="pf-ts__in" id="t-ts-ren" type="text" maxlength="${TS.NOME_MAX}" value="${esc(this.tsRenTxt != null ? this.tsRenTxt : t.nome)}" aria-label="Novo nome da tática" data-ts="ren">
+        <div class="pf-ts__bt"><button type="button" class="pf-btn pf-btn--green" data-a="ts-ren-ok" data-id="${t.id}">Salvar nome</button><button type="button" class="pf-btn-alt" data-a="ts-ren-x">Cancelar</button></div></li>`;
+      if (this.tsDel === t.id) return `<li class="pf-ts__it is-del"><p class="pf-ts__q">Excluir <b>${esc(t.nome)}</b>? Não dá para desfazer.</p>
+        <div class="pf-ts__bt"><button type="button" class="pf-btn pf-btn--red" data-a="ts-del-ok" data-id="${t.id}">Excluir</button><button type="button" class="pf-btn-alt" data-a="ts-del-x">Cancelar</button></div></li>`;
+      return `<li class="pf-ts__it${eh ? ' is-on' : ''}"><div class="pf-ts__id"><b class="pf-ts__n">${esc(t.nome)}</b><span class="pf-ts__m">${esc(t.form)} · ${esc(Tatica.POSTURAS[t.postura] ? Tatica.POSTURAS[t.postura].nome : '')}${esta ? ' · <i class="pf-ts__tag">em uso</i>' : alt ? ' · <i class="pf-ts__tag pf-ts__tag--alt">editando: alterada</i>' : ''}</span></div>
+        <div class="pf-ts__bt"><button type="button" class="pf-btn-alt" data-a="ts-apl" data-id="${t.id}"${esta ? ' disabled' : ''}>Aplicar</button>
+          <button type="button" class="pf-btn-alt pf-btn-alt--amber" data-a="ts-upd" data-id="${t.id}"${esta ? ' disabled' : ''} title="Grava o esquema que está em campo agora por cima desta tática">Atualizar</button>
+          <button type="button" class="pf-btn-alt" data-a="ts-ren" data-id="${t.id}">Renomear</button>
+          <button type="button" class="pf-btn-alt" data-a="ts-del" data-id="${t.id}">Excluir</button></div></li>`;
+    };
+    return `<section class="pf-panel pf-ctrl pf-ts${aberto ? ' is-open' : ''}" aria-label="Táticas salvas">
+      <button type="button" class="pf-ctrl__tg" data-a="ts-tg" aria-expanded="${aberto}" aria-controls="t-ts-body">
+        <span class="pf-ctrl__tt">${ico(ICO_CAMISA)}Táticas<span class="pf-ctrl__e"> salvas</span></span><span class="pf-ctrl__cur">${cur}</span><i class="pf-ctrl__chev" aria-hidden="true"></i></button>
+      <div class="pf-ctrl__body pf-ts__body" id="t-ts-body"${aberto ? '' : ' hidden'}>${`
+        <div class="pf-ts__new"><input class="pf-ts__in" id="t-ts-nome" type="text" maxlength="${TS.NOME_MAX}" placeholder="Nome da tática (ex.: Pressão alta)" value="${esc(this.tsNome || '')}" aria-label="Nome da nova tática" data-ts="nome">
+          <button type="button" class="pf-btn pf-btn--green" data-a="ts-nova">Salvar esquema atual</button></div>
+        <p class="pf-ctrl__dica">Guarda a formação <b>${esc(L.form)}</b>, a postura <b>${esc(Tatica.POSTURAS[L.postura || 'equilibrada'].nome)}</b> e os 11 titulares de agora. Para editar uma tática: aplique, mude o time e toque em <b>Atualizar</b>.</p>
+        ${msg}${lista.length ? `<ul class="pf-ts__list">${lista.map(item).join('')}</ul>` : '<p class="pf-ctrl__dica">Nenhuma tática salva ainda.</p>'}`}</div></section>`;
+  },
   automatica() {
     const L = this.L(); if (this.aoVivo()) return;
     Tatica.melhor(L); this.sel = null; this.salvar();
@@ -617,7 +680,7 @@ const Painel = {
         <button class="pf-btn pf-btn--green" id="t-save" type="button" data-a="fechar">${esc(rotFechar)}</button></div>
       <div class="pf-tactgrid">
         <div class="pf-a-title"><section class="pf-panel pf-tbar" aria-labelledby="h-tact">
-          <header class="pf-panel__head pf-panel__head--gold"><h2 id="h-tact">${ico(ICO_CAMISA)}Tática &amp; Elenco</h2>
+          <header class="pf-panel__head pf-panel__head--gold"><h2 id="h-tact">${ico(ICO_CAMISA)}Escalação &amp; Tática</h2>
             <div class="pf-badges"><span class="pf-fbadge" id="t-form">${esc(L.form)}</span>${subs}</div></header>
           <div class="pf-tctx">${eyebrow}</div>
           <div class="pf-tstats">
@@ -639,7 +702,7 @@ const Painel = {
             <p class="pf-ctrl__dica">${dica}</p>
           </div>
           ${this.msg ? `<p class="pf-tmsg ${this.msgTipo}" role="status">${esc(msg)}</p>` : ''}
-        </section></div>
+        </section>${this.secaoTaticasSalvas(L, vivo)}</div>
         <div class="pf-a-pitch"><section class="pf-panel" aria-labelledby="h-fld">
           <header class="pf-panel__head pf-panel__head--green"><h2 id="h-fld">${ico(ICO_BOLA)}Titulares</h2><span class="pf-panel__tag">${esc(L.form)} · gol embaixo</span></header>
           <div class="pf-fp" id="t-fp"><svg class="pf-fp__lines" viewBox="0 0 100 148" preserveAspectRatio="none" aria-hidden="true"><rect x="3" y="3" width="94" height="142"/><path d="M3 74h94"/><circle cx="50" cy="74" r="11"/>
@@ -747,11 +810,11 @@ const Painel = {
                     les.length ? `Lesionado${les.length > 1 ? 's' : ''}: ${les.map(p => `${esc(p.nomeFalado)} (${Lesao.fmtDias(p.lesionado)})`).join(', ')}` : '',
                     ...(Liga.avisoSusp || []).map(t => `${esc(t.entra.nomeFalado)} entra no lugar de ${esc(t.sai.nomeFalado)}`)]
       .filter(Boolean).join(' · ');
-    return `<h3>Tática &amp; Elenco <span class="badge casa">${L.form}</span></h3><div class="lg-pad">
+    return `<h3>Escalação &amp; Tática <span class="badge casa">${L.form}</span></h3><div class="lg-pad">
       <div class="tt-mini"><div><span>Formação</span><b>${L.form}</b></div><div><span>Postura</span><b>${P.nome}</b></div>
         <div class="${R.cansados ? 'warn' : ''}"><span>Energia média</span><b>${R.energia}%</b></div><div class="${R.improv ? 'warn' : ''}"><span>Improvisados</span><b>${R.improv}</b></div></div>
       <p class="lg-msg">${alerta || 'Titulares descansados e todos na posição de origem.'}</p>
-      <button type="button" class="btn" data-a="tat">Abrir Tática &amp; Elenco</button></div>`;
+      <button type="button" class="btn" data-a="tat">Abrir Escalação &amp; Tática</button></div>`;
   },
 };
 
@@ -767,8 +830,24 @@ Painel.el.addEventListener('click', e => {
     case 'form': Painel.formacao(b.dataset.v); Painel.render(); break;
     case 'post': Painel.postura(b.dataset.v); Painel.render(); break;
     case 'auto': Painel.automatica(); Painel.render(); break;
+    case 'ts-tg': Painel.tsAberto = !Painel.tsAberto; Painel.render(); break;
+    case 'ts-nova': Painel.tsSalvarNova(); Painel.render(); break;
+    case 'ts-apl': Painel.tsAplicar(b.dataset.id); Painel.render(); break;
+    case 'ts-upd': Painel.tsAtualizar(b.dataset.id); Painel.render(); break;
+    case 'ts-ren': Painel.tsRen = b.dataset.id; Painel.tsRenTxt = null; Painel.tsDel = null; Painel.render(); { const i = document.getElementById('t-ts-ren'); if (i) { i.focus(); i.select(); } } break;
+    case 'ts-ren-ok': Painel.tsRenomear(b.dataset.id, (document.getElementById('t-ts-ren') || {}).value); Painel.render(); break;
+    case 'ts-ren-x': Painel.tsRen = null; Painel.render(); break;
+    case 'ts-del': Painel.tsDel = b.dataset.id; Painel.tsRen = null; Painel.render(); break;
+    case 'ts-del-ok': Painel.tsExcluir(b.dataset.id); Painel.render(); break;
+    case 'ts-del-x': Painel.tsDel = null; Painel.render(); break;
     case 'ficha-x': Painel.ver = null; Painel.render(); break;
   }
+});
+// Campos de texto das táticas salvas: guardam o que foi digitado (o painel é redesenhado a cada ação) e Enter confirma
+Painel.el.addEventListener('input', e => { const t = e.target; if (t.dataset && t.dataset.ts === 'nome') Painel.tsNome = t.value; else if (t.dataset && t.dataset.ts === 'ren') Painel.tsRenTxt = t.value; });
+Painel.el.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || !e.target.dataset || !e.target.dataset.ts) return; e.preventDefault();
+  if (e.target.dataset.ts === 'nome') { Painel.tsSalvarNova(); Painel.render(); } else if (Painel.tsRen) { Painel.tsRenomear(Painel.tsRen, e.target.value); Painel.render(); }
 });
 // Botão TÁTICA / SUBSTITUIR da transmissão (pausa o cronômetro enquanto a tela está aberta)
 $('bc-tat').addEventListener('click', () => { if (game.online && game.online.abrirTatica) game.online.abrirTatica(); else Painel.abrir('jogo'); });

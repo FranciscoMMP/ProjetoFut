@@ -49,6 +49,10 @@ export const Ponte = {
   guardarTatica() {
     if (!this.c || !Liga.S || !Liga.S.calendario || !Liga.L[Liga.S.user]) return;
     this.c.extra = this.c.extra || {}; this.c.extra.tat = Tatica.serializar(Liga.L[Liga.S.user]);
+    // os titulares de agora também vão para o elenco do mundo (p.titular): painel, tabela do Elenco e simulações enxergam a escalação atual
+    const L = Liga.L[Liga.S.user], ids = new Set(L.tit.map(p => chaveJ(p))), eu = C.clubeUsuario(this.c);
+    // (se um titular acabou de ser vendido/emprestado, o mundo já escolheu o substituto: não sobrescreve com os 10 que sobraram da Liga)
+    if (eu && L.tit.every(p => eu.elenco.some(q => chaveJ(q) === chaveJ(p)))) for (const p of eu.elenco) p.titular = ids.has(chaveJ(p));
   },
   /** O estado do mundo (energia, lesões, cartões, resultados do calendário) para dentro da Liga. */
   sincronizar() {
@@ -74,6 +78,16 @@ export const Ponte = {
       else if (fora) fx = Liga.montarAvulso({ nome: fora.nome, divisao: 'A', elenco: fora.jogadores, estrangeiro: true }, d.casa);   // clube estrangeiro: elenco do JSON, só para esta partida
     }
     return (this.atual = { descricao: d, fx, emCampo: !!fx });
+  },
+  /**
+   * Põe o elenco do usuário no estado de AGORA (dias de descanso já passados: energia recuperada e lesões se curando) sem montar a partida.
+   * Chamado ao abrir o painel e a Tática, para mostrarem a energia de quem vai a campo, não a do fim do jogo anterior. Idempotente.
+   */
+  preparar() {
+    const c = this.c; if (!c || c.fase !== 'jogando' || C.desempregado(c) || C.emFimDeAno(c) || !Liga.S || !Liga.S.calendario) return;
+    if (this.atual && this.atual.fx && Liga.jogoDoUsuario() === this.atual.fx && Liga.L[Liga.S.user].elenco.some(p => p.lesaoPendente)) return;
+    if (!C.prepararUsuario(c)) return;
+    this.sincronizar();
   },
   /** Simula a partida do usuário (sem entrar em campo) e põe o resultado e o desgaste na Liga. Devolve o que a carreira devolveu. */
   simular() {

@@ -12,6 +12,7 @@ import { chaveJ, atribuirIds } from './identidade.js';
 import { AJUSTE_FOLEGO } from './fisico.js';
 import { registrarCartoes as registrarCartoesClube } from './saude.js';
 import { miniCamisa } from './camisa.js';
+import { topo, cartaoClube, cabeca } from './casca.js';
 
 /* =============================================================================
    MODO CAMPEONATO BRASILEIRO SÉRIE A (OFFLINE, 38 RODADAS)
@@ -635,16 +636,15 @@ const Central = {
         </div>`;
     }
     const final = fim ? this.final(tab, pos) : '';
-    this.el.innerHTML = `<main class="pf-hub">
-      <div class="pf-hubtop"><button class="pf-foot__btn pf-back" type="button" data-a="menu" aria-label="Voltar à tela inicial">‹ Início</button><span class="pf-hubtop__t">Central do campeonato</span>
-        <div class="pf-hubtop__r"><button type="button" class="pf-foot__btn som-btn" aria-pressed="true">SOM: ON</button></div></div>
-      <div class="pf-hubgrid">
-        <div class="pf-a-head"><div class="pf-stack"><section class="pf-hubhead" aria-labelledby="h-club">
-          <div class="pf-hubhead__bar"><span>${taca}${esc(titulo)}</span><b>${esc(ano)}</b></div>
-          <div class="pf-hubhead__body">
-            <div class="pf-save__kitbox pf-save__kitbox--lg">${kit(me.vis)}</div>
-            <div class="pf-hubhead__id"><h1 class="pf-hubhead__club" id="h-club">${esc(me.nome)}</h1>
-              <div class="pf-hubhead__pos"><span class="pf-hubhead__rank${jogou ? '' : ' pf-hubhead__rank--na'}">${jogou ? pos(me.idx) + 'º' : '—'}</span><span class="pf-hubhead__lbl">Lugar</span></div></div>
+    const meu = tab.find(t => t.i === S.user);
+    this.el.innerHTML = `<main class="pf-cr pf-cr--central">
+      <div class="pf-cr-head">${topo(`Central do campeonato${ano ? ' · ' + ano : ''}`)}${cartaoClube({ visual: me.vis, nome: me.nome,
+        linha: `${esc(titulo)} · ${jogou ? pos(me.idx) + 'º lugar' : 'estreia'} · <b>${fim ? 'Encerrado' : `Rodada ${rodada} de ${Liga.total}`}</b>`,
+        fundos: [['Pontos', `${meu.P}`], ['OVR do time', me.ovr.toFixed(1).replace('.', ',')]] })}</div>
+      <div class="pf-cr-body"><div class="pf-wrap"><div class="pf-hubgrid">
+        <div class="pf-a-head"><div class="pf-stack"><section class="pf-panel pf-prox" aria-labelledby="h-club">
+          ${cabeca('gold', taca, fim ? 'Temporada encerrada' : 'Próxima partida', esc(titulo), 'h-club')}
+          <div class="pf-prox__body">
             <div class="pf-round"><div class="pf-round__lbl">${fim ? 'Campeonato encerrado · ' : 'Rodada '}<b>${fim ? Liga.total : rodada}</b> de ${Liga.total}</div>
               <div class="pf-round__bar" style="grid-template-columns:repeat(${Liga.total},1fr)" role="progressbar" aria-valuemin="0" aria-valuemax="${Liga.total}" aria-valuenow="${feitas}" aria-label="Progresso da temporada">${barra}</div></div>
             ${prox}
@@ -655,7 +655,7 @@ const Central = {
           ${this.classificacao(tab)}</section></div>
         <div class="pf-a-res"><section class="pf-panel" aria-labelledby="h-res">${this.placar()}</section></div>
         <div class="pf-a-sc"><section class="pf-panel pf-scorers" aria-labelledby="h-sc">${this.artilharia()}</section></div>
-      </div>
+      </div></div></div>
     </main>`;
     Som.atualizarBotoes();
   },
@@ -685,7 +685,7 @@ const Central = {
           <div class="pf-sectors"><div class="pf-sector"><span>Ataque</span><b>${Math.round(L.ataque)}</b></div><div class="pf-sector"><span>Meio</span><b>${Math.round(meio)}</b></div><div class="pf-sector"><span>Defesa</span><b>${Math.round(L.defesa)}</b></div></div>
         </div>
         <p class="pf-team__alert${R.improv || R.cansados ? ' is-warn' : ''}">${alerta}</p>
-        <button class="pf-btn-alt pf-btn-alt--ice" id="liga-tatica" type="button" data-a="tat">${'<svg class="pf-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3 3 6 1 11l4 2 1-2v10h12V11l1 2 4-2-2-5-5-3c-1 2-7 2-8 0z"/></svg>'}Tática &amp; Elenco</button>
+        <button class="pf-btn-alt pf-btn-alt--ice" id="liga-tatica" type="button" data-a="tat">${'<svg class="pf-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3 3 6 1 11l4 2 1-2v10h12V11l1 2 4-2-2-5-5-3c-1 2-7 2-8 0z"/></svg>'}Escalação &amp; Tática</button>
         <button class="pf-btn-alt pf-btn-alt--amber" id="liga-base" type="button" data-a="base">Base${Base.E && Base.pendentes().length ? ` <b>(${Base.pendentes().length})</b>` : ''}</button>
       </div></section>`;
   },

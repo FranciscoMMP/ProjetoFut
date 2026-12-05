@@ -296,7 +296,14 @@ class TransmissaoMetodos {
     const banco = T.elenco.filter(q => !q.slotKey && !Tatica.indisp(q) && !q.expulso && !saiu.has(q.nome));
     const fim = `${g.tipo.toLowerCase()}, fora por ${Lesao.fmtDias(g.dias)}`;
     Som.apito('curto');
-    if (slot && banco.length && feitas < Tatica.MAX_SUBS) {
+    const interativo = side === 'us' && !this._quiet && !this.online && !!this.tj && !m.simulated && !m.over;
+    if (interativo && slot && banco.length && feitas < Tatica.MAX_SUBS) {
+      // SEU time: o jogo para e o jogador machucado FICA no campo até você tirá-lo na Tática (não há troca automática).
+      p.lesaoPendente = true;
+      const texto = `LESÃO: ${p.nomeFalado} sente e não consegue continuar (${fim}). O jogo está parado: substitua-o para voltar.`;
+      this.feed(min, 'tat', '', cx.fmt(texto), false, 'us'); this.refreshStatus();
+      this.forcarTatica(texto);
+    } else if (slot && banco.length && feitas < Tatica.MAX_SUBS) {
       const melhor = Math.max(...banco.map(q => Tatica.fator(q, slot.vaga, slot.pos, slot.ala3)));
       const entra = banco.filter(q => Tatica.fator(q, slot.vaga, slot.pos, slot.ala3) === melhor).sort((a, b) => Tatica.valorVaga(slot, b) - Tatica.valorVaga(slot, a))[0];
       saiu.add(p.nome);
@@ -321,6 +328,7 @@ class TransmissaoMetodos {
     if (this.match.fx && Liga.S && !this.online) { this._quiet = !!quiet; try { this.sortearLesoes(min); } finally { this._quiet = false; } }   // campeonato: o cansaço de agora alimenta o risco de lesão (simulação silenciosa não abre telas)
     Tatica.recalc(L.us); Tatica.recalc(L.op);
     Object.assign(this.attr, Elenco.attr(L.us, L.op));
+    if (!quiet && this.tj && !this.online) { const ml = L.us.tit.find(q => q.lesaoPendente && q.lesionado > 0 && !q.expulso); if (ml && !Painel.aberta()) this.forcarTatica(`LESÃO: ${ml.nomeFalado} está machucado e precisa sair. Substitua-o para voltar ao jogo.`); }   // a tela não abriu no ato (lance rolando): insiste
     if (quiet || !this.tj) return;
     for (const p of L.us.tit) if (p.energia < 35 && !this.tj.cansados.has(p.nome)) {
       this.tj.cansados.add(p.nome);

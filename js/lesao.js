@@ -22,7 +22,7 @@ import { chaveJ } from './identidade.js';
 
 /* ----------------------------- Constantes ajustáveis ----------------------------- */
 export const LES = {
-  BASE90: 0.022,                              // chance, em 90 minutos, de um jogador "normal e descansado" se lesionar (11 titulares ≈ 0,24 lesões por jogo)
+  BASE90: 0.011,                              // chance, em 90 minutos, de um jogador "normal e descansado" se lesionar (11 titulares ≈ 0,12 lesões por jogo; com cansaço e idade, ~0,15-0,2)
   F_GOLEIRO: 0.4,
   F_RETORNO: [2.2, 1.6, 1.3, 1.1],            // multiplicador no 1º, 2º, 3º e 4º jogo depois de voltar
   PROPENSAO: [0.7, 1.3],                      // faixa da fragilidade individual (fixa por jogador)

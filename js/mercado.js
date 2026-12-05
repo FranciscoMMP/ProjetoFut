@@ -242,7 +242,7 @@ export function virarContratos(mundo, renovar = new Set()) {
       if (!c.bot) fica = renovar.has(p.nome);
       else { const pr = idade >= 34 ? .2 : p.titular ? .8 : .5; fica = r() < pr && folhaDe(c) - p.sal + sal <= c.orcSal; }
       if (fica) { p.sal = sal; p.ctr = idade <= 24 ? 4 : idade <= 29 ? 3 : 2; rel.renovados++; }
-      else { c.elenco.splice(c.elenco.indexOf(p), 1); p.titular = false; p.sal = null; p.ctr = null; mundo.livres.push(p); rel.liberados.push({ clube: c.nome, nome: p.nome }); }
+      else { c.elenco.splice(c.elenco.indexOf(p), 1); p.titular = false; p.intransferivel = false; p.sal = null; p.ctr = null; mundo.livres.push(p); rel.liberados.push({ clube: c.nome, nome: p.nome }); }
     }
     sujo(c);
   }
@@ -275,10 +275,14 @@ function recusaDoJogador(mundo, p, vend, comp, sal, salM) {
  * `oferta`/`salOfer` null = aceitar o pedido. Devolve { ok, motivo, pedido, salPedido, valor, contra? }.
  * `contra` aparece quando a única barreira é preço/salário: é a contraproposta (preço e salário pedidos).
  */
+/** Quanto o clube `vend` pede pelo jogador (livre = 0): titular custa mais; contrato no fim e "à venda" dão desconto. */
+export function pedidoDe(p, vend, ano, valor = valorMercado(p, ano)) {
+  return !vend ? 0 : r2(valor * (p.titular ? M.ASK_TITULAR : 1) * (p.ctr != null && p.ctr <= 1 ? M.ASK_CONTRATO_FIM : 1) * (p.aVenda ? M.DESCONTO_VENDA : 1));
+}
 export function avaliarCompra(mundo, comp, p, vend, oferta = null, salOfer = null) {
   const ano = mundo.ano, valor = valorMercado(p, ano), salM = salarioMercado(p, ano), ic = info(mundo, comp);
   const extra = exigenciaSalarial(p, vend, comp, mundo), salPedido = r2(salM * (1 + (Number.isFinite(extra) ? extra : 0)));
-  const pedido = !vend ? 0 : r2(valor * (p.titular ? M.ASK_TITULAR : 1) * (p.ctr != null && p.ctr <= 1 ? M.ASK_CONTRATO_FIM : 1) * (p.aVenda ? M.DESCONTO_VENDA : 1));   // à venda: desconto
+  const pedido = pedidoDe(p, vend, ano, valor);
   const preco = oferta ?? pedido, sal = salOfer ?? salPedido, base = { pedido, salPedido, valor };
   const no = motivo => ({ ok: false, motivo, ...base });
   if (vend === comp) return no('o jogador já é do clube');
@@ -304,16 +308,18 @@ export function avaliarCompra(mundo, comp, p, vend, oferta = null, salOfer = nul
   return { ok: true, motivo: '', preco: r2(preco), sal: r2(sal), ...base };
 }
 const contratoPara = (p, ano) => { const i = idadeDe(p, ano); return i <= 24 ? 4 : i <= 29 ? 3 : 2; };
+/** Número sequencial das movimentações (ordena o extrato da tela de Finanças). */
+const proxSeq = mundo => (mundo.mercado.seq = (mundo.mercado.seq || 0) + 1);
 /** Registra uma transferência já aprovada (dinheiro, elenco, contrato e histórico). Não revalida: use avaliarCompra antes. */
 export function executarTransferencia(mundo, comp, p, vend, preco, sal, janela = '') {
   const eraTit = !!p.titular;
   if (vend) vend.elenco.splice(vend.elenco.indexOf(p), 1); else mundo.livres.splice(mundo.livres.indexOf(p), 1);
-  p.titular = false; p.aVenda = false; p.aEmprestimo = false; p.sal = r2(sal); p.ctr = contratoPara(p, mundo.ano); p.janelaTroca = mundo.mercado.contador; p.anoTroca = mundo.ano;
+  p.titular = false; p.aVenda = false; p.aEmprestimo = false; p.intransferivel = false; p.sal = r2(sal); p.ctr = contratoPara(p, mundo.ano); p.janelaTroca = mundo.mercado.contador; p.anoTroca = mundo.ano;
   comp.elenco.push(p); comp.caixa = r2(comp.caixa - preco); if (vend) vend.caixa = r2(vend.caixa + preco * M.REPASSE_VENDA);
   if (vend && vend.bot) reporClube(mundo, vend);                      // o bot que vendeu contrata livre/jovem para manter o elenco válido
   if (vend && !vend.bot && eraTit) trocarTitularUsuario(vend, p);     // clube do usuário: só cobre o buraco, sem mexer na escalação dele
   for (const c of [comp, vend]) if (c) { sujo(c); if (c.bot) definirTitulares(c); sujo(c); }
-  const h = mundo.mercado.historico; h.push({ ano: mundo.ano, janela, jogador: p.nome, ovr: p.ovr, idade: idadeDe(p, mundo.ano), tit: eraTit, divDe: vend ? vend.divisao : null, divPara: comp.divisao, de: vend ? vend.nome : 'livre', para: comp.nome, preco: r2(preco), sal: r2(sal) });
+  const h = mundo.mercado.historico; h.push({ seq: proxSeq(mundo), ano: mundo.ano, janela, jogador: p.nome, ovr: p.ovr, idade: idadeDe(p, mundo.ano), tit: eraTit, divDe: vend ? vend.divisao : null, divPara: comp.divisao, de: vend ? vend.nome : 'livre', para: comp.nome, preco: r2(preco), sal: r2(sal) });
   if (h.length > M.HISTORICO_MAX) h.splice(0, h.length - M.HISTORICO_MAX);
 }
 /** Dispensa (rescisão): custa 50% de um ano de salário, sai do caixa (no máximo o que tem) e o jogador vai para os livres. */
@@ -326,7 +332,8 @@ export function dispensar(mundo, c, p) {
     if (n - 1 < V.ELENCO_MINIMO[det]) return { ok: false, motivo: `o clube precisa de ${V.ELENCO_MINIMO[det]} jogadores de ${det}` };
   }
   const custo = r2((p.sal || 0) * M.RESCISAO); c.caixa = r2(Math.max(0, c.caixa - custo));
-  c.elenco.splice(c.elenco.indexOf(p), 1); p.titular = false; p.sal = null; p.ctr = null; mundo.livres.push(p);
+  c.elenco.splice(c.elenco.indexOf(p), 1); p.titular = false; p.intransferivel = false; p.sal = null; p.ctr = null; mundo.livres.push(p);
+  if (!c.bot) { const r = mundo.mercado.rescisoes || (mundo.mercado.rescisoes = []); r.push({ seq: proxSeq(mundo), ano: mundo.ano, jogador: p.nome, custo }); if (r.length > 60) r.shift(); }
   if (c.bot) reporClube(mundo, c);
   sujo(c); if (c.bot) definirTitulares(c);
   return { ok: true, custo };
@@ -516,11 +523,11 @@ export function avaliarEmprestimo(mundo, comp, p, dono, anos = 1, extra = 0) {
 export function executarEmprestimo(mundo, comp, p, dono, anos, taxa) {
   const eraTit = !!p.titular;
   dono.elenco.splice(dono.elenco.indexOf(p), 1); comp.elenco.push(p);
-  p.titular = false; p.aVenda = false; p.aEmprestimo = false; p.emp = { dono: dono.nome, anos }; p.ctr = Math.max(p.ctr || 1, anos + 1); p.janelaTroca = mundo.mercado.contador; p.anoTroca = mundo.ano;
+  p.titular = false; p.aVenda = false; p.aEmprestimo = false; p.intransferivel = false; p.emp = { dono: dono.nome, anos }; p.ctr = Math.max(p.ctr || 1, anos + 1); p.janelaTroca = mundo.mercado.contador; p.anoTroca = mundo.ano;
   comp.caixa = r2(comp.caixa - taxa); dono.caixa = r2(dono.caixa + taxa * M.REPASSE_VENDA);
   if (dono.bot) reporClube(mundo, dono); else if (eraTit) trocarTitularUsuario(dono, p);
   for (const c of [comp, dono]) { sujo(c); if (c.bot) definirTitulares(c); sujo(c); }
-  mundo.mercado.historico.push({ ano: mundo.ano, janela: 'emprestimo', tipo: 'emprestimo', jogador: p.nome, ovr: p.ovr, idade: idadeDe(p, mundo.ano), tit: eraTit, divDe: dono.divisao, divPara: comp.divisao, de: dono.nome, para: comp.nome, preco: r2(taxa), sal: r2(p.sal || 0), anos });
+  mundo.mercado.historico.push({ seq: proxSeq(mundo), ano: mundo.ano, janela: 'emprestimo', tipo: 'emprestimo', jogador: p.nome, ovr: p.ovr, idade: idadeDe(p, mundo.ano), tit: eraTit, divDe: dono.divisao, divPara: comp.divisao, de: dono.nome, para: comp.nome, preco: r2(taxa), sal: r2(p.sal || 0), anos });
 }
 /**
  * Fim da temporada (chamar ANTES de virarContratos e virarTemporada): cada empréstimo perde 1 ano; os que acabam voltam ao dono.
@@ -564,10 +571,19 @@ export function proporEmprestimo(mundo, tomadorNome, donoNome, nomeJogador, anos
 }
 
 /* ----------------------------- Caixa de entrada do usuário ----------------------------- */
-/** Põe (ou tira) um jogador do clube do usuário na lista de venda e/ou de empréstimo. À venda custa 20% menos e atrai mais clubes. */
-export function colocarNoMercado(mundo, clubeNome, nomeJogador, { venda, emprestimo } = {}) {
+/**
+ * Põe (ou tira) um jogador do clube do usuário na lista de venda e/ou de empréstimo. À venda custa 20% menos e atrai mais clubes.
+ * `intransferivel`: ninguém faz proposta por ele; sai das listas e as propostas pendentes são descartadas. Listar de novo desfaz.
+ */
+export function colocarNoMercado(mundo, clubeNome, nomeJogador, { venda, emprestimo, intransferivel } = {}) {
   const p = acharJogador(mundo, clubeNome, nomeJogador); if (!p || p.emp) return false;
-  if (venda != null) p.aVenda = !!venda; if (emprestimo != null) p.aEmprestimo = !!emprestimo; return true;
+  if (venda != null) p.aVenda = !!venda; if (emprestimo != null) p.aEmprestimo = !!emprestimo;
+  if (venda || emprestimo) p.intransferivel = false;
+  if (intransferivel != null) {
+    p.intransferivel = !!intransferivel;
+    if (intransferivel) { p.aVenda = false; p.aEmprestimo = false; if (clubeNome === mundo.usuario && mundo.caixaEntrada) mundo.caixaEntrada = mundo.caixaEntrada.filter(o => o.jogador !== nomeJogador); }
+  }
+  return true;
 }
 /**
  * Gera a caixa de entrada do usuário (substitui a anterior): ofertas dos bots por jogadores dele, já validadas pelas regras.
@@ -582,7 +598,7 @@ export function gerarOfertasUsuario(mundo) {
   let id = 0; const ano = mundo.ano, cont = mundo.mercado.contador, org = [], orgEmp = [], bots = mundo.clubes.filter(c => c.bot);
   const sorte = (p, c, t) => rng(semente(`ofe|${ano}|${cont}|${t}|${p.nome}|${c.nome}`))();
   for (const p of u.elenco) {
-    if (p.emp) continue;
+    if (p.emp || p.intransferivel) continue;
     const idade = idadeDe(p, ano), compras = [], emps = [];
     for (const c of bots) {
       const ic = info(mundo, c), ganho = p.ovr - (ic.piorDet[p.posicaoDetalhada] ?? ic.niv - 8);
@@ -614,7 +630,42 @@ export function responderOferta(mundo, idOferta, aceitar) {
     executarTransferencia(mundo, c, p, u, av.preco, av.sal, 'usuario'); tira(); return { ok: true, preco: av.preco };
   }
   const ae = avaliarEmprestimo(mundo, c, p, u, o.anos); if (!ae.ok) return { ok: false, motivo: ae.motivo };
-  executarEmprestimo(mundo, c, p, u, o.anos, ae.taxa); tira(); return { ok: true, taxa: ae.taxa, anos: o.anos };
+  const taxa = Math.max(o.taxa, ae.taxa); if (taxa > c.caixa + 1e-9) return { ok: false, motivo: `caixa insuficiente no ${c.nome} para a taxa de R$ ${taxa} mi` };
+  executarEmprestimo(mundo, c, p, u, o.anos, taxa); tira(); return { ok: true, taxa, anos: o.anos };       // a taxa pode ser a da contraproposta
+}
+/**
+ * Contraproposta do usuário a uma oferta da caixa de entrada (compra: preço; empréstimo: taxa). O valor TEM de ser maior que o da oferta atual.
+ * O clube analisa se cabe no caixa e se faz sentido pelo valor do jogador e pela necessidade dele (ganho de overall):
+ *   - até 92% do que ele toparia pagar: aceita (e o negócio é fechado por responderOferta);
+ *   - entre 92% e 100%: aceita em metade das vezes (sorteio fixo);
+ *   - acima do limite (ou acima do caixa): recusa, e se ainda sobra margem sobe a oferta para um meio-termo;
+ *   - absurdo (mais de 35% acima do limite) ou terceira insistência: o clube retira a proposta.
+ * Devolve { ok, resultado: 'aceita'|'recontra'|'recusada'|'retirada', motivo, valor? } ou { ok:false, motivo } para entrada inválida.
+ */
+export function contraproposta(mundo, idOferta, valor) {
+  const cx = mundo.caixaEntrada || [], o = cx.find(x => x.id === idOferta); if (!o) return { ok: false, motivo: 'a proposta não existe mais' };
+  const u = clubePorNome(mundo, mundo.usuario), c = clubePorNome(mundo, o.clube), p = acharJogador(mundo, mundo.usuario, o.jogador);
+  if (!u || !c || !p) return { ok: false, motivo: 'negócio inválido' };
+  const emp = o.tipo === 'emprestimo', campo = emp ? 'taxa' : 'preco', atual = o[campo], v = r2(Number(valor)), mi = x => `R$ ${r2(x).toFixed(2).replace('.', ',')} mi`;
+  if (!Number.isFinite(v) || v <= 0) return { ok: false, motivo: 'Informe um valor.' };
+  const minimo = r2(atual + 0.1);                                                      // a contraproposta é sempre um pedido maior de verdade (pelo menos R$ 0,1 mi acima)
+  if (v < minimo - 1e-9) return { ok: false, motivo: `A contraproposta precisa ser de pelo menos ${mi(minimo)} (a oferta atual é ${mi(atual)}).` };
+  o.rodadas = (o.rodadas || 0) + 1;
+  const ref = emp ? valorMercado(p, mundo.ano) * M.TAXA_EMP * (o.anos || 1) : valorMercado(p, mundo.ano), caixa = r2(c.caixa);
+  const teto = r2(Math.min(caixa, Math.max(atual, ref * (emp ? 1.3 : 1.12) * (1 + Math.min(0.4, (o.ganho || 0) * 0.03)))));      // o máximo que topa pagar
+  const sorte = rng(semente(`ctr|${mundo.ano}|${mundo.mercado.contador}|${o.id}|${o.rodadas}|${o.jogador}|${o.clube}`))();
+  const retirar = motivo => { cx.splice(cx.indexOf(o), 1); return { ok: true, resultado: 'retirada', motivo }; };
+  if (v <= caixa + 1e-9 && (v <= teto * 0.92 + 1e-9 || (v <= teto + 1e-9 && sorte < 0.5))) {
+    o[campo] = v; return { ok: true, resultado: 'aceita', motivo: `O ${c.nome} aceitou pagar ${mi(v)}.`, valor: v };
+  }
+  const limite = Math.min(teto, caixa);
+  if (v > limite * 1.35 + 1e-9 || o.rodadas >= 3) return retirar(v > caixa * 1.35 && caixa < teto ? `O ${c.nome} não tem esse dinheiro em caixa (${mi(caixa)}) e retirou a proposta.` : `O ${c.nome} achou o valor exagerado e retirou a proposta.`);
+  const motivo = v > caixa + 1e-9 ? `não cabe no orçamento do ${c.nome} (caixa de ${mi(caixa)})` : `o ${c.nome} acha caro para ${p.nome}`;
+  if (limite > atual + 0.05) {
+    const novo = r2(atual + (limite - atual) * 0.7);
+    if (novo > atual + 0.04) { o[campo] = novo; return { ok: true, resultado: 'recontra', motivo: `Recusaram ${mi(v)}: ${motivo}. Subiram a oferta para ${mi(novo)}.`, valor: novo }; }
+  }
+  return { ok: true, resultado: 'recusada', motivo: `Recusaram ${mi(v)}: ${motivo}. A oferta continua em ${mi(atual)}.` };
 }
 
 /* ----------------------------- API para o clube do usuário ----------------------------- */
@@ -636,7 +687,7 @@ export function proporCompra(mundo, compradorNome, vendedorNome, nomeJogador, of
 /** Propostas possíveis hoje por um jogador do usuário (melhores primeiro). À venda: mais clubes e 20% mais barato. Para vender: executarOferta. */
 export function ofertasPor(mundo, vendedorNome, nomeJogador) {
   const vend = clubePorNome(mundo, vendedorNome), p = acharJogador(mundo, vendedorNome, nomeJogador), out = [];
-  if (!vend || !p) return out;
+  if (!vend || !p || p.intransferivel) return out;
   for (const c of mundo.clubes) {
     if (c === vend || !c.bot) continue;
     const ic = info(mundo, c), ganho = p.ovr - (ic.piorDet[p.posicaoDetalhada] ?? ic.niv - 8);
