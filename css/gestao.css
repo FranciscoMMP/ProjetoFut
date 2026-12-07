@@ -774,3 +774,6 @@
   .pf-cr .pf-club__name{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.1}
 }
 @media (min-width:560px) and (max-width:759px){ .pf-cr .pf-club{min-width:0} .pf-cr .pf-club__name{min-width:0;overflow-wrap:anywhere;font-size:13px;letter-spacing:0} }
+/* o texto da lista de origens não encosta na seta */
+@media (max-width:559px){ #carr .cr-compra .pf-fld select{padding:0 24px 0 6px;font-size:12.5px;letter-spacing:0;text-overflow:ellipsis} }
+@media (max-width:380px){ #carr .cr-compra .pf-fld select{font-size:11px;padding-right:20px} }
