@@ -31,7 +31,7 @@ html,body{background:#0B1912}
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="./css/estilo.css?v=4">
-<link rel="stylesheet" href="./css/telas.css?v=8">
+<link rel="stylesheet" href="./css/telas.css?v=9">
 <link rel="stylesheet" href="./css/liga.css?v=6">
 <link rel="stylesheet" href="./css/partida.css?v=13">
 <link rel="stylesheet" href="./css/online.css?v=3">
@@ -243,7 +243,7 @@ html,body{background:#0B1912}
      Os ids (m-cont, m-liga*, m-online, m-match, m-train) são usados por js/main.js: não renomear. -->
 <div id="menu">
   <main class="pf-title">
-    <div class="pf-title__top pf-cr-top"><div class="pf-wrap"><span class="t">Futebol manager · temporada 2026</span><button type="button" class="pf-ohb som-btn" aria-pressed="true">SOM: ON</button></div></div>
+    <div class="pf-title__top pf-cr-top"><div class="pf-wrap"><button id="m-app" class="pf-ohb pf-ohb--app" type="button" aria-haspopup="dialog" aria-label="Instalar na tela inicial"><svg class="pf-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M12 6v8M9 11l3 3 3-3M10 18h4"/></svg>Instalar app</button><button type="button" class="pf-ohb som-btn" aria-pressed="true">SOM: ON</button></div></div>
     <header class="pf-hero">
       <div class="pf-hero__frame"><img class="pf-pitch" src="./assets/hero-estadio.svg?v=3" width="320" height="200" alt="Estádio iluminado em pixel art com dois times perfilados para o pontapé inicial" decoding="async"></div>
       <div class="pf-hero__emblem"><div class="pf-emblem">
@@ -313,7 +313,6 @@ html,body{background:#0B1912}
     <footer class="pf-title__foot">
       <nav class="pf-foot" aria-label="Ações secundárias">
         <button id="m-train" class="pf-foot__btn" type="button" title="Tutorial passo a passo ou treino livre com lances em sequência" aria-haspopup="dialog"><svg class="pf-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14"/><path d="M12 5v14M2 9h3v6H2M22 9h-3v6h3"/><circle cx="12" cy="12" r="2.5"/></svg>Treino &amp; Tutorial</button>
-        <button id="m-app" class="pf-foot__btn" type="button" aria-haspopup="dialog"><svg class="pf-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M12 6v8M9 11l3 3 3-3M10 18h4"/></svg>Instalar na tela inicial</button>
         <span class="pf-ver">PC (mouse) e celular (toque) · temporada 2026</span>
       </nav>
     </footer>
