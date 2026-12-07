@@ -359,3 +359,4 @@
 @media (prefers-reduced-motion:reduce){ .guia-foco{ transition:none; } }
 @media (max-width:430px){ .pf-cr-top:has(.pf-ohb--guia) .pf-wrap{ gap:6px; padding-left:10px; padding-right:10px; } .pf-cr-top:has(.pf-ohb--guia) .pf-ohb{ padding:0 8px; }
   .pf-cr-top:has(.pf-ohb--guia) .pf-ohb--guia{ padding:0; width:34px; } .pf-cr .pf-cr-top:has(.pf-ohb--guia) .t{ font-size:14px; letter-spacing:.02em; } }
+.guia-balao.troca .guia-topo h3::before{ content:"Mudando de tela"; display:block; margin-bottom:5px; font-size:12px; letter-spacing:.14em; color:var(--chalk-muted); }
