@@ -1,7 +1,7 @@
 /* =============================================================================
    DECISIVO — ESTILO BASE · design system "estádio / transmissão"
      estilo.css   : tokens globais, botões, campo jogável, transmissão, Central, Tática & Elenco, modo Online
-     telas.css    : tela inicial (hub), modal Como jogar e painel Treino & Tutorial (#cfg) no tema escuro de estádio
+     telas.css    : tela inicial (hub), modais e painel Treino & Tutorial (#cfg) no tema escuro de estádio
      animacoes.css: micro-animações (transform/opacity) e o modo prefers-reduced-motion
    Paleta oficial: amarelo-ouro #FACC15 · verde-esmeralda #22C55E · branco-gelo #F8FAFC, sobre verde-escuro de estádio listrado.
    Bordas firmes (2px) e sombras sólidas que "afundam" ao toque. Tipografia: Barlow Condensed (títulos/placares) + Barlow (texto).
