@@ -34,8 +34,8 @@ const PASSOS = [
   { aba: 'mercado', sub: 'comprar', sel: '.pf-cr-tabs [data-v="mercado"]', troca: true, titulo: 'Aba Mercado', texto: 'Agora estamos na aba <b>Mercado</b>, de contratações, vendas e dinheiro.' },
   { aba: 'mercado', sub: 'comprar', sel: '.pf-msub', titulo: 'Mercado', texto: 'Três áreas: <b>Comprar</b>, <b>Propostas</b> e <b>Finanças</b>.' },
   { aba: 'mercado', sub: 'comprar', sel: '.pf-mwin2', titulo: 'Janela de transferências', texto: 'Negociações só acontecem com a janela aberta. As finanças ficam sempre disponíveis.' },
-  { aba: 'mercado', sub: 'comprar', sel: '.pf-mfil', titulo: 'Buscar reforços', texto: 'Procure por nome, origem, posição, OVR mínimo e idade máxima. No celular, as opções ficam no botão <b>Filtros</b>.' },
-  { aba: 'mercado', sub: 'comprar', sel: '.pf-mcard', titulo: 'Negociar', texto: 'O cartão compara o jogador com o seu elenco e avisa se cabe no orçamento. Em <b>Negociar</b> você oferece valor e salário, ou pede empréstimo. <b>POT</b> é o teto estimado.' },
+  { aba: 'mercado', sub: 'comprar', sel: '.pf-mfil', filtros: true, titulo: 'Buscar reforços', texto: 'Procure por nome, origem, posição, OVR mínimo e idade máxima. No celular, escolha as opções e toque em <b>Ver jogadores</b>; o botão <b>Filtros</b> traz a pesquisa de volta.' },
+  { aba: 'mercado', sub: 'comprar', sel: '.pf-mcard', filtros: false, titulo: 'Negociar', texto: 'O cartão compara o jogador com o seu elenco e avisa se cabe no orçamento. Em <b>Negociar</b> você oferece valor e salário, ou pede empréstimo. <b>POT</b> é o teto estimado.' },
   { aba: 'mercado', sub: 'ofertas', sel: '.pf-msub [data-v="ofertas"]', troca: true, titulo: 'Mercado › Propostas', texto: 'Ainda no Mercado, passamos para a área <b>Propostas</b>.' },
   { aba: 'mercado', sub: 'ofertas', sel: '[aria-labelledby="o-h"]', titulo: 'Propostas', texto: 'Ofertas de outros clubes pelos seus jogadores: aceite, recuse ou faça contraproposta. Quem está à venda atrai mais propostas, com valor menor.' },
   { aba: 'mercado', sub: 'financas', sel: '.pf-msub [data-v="financas"]', troca: true, titulo: 'Mercado › Finanças', texto: 'Agora a área <b>Finanças</b>, a última do Mercado.' },
@@ -81,7 +81,7 @@ const GuiaCarreira = {
   /** Abre o guia sobre o painel `ui` (o objeto Carr). */
   abrir(ui) {
     this.criar(); this.ui = ui;
-    this.antes = { aba: ui.aba, sub: { ...ui.sub } };
+    this.antes = { aba: ui.aba, sub: { ...ui.sub }, filtros: ui.filtrosAbertos };
     const tela = matchMedia('(max-width:559px)').matches ? 'cel' : 'desk';
     this.passos = PASSOS.filter(p => !p.so || p.so === tela);
     ui.sel = null; ui.neg = null; ui.confirma = null; ui.render(true);
@@ -90,7 +90,7 @@ const GuiaCarreira = {
   fechar() {
     if (!this.aberto()) return;
     this.el.hidden = true; clearTimeout(this.espera);
-    const ui = this.ui; ui.aba = this.antes.aba; ui.sub = this.antes.sub; ui.render(); ui.rolarTopo();
+    const ui = this.ui; ui.aba = this.antes.aba; ui.sub = this.antes.sub; ui.filtrosAbertos = this.antes.filtros; ui.render(); ui.rolarTopo();
   },
 
   /** Troca para a aba do passo (se preciso) e devolve o elemento a destacar (null = centro; undefined = não existe). */
@@ -100,6 +100,8 @@ const GuiaCarreira = {
       ui.aba = p.aba; if (p.sub) ui.sub[p.aba] = p.sub;
       ui.render(); ui.rolarTopo();
     }
+    // no celular, os cartões de jogador só aparecem com os filtros fechados; a busca é mostrada com eles abertos
+    if (p.filtros !== undefined && ui.filtrosAbertos !== p.filtros) { ui.filtrosAbertos = p.filtros; ui.render(true); }
     if (!p.sel) return null;
     const alvo = ui.el.querySelector(p.sel);
     return alvo && alvo.getClientRects().length ? alvo : undefined;

@@ -77,10 +77,11 @@ const telaAberta = () => Carr.aberta() || EscolhaCarreira.aberta() || Central.ab
 function openMenu() {
   game.menuOpen = true; game.input.cancel();
   const tela = telaAberta();
-  // "Continuar" só aparece com um treino/partida pausado pelo botão Menu (nunca por cima da Central ou da escolha do clube)
-  const canResume = !tela && game.started && !(game.mode === 'match' && game.match.over);
+  // "Continuar partida" só aparece com uma partida pausada pelo botão Menu (nunca por cima da Central ou da escolha do clube).
+  // No treino não há o que retomar: o menu fica sem o botão e sem rolagem.
+  const canResume = !tela && game.started && game.mode !== 'train' && !game.match.over;
   document.getElementById('m-cont').style.display = canResume ? '' : 'none';
-  document.getElementById('m-cont-t').textContent = game.mode === 'train' ? 'Continuar treino' : 'Continuar partida';
+  document.getElementById('m-cont-t').textContent = 'Continuar partida';
   ligaMenu(true);                              // o card do Brasileirão abre sempre com Continuar / Novo campeonato visíveis
   carreiraMenu(true);                          // idem para o card da Carreira
   menuEl.classList.add('show');

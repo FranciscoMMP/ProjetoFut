@@ -160,7 +160,8 @@ const Pick = {
    ============================================================================= */
 const Carr = {
   el: null, c: null, aba: 'inicio', sub: { inicio: 'jogo', elenco: 'principal', mercado: 'comprar', comp: 'A', compv: 'tabela' },
-  ord: { k: 'ovr', dir: -1 }, posFiltro: 'T', ordMercado: 'ovr', ofAberta: null, ofValor: null, ofRes: null, sel: null, neg: null, msg: null, filtroMercado: { origem: 'T', pos: 'T', busca: '', idadeMax: 40, ovrMin: 0 }, confirma: null, renovar: null,
+  ord: { k: 'ovr', dir: -1 }, posFiltro: 'T', ordMercado: 'ovr', ofAberta: null, ofValor: null, ofRes: null, sel: null, neg: null, msg: null, filtrosAbertos: true,   // celular: Mercado › Comprar abre na pesquisa; a lista aparece em "Ver jogadores"
+  filtroMercado: { origem: 'T', pos: 'T', busca: '', idadeMax: 40, ovrMin: 0 }, confirma: null, renovar: null,
 
   aberta() { return !!this.el && this.el.classList.contains('show'); },
   ocultar() { if (this.el) this.el.classList.remove('show'); },
@@ -188,7 +189,7 @@ const Carr = {
   async apagar() { await Armazem.apagar(SLOT); localStorage.removeItem(RESUMO); },
   /** Abre o painel com a carreira `c` (nova: salva já). */
   async entrar(c, nova) {
-    this.c = c; Ponte.c = c; this.aba = 'inicio'; this.sub.inicio = 'jogo'; this.sub.elenco = 'principal'; this.sub.compv = 'tabela'; this.rodada = {}; this.sel = null; this.neg = null; this.msg = null; this.confirma = null; this.renovar = null;
+    this.c = c; Ponte.c = c; this.aba = 'inicio'; this.sub.inicio = 'jogo'; this.sub.elenco = 'principal'; this.sub.compv = 'tabela'; this.rodada = {}; this.filtrosAbertos = true; this.sel = null; this.neg = null; this.msg = null; this.confirma = null; this.renovar = null;
     Central.aoCarreira = () => this.mostrar(); Ponte.aoMudar = () => this.salvar();
     if (nova) await this.salvar();
     this.mostrar();
@@ -233,9 +234,9 @@ const Carr = {
     const limpar = () => { this.toastEl.classList.remove('is-on'); this.sel = null; this.neg = null; this.msg = null; this.confirma = null; this.ofAberta = null; this.ofValor = null; this.ofRes = null; };
     const f = {
       guia: () => GuiaCarreira.abrir(this),
-      menu: () => this.voltarAoMenu(), aba: () => { this.aba = v; this.filtrosAbertos = false; limpar(); this.render(); this.rolarTopo(); },
+      menu: () => this.voltarAoMenu(), aba: () => { this.aba = v; this.filtrosAbertos = true; limpar(); this.render(); this.rolarTopo(); },
       'ver-elenco': () => { this.aba = 'elenco'; this.sub.elenco = 'principal'; limpar(); this.render(); this.rolarTopo(); },
-      sub: () => { this.sub[b.dataset.g] = v; limpar(); this.render(true); },
+      sub: () => { this.sub[b.dataset.g] = v; if (b.dataset.g === 'mercado') this.filtrosAbertos = true; limpar(); this.render(true); },
       rod: () => { this.rodada[this.sub.comp] = +v; this.render(true); },
       avancar: () => this.avancar(), 'dem-aceitar': () => this.aceitarProposta(v), jogar: () => this.jogar(), sim: () => this.simular(), tat: () => this.abrirTatica(),
       pos: () => { this.posFiltro = v; this.render(true); },
