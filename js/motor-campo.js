@@ -1334,6 +1334,10 @@ class Game {
   /* ----- Carregamento de cenário ----- */
   /** Monta o lance a partir do spec: atacantes, zagueiros, bola e estado (substitui o reset fixo). */
   loadScenario(spec) {
+    const T = spec.tut || null;                  // TUTORIAL: regras da etapa (js/tutorial.js)
+    this.semGoleiro = !!(T && T.semGoleiro); this.defParada = !!(T && T.defParada); this.matesParados = !!(T && T.matesParados);
+    this.tutE = { k: 0, parada: 0, ok: false, avaliado: false }; this.contato = { mx: 0, my: 0 };
+    document.body.classList.toggle('tutorial', !!T);
     this.scn = spec; this.loadId = (this.loadId || 0) + 1;   // loadId: o Renderer usa para destacar o jogador no início do lance
     this.attackers = spec.attackers.map(s => {
       const a = new Player(s.num, s.x, s.y); a.pos = s.pos; a.slot = s.slot;
@@ -1342,6 +1346,7 @@ class Game {
     });
     this.player = this.attackers[0];
     this.keeper.reset();
+    if (this.semGoleiro) this.keeper.y = 0;
     this.defenders = spec.defenders.map(s => new Defender(s));
     this.holdY = spec.holdY; this.tac = spec.tac; this.setPiece = spec.setPiece ? {} : null;
     this.pressIdx = 0; this.pressAtt = null; this.stallTime = 0; this.pass = null;
@@ -1472,11 +1477,15 @@ class Game {
   }
   loadTrainingPlay() {
     this.loadScenario(this.trainPick ? this.trainPick(this.trainStats.plays) : Scenarios.treino(this.trainStats.plays));
+    this.$('next').textContent = this.tutorial ? 'Pular etapa' : 'Novo lance'; this._hudKey = '';
     this.showBanner(); this.$('tip').textContent = this.scn.tip || '';
   }
 
   /** Ajudas visuais (linha de impedimento, alvo do passe, zona de cancelar): no treino e na partida conforme as configurações de gameplay. */
-  get aids() { return this.mode === 'train' ? this.trainAids !== false : this.showAids; }
+  get aids() { return this.tutorial ? true : this.mode === 'train' ? this.trainAids !== false : this.showAids; }
+
+  /** Regras da etapa do tutorial em andamento (null fora do tutorial). */
+  get tutorial() { return (this.mode === 'train' && this.scn && this.scn.tut) || null; }
 
   /** O lance terminou (gol, fora, defesa, desarme ou impedimento): a bola não pode mais ser jogada. */
   get locked() { return this.scored || this.out || this.stopped; }
@@ -1511,14 +1520,14 @@ class Game {
 
   /* ----- Fase 1: estilingue (apenas direção e força) ----- */
   canGrab(p, grab) {
-    if (this.locked || this.strike || this.ball.state !== 'carried') return false;
+    if (this.locked || this.strike || this.ball.state !== 'carried' || (this.tutorial && this.tutorial.semMira)) return false;
     return Math.hypot(p.x - this.ball.x, p.y - this.ball.y) <= grab ||
            Math.hypot(p.x - this.player.x, p.y - this.player.y) <= grab;
   }
   startAim(sx, sy) {
     const ant = this.ultimaMira;                                // mira anterior nesta posse (null = acabou de dominar / lance novo)
     const frz = !ant || this.semMirar >= CFG.AIM_FREEZE_RECARGA ? CFG.AIM_FREEZE : ant.frz;   // frz: segundos de tempo parado que restam
-    this.aim = { sx, sy, dx: 0, dy: 0, t: 0, frz, lim: this.setPiece ? CFG.AIM_TIME_PARADA : CFG.AIM_TIME };   // lim: bola parada dá mais tempo
+    this.aim = { sx, sy, dx: 0, dy: 0, t: 0, frz, lim: this.tutorial ? 20 : this.setPiece ? CFG.AIM_TIME_PARADA : CFG.AIM_TIME };   // lim: bola parada (e o tutorial) dá mais tempo
     this.ultimaMira = this.aim; this.semMirar = 0;
   }
   aimEscape() {
@@ -1533,6 +1542,7 @@ class Game {
   updateAim(sx, sy) {
     const a = this.aim; if (!a) return;
     a.dx = (sx - a.sx) / this.renderer.s; a.dy = (sy - a.sy) / this.renderer.s;
+    if (Math.hypot(a.dx, a.dy) >= CFG.MIN_PULL) a.puxou = true;       // tutorial: distingue cancelar de um simples toque
   }
   computeShot() {
     const a = this.aim; if (!a) return null;
@@ -1611,8 +1621,9 @@ class Game {
     return { pts, land };
   }
   releaseAim() {
-    const shot = this.computeShot();
+    const shot = this.computeShot(), puxou = !!(this.aim && this.aim.puxou);
     this.aim = null;
+    if (!shot && puxou && this.tutorial) this.tutorial.cancelou(this);
     if (!shot || this.ball.state !== 'carried') return;
     this.decide = null;
     if (this.arremesso) {                                         // lateral com as mãos: solta direto (não existe ponto de contato)
@@ -1626,7 +1637,7 @@ class Game {
     //  - bola conduzida: desliza reta ou em diagonal.
     const info = this.recvInfo, first = this.sinceRecv < 1.0 && !!info && !this.setPiece;
     let kind, dir = Math.random() < 0.5 ? 1 : -1, slope = Math.random() < 0.5 ? 1 : -1, n = 2;
-    if (this.setPiece) kind = 'still';
+    if (this.setPiece || (this.tutorial && this.tutorial.bolaCalma)) kind = 'still';
     else if (first) {
       const sp = Math.hypot(info.vx, info.vy) || 1;
       if (Math.abs(info.vx) / sp > 0.25) dir = info.vx > 0 ? 1 : -1;       // vinha para a direita => entra pela esquerda
@@ -1634,7 +1645,7 @@ class Game {
       else if (info.bounces > 0) { kind = Rnd.chance(0.4) ? 'drop' : 'bounce'; n = Util.clamp(info.bounces + 1, 2, 3); }
       else kind = 'fly';
     } else kind = Rnd.chance(0.6) ? 'slide' : 'diag';
-    this.strike = { shot, mx: 0, my: 0, t: 0, p: 0, dir, kind, first, slope, n, x0: Rnd.r(0.3, 0.7), lim: this.setPiece ? CFG.STRIKE_TIME_PARADA : CFG.STRIKE_TIME };
+    this.strike = { shot, mx: 0, my: 0, t: 0, p: 0, dir, kind, first, slope, n, x0: Rnd.r(0.3, 0.7), lim: this.tutorial ? 8 : this.setPiece ? CFG.STRIKE_TIME_PARADA : CFG.STRIKE_TIME };
   }
 
   /* ----- Fase 2: ponto de contato ----- */
@@ -1657,6 +1668,7 @@ class Game {
     const s = this.strike; if (!s) return;
     const cruz = this.cruzaAgora(s.shot), kick = this.buildKick(s.shot, s.mx, s.my);
     const b = this.ball, p = this.player;
+    this.contato = { mx: s.mx, my: s.my };                       // ponto de contato escolhido (conferido pelo tutorial)
     const rec = this.findReceiver(this.predict(kick));
     this.restartKick = !!this.setPiece || this.corner;          // bola parada: ninguém da equipe pode tocar de novo antes de goleiro/zagueiro
     this.penaltyHold = false;
@@ -1863,7 +1875,7 @@ class Game {
   updateAttackers(h) {
     const p = this.player, pass = this.pass, b = this.ball;
     let chaser = null;
-    if (!pass && !this.locked && b.state === 'free' && this.cooldown <= 0) {
+    if (!pass && !this.locked && !this.matesParados && b.state === 'free' && this.cooldown <= 0) {
       let bd = Infinity;
       for (const a of this.attackers) {
         if (a === p) continue;
@@ -1876,6 +1888,7 @@ class Game {
       if (a === chaser) { a.speedMul = 1; a.target = { x: b.x, y: b.y }; a.update(h, this.attr); }
       else if (a === p) { a.speedMul = 1; a.update(h, this.attr); }
       else if (pass && a === pass.receiver) { a.speedMul = 1; if (this.locked) a.target = null; a.update(h, this.attr); }
+      else if (this.matesParados) { a.target = null; a.update(h, this.attr); }
       else this.updateTeammate(a, h);
     }
   }
@@ -1939,6 +1952,7 @@ class Game {
     b.state = 'carried'; b.vz = 0; b.z = 0; this.sinceRecv = 0; this.ultimaMira = null;   // acabou de dominar: chute agora é "de primeira"
     this.setActive(a);
     this.pass = null; this.path = [];
+    if (this.tutorial) this.tutorial.recebeu(this, a);
   }
 
   /* ----- Defesa: duelos, zagueiros e goleiro ----- */
@@ -2244,7 +2258,7 @@ class Game {
   }
   collideKeeper() {
     const k = this.keeper, b = this.ball, K = AI.KEEPER;
-    if (this.locked || b.state !== 'free' || k.palmCd > 0) return;   // acabou de espalmar: não toca de novo na mesma bola
+    if (this.semGoleiro || this.locked || b.state !== 'free' || k.palmCd > 0) return;   // acabou de espalmar: não toca de novo na mesma bola
     if (!this.naArea(b.x, b.y)) {                                     // fora da área: sem mãos, só o corpo (até a altura do peito)
       if (Math.hypot(b.x - k.x, b.y - k.y) < CFG.PLAYER_R + CFG.BALL_R && b.z <= AI.DEF.BLOCK_Z) this.rebaterNoGoleiro(k);
       return;
@@ -2308,8 +2322,9 @@ class Game {
     if (b.state === 'carried') { this.flightMaxZ = 0; b.bounces = 0; } else if (b.state === 'free') this.flightMaxZ = Math.max(this.flightMaxZ || 0, b.z);   // como a bola veio: alta? quicou?
     if (this.setPiece && b.state !== 'carried') this.setPiece = null;   // bola saiu do pé: barreira e marcação liberadas
     this.updateAttackers(h);
-    this.keeper.update(h, this);
-    this.updateDefense(h);
+    if (!this.semGoleiro) this.keeper.update(h, this);
+    if (!this.defParada) this.updateDefense(h);
+    else for (const d of this.defenders) { d.vx = d.vy = 0; if (d.clearCd > 0) d.clearCd -= h; }   // tutorial: bonecos parados
     this.separateAll();
     if (!this.locked) this.folegoLance(h);
     if (this.penaltyHold) this.keepOutOfBox();
@@ -2344,6 +2359,7 @@ class Game {
       if (this.path.length < 600 && Math.hypot(b.vx, b.vy) > 8) this.path.push({ x: b.x, y: b.y });
       this.updatePass(h);
     }
+    if (this.tutorial) this.tutorial.passo(this, h);
   }
 
   /**

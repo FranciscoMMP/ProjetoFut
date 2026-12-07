@@ -750,7 +750,8 @@ class Renderer {
     this.setWorld(ctx);
     this.drawPitch(ctx);
     Estadio.desenhar(ctx, this, tw, this.festa(game));                // ambientação do mandante, só fora das linhas
-    if (game.aids && !game.noOffside) this.drawOffsideLine(ctx, game);
+    if (game.aids && !game.noOffside && (!game.tutorial || game.tutorial.impedimento)) this.drawOffsideLine(ctx, game);
+    if (game.tutorial) game.tutorial.desenhar(ctx, game, tw);
 
     if (game.path.length > 1) {
       ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.lineWidth = 2; ctx.lineJoin = 'round';
@@ -836,7 +837,7 @@ class Renderer {
     const assiste = !!(game.online && game.online.assistindo);                          // lance de outro técnico (online): sem instruções nem fôlego
     const wait = game.mode === 'match' && !game.firstTouched && !game.locked && !assiste;
     const hint = wait ? 'LANCE PARADO: toque no gramado ou arraste da bola para começar' : game.arremesso ? 'LATERAL: arraste da bola para trás e solte. Curto = bola baixa no pé; longo = bola alta para cabecear' : game.setPiece ? 'BOLA PARADA: arraste da bola para trás para chutar ou passar' : 'Toque no gramado: correr  •  Arraste da bola para trás: chute ou passe (mire num companheiro)';
-    if (!(game.strike || assiste) && hint) this.placaTela(ctx, hint, this.w / 2, this.h - 22, 14, 'rgba(10,15,12,.78)', PAL.chalk, 'rgba(248,250,252,.28)', FNB);
+    if (!(game.strike || assiste || game.tutorial) && hint) this.placaTela(ctx, hint, this.w / 2, this.h - 22, 14, 'rgba(10,15,12,.78)', PAL.chalk, 'rgba(248,250,252,.28)', FNB);
 
     if (!game.strike && !game.trans) this.drawOffscreenArrows(ctx, game);
     if (!game.strike && !game.trans && !game.locked && !assiste) this.drawPainelFolego(ctx, game, tw);
@@ -1017,7 +1018,7 @@ class Renderer {
     this.drawIndicador(ctx, p, t);
 
     // 2) sprites (sombra + boneco), ordenados pela posição dos pés
-    const lista = [game.keeper, ...game.defenders, ...game.attackers].sort((u, v) => u.y - v.y);
+    const lista = [...(game.semGoleiro ? [] : [game.keeper]), ...game.defenders, ...game.attackers].sort((u, v) => u.y - v.y);
     for (const e of lista) desenharJogador(ctx, e);
 
     // 3) textos (número da camisa acima da cabeça dos atacantes + função tática sob os pés)

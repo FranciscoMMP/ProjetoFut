@@ -7,6 +7,7 @@ import { Som } from './audio.js';
 import { Online } from './online-lobby.js';
 import { Carr, EscolhaCarreira } from './carreira-ui.js';
 import { Treino, Ajustes } from './treino.js';
+import { Tutorial } from './tutorial.js';
 
 /* =============================================================================
    NEW STAR TREINEIROS — ponto de entrada (ES Modules)
@@ -121,23 +122,87 @@ const fecharCarreira = () => { Carr.ocultar(); EscolhaCarreira.ocultar(); };
 function closeMenu() { game.menuOpen = telaAberta(); menuEl.classList.remove('show'); }
 document.getElementById('menu-btn').addEventListener('click', openMenu);
 document.getElementById('m-cont').addEventListener('click', closeMenu);
-document.getElementById('m-train').addEventListener('click', () => { fecharCarreira(); Central.ocultar(); Escolha.ocultar(); Online.ocultar(); Treino.fechar(); game.startTraining(); closeMenu(); });
+/** Entra no Treino: etapa = null abre o treino livre; 0 começa o tutorial. */
+function entrarTreino(etapa) {
+  fecharCarreira(); Central.ocultar(); Escolha.ocultar(); Online.ocultar(); Treino.fechar();
+  game.tutorialIdx = etapa; game.startTraining(); closeMenu();
+}
+
+// ----- Treino / Tutorial: escolha no menu, sugestão ao começar campeonato ou carreira e tela de conclusão -----
+const tutEl = document.getElementById('tut-modal');
+let seguirDepois = null;                       // modo que a pessoa ia começar quando aceitou o tutorial
+game.tutorialTotal = Tutorial.total;
+
+function modalTut(titulo, corpo, botoes, aoFechar) {
+  document.getElementById('tut-tt').textContent = titulo;
+  document.getElementById('tut-corpo').innerHTML = corpo;
+  const pe = document.getElementById('tut-pe'); pe.textContent = '';
+  for (const [texto, classe, acao] of botoes) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = classe; b.textContent = texto;
+    b.addEventListener('click', () => { tutEl.hidden = true; acao(); }); pe.appendChild(b);
+  }
+  tutEl.aoFechar = aoFechar || null; tutEl.hidden = false; pe.firstChild.focus();
+}
+function fecharTut() { if (tutEl.hidden) return; tutEl.hidden = true; if (tutEl.aoFechar) tutEl.aoFechar(); }
+tutEl.addEventListener('click', e => { if (e.target.closest('[data-tut="fechar"]')) fecharTut(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') fecharTut(); });
+
+function escolherTreino() {
+  modalTut('Treino', '<p><b>Tutorial:</b> aprenda a correr, passar, chutar e dar efeito, um passo de cada vez.</p><p><b>Treino livre:</b> lances em sequência, com ajustes em Configurar.</p>', [
+    ['Tutorial', 'pf-btn', () => { seguirDepois = null; entrarTreino(0); }],
+    ['Treino livre', 'pf-btn-alt', () => { seguirDepois = null; entrarTreino(null); }],
+  ]);
+}
+/** Oferece o tutorial antes de começar um campeonato ou uma carreira. */
+function sugerirTutorial(nome, seguir) {
+  modalTut('Quer aprender a jogar?', `<p>O tutorial ensina os controles em poucos minutos. Ao terminar, você segue para ${nome}.</p>`, [
+    ['Fazer o tutorial', 'pf-btn', () => { seguirDepois = { nome, seguir }; entrarTreino(0); }],
+    ['Agora não', 'pf-btn-alt', seguir],
+  ]);
+}
+function concluirTutorial() {
+  game.menuOpen = true; game.input.cancel(); game.started = false;
+  const depois = seguirDepois;
+  const sair = () => { seguirDepois = null; openMenu(); };
+  const botoes = [
+    depois ? [`Começar ${depois.nome}`, 'pf-btn', () => { seguirDepois = null; openMenu(); depois.seguir(); }] : ['Treino livre', 'pf-btn', () => entrarTreino(null)],
+    ['Refazer o tutorial', 'pf-btn-alt', () => entrarTreino(0)],
+    ['Voltar ao menu', 'pf-btn-alt', sair],
+  ];
+  modalTut('Tutorial concluído!', '<p>Você já sabe o essencial. Nas partidas, lembre também:</p><ul>' +
+    '<li>O lance fica parado até o seu primeiro toque.</li>' +
+    '<li>Cruzamentos fortes na área e escanteios viram cabeçada automática.</li>' +
+    '<li>No lateral, arrasto curto sai no pé; longo vai para a cabeça.</li>' +
+    '<li>Depois de dominar um passe, o tempo para por um instante para você decidir.</li>' +
+    '<li>Jogador cansado corre menos. Use TÁTICA / SUBSTITUIR no campeonato.</li></ul>', botoes, sair);
+}
+/** Fim de uma etapa do tutorial. Devolve true se há um próximo lance para carregar. */
+game.aoFimTutorial = pulou => {
+  if (pulou || game.tutE.ok) game.tutorialIdx++;
+  if (game.tutorialIdx < Tutorial.total) return true;
+  game.tutorialIdx = Tutorial.total - 1;
+  concluirTutorial(); return false;
+};
+document.getElementById('m-train').addEventListener('click', escolherTreino);
 document.getElementById('m-match').addEventListener('click', () => { fecharCarreira(); Central.ocultar(); Escolha.ocultar(); Online.ocultar(); Treino.fechar(); game.startMatch(); closeMenu(); });
 // Modo online: lobby + snake draft (a sala continua conectada se você voltar ao menu)
 $m('m-online').addEventListener('click', () => { fecharCarreira(); menuEl.classList.remove('show'); Online.abrir(); });
 $m('m-liga-cont').addEventListener('click', () => { fecharCarreira(); menuEl.classList.remove('show'); Online.ocultar(); continuarCampeonato(); });
 $m('m-liga-novo').addEventListener('click', () => {
   if (Liga.resumoSalvo()) { $m('m-liga-aviso').hidden = false; $m('m-liga-sim').focus(); }      // há save: confirma antes de apagar
-  else { fecharCarreira(); menuEl.classList.remove('show'); Online.ocultar(); novoCampeonato(); }
+  else sugerirTutorial('o Brasileirão', comecarLiga);
 });
-$m('m-liga-sim').addEventListener('click', () => { fecharCarreira(); menuEl.classList.remove('show'); Online.ocultar(); novoCampeonato(); });
+const comecarLiga = () => { fecharCarreira(); menuEl.classList.remove('show'); Online.ocultar(); novoCampeonato(); };
+$m('m-liga-sim').addEventListener('click', () => sugerirTutorial('o Brasileirão', comecarLiga));
 // Carreira: continuar (abre o painel do manager) e nova (escolha entre os 60 clubes)
 $m('m-carr-cont').addEventListener('click', () => { menuEl.classList.remove('show'); Online.ocultar(); Central.ocultar(); Escolha.ocultar(); Carr.continuar(); });
 $m('m-carr-novo').addEventListener('click', () => {
   if (Carr.resumoSalvo()) { $m('m-carr-aviso').hidden = false; $m('m-carr-sim').focus(); }
-  else { menuEl.classList.remove('show'); Online.ocultar(); Central.ocultar(); Escolha.ocultar(); EscolhaCarreira.mostrar(); }
+  else sugerirTutorial('a carreira', comecarCarreira);
 });
-$m('m-carr-sim').addEventListener('click', async () => { await Carr.apagar(); menuEl.classList.remove('show'); Online.ocultar(); Central.ocultar(); Escolha.ocultar(); EscolhaCarreira.mostrar(); });
+// o save antigo só é apagado quando a pessoa de fato segue para a carreira nova (não ao entrar no tutorial)
+const comecarCarreira = async () => { if (Carr.resumoSalvo()) await Carr.apagar(); menuEl.classList.remove('show'); Online.ocultar(); Central.ocultar(); Escolha.ocultar(); EscolhaCarreira.mostrar(); };
+$m('m-carr-sim').addEventListener('click', () => sugerirTutorial('a carreira', comecarCarreira));
 $m('m-carr-nao').addEventListener('click', () => { $m('m-carr-aviso').hidden = true; });
 $m('m-liga-nao').addEventListener('click', () => { $m('m-liga-aviso').hidden = true; });
 

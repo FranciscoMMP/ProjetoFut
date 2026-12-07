@@ -157,6 +157,13 @@
 .pf-how li::before{content:counter(how);position:absolute;left:var(--space-2);top:var(--space-2);display:grid;place-items:center;width:26px;height:26px;font:800 15px/1 var(--font-display);color:var(--out);background:var(--gold);border-radius:var(--radius-sm)}
 .pf-how b{color:var(--chalk)}
 
+/* ===== Modal do Treino / Tutorial ===== */
+.pf-tut{width:min(460px,100%)}
+.pf-tut p{margin:0 0 var(--space-3);font-size:14.5px;line-height:1.5;color:var(--soft)}
+.pf-tut ul{margin:0;padding-left:18px;font-size:14px;line-height:1.55;color:var(--soft)}
+.pf-tut .pf-modal__foot{display:flex;flex-direction:column;gap:var(--space-2)}
+.pf-tut .pf-modal__foot button{width:100%;min-height:48px}
+
 /* ===== Painel de configurações de gameplay (Treino) ===== */
 .drawer{position:fixed;inset:0;z-index:18;visibility:hidden;pointer-events:none;transition:visibility 0s linear .3s}
 .drawer.open{visibility:visible;pointer-events:auto;transition:visibility 0s}
