@@ -7,6 +7,7 @@ import { CFG, M, Tactics, Scenarios, TRAIN_ATTR } from './motor-campo.js';
      semMira     : não deixa puxar o estilingue (etapas só de corrida)
      bolaCalma   : bola parada no centro da tela de contato (mais fácil de acertar)
      impedimento : desenha a linha de impedimento
+     esperaToque : lance congelado até o primeiro toque do jogador
    Ganchos chamados pelo motor: passo(), recebeu(), cancelou() e desenhar().
    Para criar uma etapa nova basta acrescentar um item em ETAPAS.
    ============================================================================= */
@@ -81,8 +82,8 @@ const ETAPAS = [
     gol: () => true },
 
   { titulo: 'Valendo', sub: '3 atacantes x 1 zagueiro e goleiro',
-    dica: v => `Junte tudo: ${v.toLowerCase()} para correr, arraste da bola para passar ou chutar. Os companheiros procuram espaço sozinhos. Faça o gol!`,
-    regras: { impedimento: true },
+    dica: v => `O lance só começa no seu primeiro toque, então olhe com calma. Junte tudo: ${v.toLowerCase()} para correr, arraste da bola para passar ou chutar. Os companheiros procuram espaço sozinhos. Faça o gol!`,
+    regras: { impedimento: true, esperaToque: true },
     cena: () => Tactics.assemble({ bx: cx(), by: 28 * M, na: 3, nd: 1, line: 16 * M, comp: 0.5, lat: 0.6,
       carrier: ['CM', 'AM', 'DM'], aBonus: { ST: 6, W: 5, AM: 3, WM: 3, CM: 2 }, dBonus: { CB: 8 } }),
     gol: () => true },
