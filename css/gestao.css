@@ -481,3 +481,34 @@
   #carr .cr-sub-ini{gap:4px}
   #carr .cr-sub-ini button{flex:1 1 0;min-width:0;padding:0 2px;font-size:13px;letter-spacing:.02em}
 }
+
+/* Próximo jogo: faixa única do mata-mata e quatro informações em 2 x 2 */
+.pf-cr .cr-mata{display:none}
+@media (max-width:559px){
+  #carr [data-pane="jogo"] .cr-so-desk{display:none}
+  #carr [data-pane="jogo"] .cr-pre{display:none}
+  #carr [data-pane="jogo"] .pf-nextstrip__top{display:flex;flex-wrap:nowrap;align-items:center;justify-content:space-between;gap:8px}
+  #carr [data-pane="jogo"] .pf-nextstrip__lbl{flex:1 1 auto;min-width:0;font-size:12px;letter-spacing:.08em;line-height:1.25}
+  #carr [data-pane="jogo"] .pf-venue{flex:none;font-size:11px;letter-spacing:.08em;white-space:nowrap}
+  #carr [data-pane="jogo"] .cr-mata{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:10px;padding:6px 10px;background:var(--pitch-900);border:var(--stroke-firm) solid var(--gold);border-radius:var(--radius-sm)}
+  #carr [data-pane="jogo"] .cr-mata>div{text-align:center;padding-right:10px;border-right:2px solid var(--line-green)}
+  #carr [data-pane="jogo"] .cr-mata span{display:block;font:700 10px/1 var(--font-display);letter-spacing:.1em;text-transform:uppercase;color:var(--chalk-muted)}
+  #carr [data-pane="jogo"] .cr-mata>div>b{display:block;margin-top:3px;font:800 19px/1 var(--font-display);text-transform:uppercase;white-space:nowrap;color:var(--gold)}
+  #carr [data-pane="jogo"] .cr-mata p{margin:0;font:400 12px/1.3 var(--font-body);color:var(--chalk-muted)}
+  #carr [data-pane="jogo"] .cr-mata p b{color:var(--chalk)}
+  /* quadros iguais: rótulo em cima, valor embaixo; se sobrar um número ímpar, o último ocupa a linha */
+  #carr [data-pane="jogo"] .cr-kv>div{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;align-content:center;align-items:baseline;justify-content:stretch;gap:3px 6px}
+  #carr [data-pane="jogo"] .cr-kv>div>span{grid-column:1 / -1;grid-row:1}
+  #carr [data-pane="jogo"] .cr-kv>div>b{grid-column:1;grid-row:2;line-height:1.1;white-space:nowrap}
+  #carr [data-pane="jogo"] .cr-kv>div>small{grid-column:2;grid-row:2;min-width:0;white-space:nowrap}
+  #carr [data-pane="jogo"] .cr-kv:not(:has(>.cr-so-desk))>div:last-child:nth-child(odd),
+  #carr [data-pane="jogo"] .cr-kv>div:nth-last-child(2):nth-child(odd):has(+.cr-so-desk){grid-column:1 / -1}
+}
+@media (max-width:559px) and (max-height:700px){
+  #carr [data-pane="jogo"] .cr-mata{padding:3px 8px}
+  #carr [data-pane="jogo"] .cr-mata p{display:none}
+  #carr [data-pane="jogo"] .cr-mata{grid-template-columns:1fr}
+  #carr [data-pane="jogo"] .cr-mata>div{display:flex;justify-content:center;align-items:center;gap:8px;border:0;padding:0}
+  #carr [data-pane="jogo"] .cr-mata>div>b{margin:0;font-size:16px}
+}
+@media (max-width:559px){ #carr [data-pane="jogo"] .cr-pad .cr-kv>div.cr-so-desk{display:none} }

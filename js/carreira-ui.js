@@ -336,17 +336,19 @@ const Carr = {
     const tabela = tabelaDaLiga(c.temp.ligas[eu.divisao]);
     const prox = `<section class="pf-panel" aria-labelledby="h-prox"><header class="pf-panel__head pf-panel__head--green"><h2 id="h-prox">${ICO.apito}Próxima partida</h2><span class="pf-panel__tag">${esc(d.nomeComp)}</span></header>
       <div class="cr-pad">
-        <div class="pf-nextstrip"><div class="pf-nextstrip__top"><span class="pf-nextstrip__lbl">${and ? 'Em andamento' : 'Próximo'} · <b>${esc(d.rotulo.split(' · ').slice(1).join(' · ') || d.rotulo)}</b></span>
+        <div class="pf-nextstrip"><div class="pf-nextstrip__top"><span class="pf-nextstrip__lbl"><span class="cr-pre">${and ? 'Em andamento' : 'Próximo'} · </span><b>${esc(d.rotulo.split(' · ').slice(1).join(' · ') || d.rotulo)}</b></span>
           <span class="pf-venue${d.casa || d.neutro ? '' : ' pf-venue--away'}"><i></i>${d.neutro ? 'Campo neutro' : d.casa ? 'Em casa' : 'Fora de casa'}</span></div>
           <div class="pf-nextstrip__vs">${kit(vis(eu.nome), 'pf-kit--md')}<b>${esc(vis(eu.nome).sg)}</b><span class="pf-nextstrip__x">×</span><b>${esc(adv.sg)}</b>${kit(adv, 'pf-kit--md')}<em>${esc(d.adversario)}</em></div></div>
+        ${d.mata ? `<div class="cr-mata"><div><span>${d.dois ? 'Agregado' : 'Mata-mata'}</span><b>${d.dois ? `${d.agregado[0]} x ${d.agregado[1]}` : 'Jogo único'}</b></div>
+          <p>${d.decisivo ? (d.dois ? 'Jogo da <b>volta</b>: empate no agregado vai aos <b>pênaltis</b>.' : 'Empate vai aos <b>pênaltis</b>' + (d.prorrogacao ? ' (depois da prorrogação).' : '.')) : 'Jogo de <b>ida</b>: decide na volta (sem gol fora).'}</p></div>` : ''}
         <div class="cr-kv">
           ${hoje !== null && !and ? `<div><span>Hoje</span><b id="cr-hoje">${dataDoDia(ano, hoje)}</b><small id="cr-faltam" style="display:block;margin-top:2px;color:var(--chalk-muted);font:600 12px/1.2 var(--font-body)">${falta > 0 ? `faltam ${falta} ${falta === 1 ? 'dia' : 'dias'}` : 'dia de jogo'}</small></div>` : ''}
           <div><span>${hoje !== null ? 'Próximo jogo' : 'Data'}</span><b>${dataDoDia(ano, d.dia)}</b></div>
           <div><span>Descanso</span><b>${dias === null ? '—' : dias + (dias === 1 ? ' dia' : ' dias')}</b></div>
           <div><span>Energia (titulares)</span><b style="color:${enMed < 70 ? 'var(--amber-500)' : 'var(--mint-300)'}">${enMed}%</b></div>
-          ${d.mata ? `<div><span>${d.dois ? 'Agregado' : 'Mata-mata'}</span><b>${d.dois ? `${d.agregado[0]} x ${d.agregado[1]}` : 'jogo único'}</b></div>` : ''}
+          ${d.mata ? `<div class="cr-so-desk"><span>${d.dois ? 'Agregado' : 'Mata-mata'}</span><b>${d.dois ? `${d.agregado[0]} x ${d.agregado[1]}` : 'jogo único'}</b></div>` : ''}
         </div>
-        ${d.mata ? `<p class="cr-hint">${d.decisivo ? (d.dois ? 'Jogo da <b>volta</b>: agregado empatado no fim vai aos <b>pênaltis</b>.' : 'Jogo único: empate vai aos <b>pênaltis</b>' + (d.prorrogacao ? ' (depois da prorrogação).' : '.')) : 'Jogo de <b>ida</b>: o confronto se decide na volta (sem gol fora).'}</p>` : ''}
+        ${d.mata ? `<p class="cr-hint cr-so-desk">${d.decisivo ? (d.dois ? 'Jogo da <b>volta</b>: agregado empatado no fim vai aos <b>pênaltis</b>.' : 'Jogo único: empate vai aos <b>pênaltis</b>' + (d.prorrogacao ? ' (depois da prorrogação).' : '.')) : 'Jogo de <b>ida</b>: o confronto se decide na volta (sem gol fora).'}</p>` : ''}
         <div class="cr-acts">${falta > 0 ? `<button class="pf-btn pf-btn--play" type="button" data-a="avancar"${this.correndo ? ' disabled' : ''}><span class="pf-btn__lbl">${this.correndo ? 'Passando os dias…' : `Avançar até o jogo (${falta} ${falta === 1 ? 'dia' : 'dias'})`}</span></button>`
           : `<button class="pf-btn pf-btn--play" type="button" data-a="jogar"><span class="pf-btn__lbl">${and ? 'Retomar partida' : 'Jogar partida'}</span></button>
           ${and ? '' : `<button class="pf-btn-alt pf-btn-alt--amber" type="button" data-a="sim">${ICO.apito}Simular</button>`}`}
