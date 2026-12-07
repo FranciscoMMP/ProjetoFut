@@ -12,15 +12,15 @@ const PASSOS = [
   { sel: '.pf-cc__fund', titulo: 'Orçamento', texto: '<b>Verba de transferência</b> paga as contratações. <b>Folga salarial</b> é quanto ainda cabe de salário por ano. Em vermelho, a folha estourou.' },
   { sel: '.pf-cr-tabs .pf-osg', titulo: 'As quatro abas', texto: 'Início, Elenco, Mercado e Competições. Vamos passar por cada uma.' },
 
-  { aba: 'inicio', sel: '.pf-cr-tabs [data-v="inicio"]', titulo: 'Aba Início', texto: 'Começamos pela aba <b>Início</b>: o dia a dia do clube, com o próximo jogo, a diretoria e a tabela.' },
+  { aba: 'inicio', sel: '.pf-cr-tabs [data-v="inicio"]', titulo: 'Aba Início', texto: 'Começamos pela aba <b>Início</b>: o dia a dia do clube, com o próximo jogo, os seus jogos, a diretoria e o elenco.' },
   { aba: 'inicio', sel: '.pf-qsum', titulo: 'Resumo', texto: 'Posição, campanha, <b>confiança da diretoria</b> e <b>energia</b> dos titulares, num olhar.' },
-  { aba: 'inicio', sel: '[aria-labelledby="h-prox"]', titulo: 'Próxima partida', texto: 'Adversário, data, dias de descanso e energia do time antes do jogo.' },
-  { aba: 'inicio', sel: '[aria-labelledby="h-prox"] .cr-acts', titulo: 'Avançar, jogar ou simular', texto: '<b>Avançar</b> passa os dias até o jogo (e para se chegar uma proposta). No dia, <b>Jogar partida</b> leva você aos lances e <b>Simular</b> resolve sem jogar.' },
-  { aba: 'inicio', sel: '[aria-labelledby="h-prox"] [data-a="tat"]', titulo: 'Escalação & Tática', texto: 'Escolha os titulares, a formação e a postura. Faça isso antes de cada jogo.' },
-  { aba: 'inicio', sel: '.cr-dir', titulo: 'Diretoria', texto: 'A <b>meta da temporada</b> e a <b>confiança</b>. Maus resultados geram cobrança, depois ultimato, e você pode ser demitido. A reputação é a sua, como técnico.' },
-  { aba: 'inicio', sel: '.cr-dir ~ *', titulo: 'Situação do elenco', texto: 'Lesionados, suspensos, pendurados e titulares cansados aparecem aqui.' },
+  { aba: 'inicio', sub: 'jogo', sel: '[aria-labelledby="h-prox"]', titulo: 'Próxima partida', texto: 'Adversário, data, dias de descanso e energia do time antes do jogo.' },
+  { aba: 'inicio', sub: 'jogo', sel: '[aria-labelledby="h-prox"] .cr-acts', titulo: 'Avançar, jogar ou simular', texto: '<b>Avançar</b> passa os dias até o jogo (e para se chegar uma proposta). No dia, <b>Jogar partida</b> leva você aos lances e <b>Simular</b> resolve sem jogar.' },
+  { aba: 'inicio', sub: 'jogo', sel: '[aria-labelledby="h-prox"] [data-a="tat"]', titulo: 'Escalação & Tática', texto: 'Escolha os titulares, a formação e a postura. Faça isso antes de cada jogo.' },
+  { aba: 'inicio', sub: 'clube', sel: '.cr-dir', titulo: 'Diretoria', texto: 'A <b>meta da temporada</b> e a <b>confiança</b>. Maus resultados geram cobrança, depois ultimato, e você pode ser demitido. A reputação é a sua, como técnico.' },
+  { aba: 'inicio', sub: 'clube', sel: '.cr-dir ~ *', titulo: 'Situação do elenco', texto: 'Lesionados, suspensos, pendurados e titulares cansados aparecem aqui.' },
   { aba: 'inicio', sel: '[aria-labelledby="h-tab"] .pf-legend', titulo: 'Classificação', texto: 'A tabela da sua divisão. As cores marcam as vagas em torneios, o acesso e o rebaixamento.' },
-  { aba: 'inicio', sel: '.cr-body--2 > section:nth-child(4)', titulo: 'Calendário', texto: 'Os próximos jogos de liga e copas. Muitos jogos seguidos cansam o elenco. Ao lado ou abaixo ficam os últimos resultados.' },
+  { aba: 'inicio', sub: 'jogos', sel: '.cr-cal', titulo: 'Calendário', texto: 'Os próximos jogos de liga e copas. Muitos jogos seguidos cansam o elenco. Ao lado ou abaixo ficam os últimos resultados.' },
 
   { aba: 'elenco', sub: 'principal', sel: '.pf-cr-tabs [data-v="elenco"]', troca: true, titulo: 'Aba Elenco', texto: 'Agora estamos na aba <b>Elenco</b>, onde você cuida dos jogadores: o time <b>principal</b> e a <b>base</b>.' },
   { aba: 'elenco', sub: 'principal', sel: '[aria-labelledby="h-tt"]', titulo: 'Tática em uso', texto: 'Formação, postura, energia média e jogadores fora de posição. Quem está cansado ou improvisado rende menos.' },
@@ -132,7 +132,9 @@ const GuiaCarreira = {
     const r = this.alvo.getBoundingClientRect(), pad = 5;
     const x0 = Math.max(2, r.left - pad), x1 = Math.min(W - 2, r.right + pad);
     const y0 = Math.max(2, r.top - pad);
-    let y1 = Math.min(H - 2, r.bottom + pad);
+    // dentro de um bloco com rolagem própria (celular), o destaque termina onde o bloco termina, sem cobrir as abas de baixo
+    const bloco = this.alvo.closest('.cr-pane'), area = bloco && bloco.getBoundingClientRect();
+    let y1 = Math.min(H - 2, r.bottom + pad, area && area.height ? area.bottom + 2 : Infinity);
     if (y1 - y0 > H - bh - 3 * m) y1 = Math.max(y0 + 80, H - bh - 3 * m);          // área grande: destaca o começo e deixa espaço para o balão
     foco.style.cssText = `left:${x0}px;top:${y0}px;width:${x1 - x0}px;height:${y1 - y0}px`;
     const x = Math.max(m, Math.min(W - bw - m, (x0 + x1) / 2 - bw / 2));

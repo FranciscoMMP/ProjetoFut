@@ -157,7 +157,7 @@ const Pick = {
    PAINEL DO MANAGER
    ============================================================================= */
 const Carr = {
-  el: null, c: null, aba: 'inicio', sub: { elenco: 'principal', mercado: 'comprar', comp: 'A' },
+  el: null, c: null, aba: 'inicio', sub: { inicio: 'jogo', elenco: 'principal', mercado: 'comprar', comp: 'A' },
   ord: { k: 'ovr', dir: -1 }, posFiltro: 'T', ordMercado: 'ovr', ofAberta: null, ofValor: null, ofRes: null, sel: null, neg: null, msg: null, filtroMercado: { origem: 'T', pos: 'T', busca: '', idadeMax: 40, ovrMin: 0 }, confirma: null, renovar: null,
 
   aberta() { return !!this.el && this.el.classList.contains('show'); },
@@ -186,7 +186,7 @@ const Carr = {
   async apagar() { await Armazem.apagar(SLOT); localStorage.removeItem(RESUMO); },
   /** Abre o painel com a carreira `c` (nova: salva já). */
   async entrar(c, nova) {
-    this.c = c; Ponte.c = c; this.aba = 'inicio'; this.sub.elenco = 'principal'; this.sel = null; this.neg = null; this.msg = null; this.confirma = null; this.renovar = null;
+    this.c = c; Ponte.c = c; this.aba = 'inicio'; this.sub.inicio = 'jogo'; this.sub.elenco = 'principal'; this.sel = null; this.neg = null; this.msg = null; this.confirma = null; this.renovar = null;
     Central.aoCarreira = () => this.mostrar(); Ponte.aoMudar = () => this.salvar();
     if (nova) await this.salvar();
     this.mostrar();
@@ -363,10 +363,14 @@ const Carr = {
       ${quadro('Campanha', `${minha.V}<i>V</i> ${minha.E}<i>E</i> ${minha.D}<i>D</i>`, '', `<p>Saldo de gols <em>${minha.SG > 0 ? '+' : ''}${minha.SG}</em></p>`)}
       ${quadro('Confiança da diretoria', `${conf}<i>%</i>`, conf >= 36 ? 'em' : 'bad', barra(conf, conf >= 60 ? '' : conf >= 36 ? 'am' : 'rd'))}
       ${quadro('Energia dos titulares', `${enMed}<i>%</i>`, enMed < 70 ? '' : 'em', barra(enMed, corEnergia(enMed)))}</div>`;
-    return `${resumo}<div class="cr-body cr-body--2">${prox}${sit}
-      <section class="pf-panel cr-full" aria-labelledby="h-tab"><header class="pf-panel__head pf-panel__head--green"><h2 id="h-tab">${ICO.taca}Classificação</h2><span class="pf-panel__tag">Série ${eu.divisao}</span></header>${this.tabelaHtml(tabela, eu.divisao)}</section>
-      <section class="pf-panel"><header class="pf-panel__head pf-panel__head--ink"><h2>${ICO.cal}Calendário</h2><span class="pf-panel__tag">Próximos jogos</span></header>${this.calendarioHtml()}</section>
-      <section class="pf-panel"><header class="pf-panel__head pf-panel__head--gold"><h2>${ICO.taca}Últimos resultados</h2></header>${this.resultadosHtml()}</section></div>`;
+    // No celular as subabas mostram um bloco por vez (a tabela fica em Competições); no computador os blocos aparecem todos juntos.
+    const ver = this.sub.inicio, bloco = (k, html) => `<div class="cr-pane${ver === k ? ' on' : ''}" data-pane="${k}">${html}</div>`;
+    const nav = `<div class="pf-msub cr-sub-ini" role="group" aria-label="Subabas do início">${[['jogo', 'Próximo jogo'], ['jogos', 'Meus jogos'], ['clube', 'Clube']]
+      .map(([k, t]) => `<button type="button" data-a="sub" data-g="inicio" data-v="${k}" aria-pressed="${ver === k}">${t}</button>`).join('')}</div>`;
+    return `${resumo}${nav}<div class="cr-body cr-body--2">${bloco('jogo', prox)}${bloco('clube', sit)}
+      <section class="pf-panel cr-full cr-so-desk" aria-labelledby="h-tab"><header class="pf-panel__head pf-panel__head--green"><h2 id="h-tab">${ICO.taca}Classificação</h2><span class="pf-panel__tag">Série ${eu.divisao}</span></header>${this.tabelaHtml(tabela, eu.divisao)}</section>
+      ${bloco('jogos', `<section class="pf-panel cr-cal"><header class="pf-panel__head pf-panel__head--ink"><h2>${ICO.cal}Calendário</h2><span class="pf-panel__tag">Próximos jogos</span></header>${this.calendarioHtml()}</section>
+      <section class="pf-panel cr-res"><header class="pf-panel__head pf-panel__head--gold"><h2>${ICO.taca}Últimos resultados</h2></header>${this.resultadosHtml()}</section>`)}</div>`;
   },
   /* ---------- DIRETORIA ---------- */
   /** Bloco "Diretoria" da aba Início: confiança, meta da temporada, reputação do técnico e o que mexeu na confiança. */
