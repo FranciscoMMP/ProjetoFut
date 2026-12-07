@@ -787,7 +787,7 @@ class TransmissaoMetodos {
   updateHud() {
     if (this.tutorial) {
       const key = `U${this.tutorialIdx}`; if (key === this._hudKey) return; this._hudKey = key;
-      this.$('t-hud').textContent = `Tutorial • Etapa ${this.tutorialIdx + 1} de ${this.tutorialTotal}`; return;
+      this.$('t-hud').textContent = `Etapa ${this.tutorialIdx + 1} de ${this.tutorialTotal}`; return;
     }
     if (this.mode === 'train') {
       const ts = this.trainStats, key = `T${ts.plays}|${ts.goals}`; if (key === this._hudKey) return; this._hudKey = key;

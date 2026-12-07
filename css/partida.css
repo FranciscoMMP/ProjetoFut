@@ -325,3 +325,41 @@ body.mplay #tools .btn{min-height:44px;padding:0 14px;font-size:14px}
   body.mplay #clockbar{width:170px}
   body.mplay #tools .btn{min-height:40px;padding:0 10px;font-size:12px;letter-spacing:.05em}
 }
+
+/* =============================================================================
+   TOPO DO TREINO E DO TUTORIAL — mesmo tema escuro de estádio do menu
+   Só vale com body.train; o topo do lance da partida (body.mplay) não muda.
+   ============================================================================= */
+body.train #top{background-color:var(--pitch-900);background-image:var(--estadio);border-bottom:3px solid var(--gold);box-shadow:0 4px 0 var(--out);
+  padding-top:env(safe-area-inset-top)}
+body.train #hud{padding:8px 8px 0}
+/* placar da sessão: faixa de transmissão com selo dourado */
+body.train #sb-train{width:100%;max-width:640px;gap:0;padding:0;overflow:hidden;background:var(--board-green);
+  border:var(--stroke-firm) solid var(--out);border-radius:var(--radius-sm);box-shadow:0 3px 0 rgba(0,0,0,.45)}
+body.train #sb-train .us{text-transform:uppercase;align-self:stretch;display:flex;align-items:center;padding:0 12px;background:var(--gold);color:var(--out);
+  font:800 17px/1 var(--font-display);letter-spacing:.08em}
+body.train #t-hud{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;padding:7px 12px;text-align:center;
+  font:800 17px/1.1 var(--font-display);letter-spacing:.07em;text-transform:uppercase;color:var(--chalk)}
+/* botões: contorno dourado; o principal (pular / novo lance) é dourado cheio */
+body.train #tools{flex-wrap:nowrap;justify-content:center;gap:8px;width:100%;max-width:656px;margin:0 auto;padding:8px 8px 10px}
+body.train #tools .btn,body.train #tools .btn.alt{min-width:46px;min-height:44px;padding:0 12px;background:var(--pitch-900);color:var(--gold);
+  border:var(--stroke-firm) solid var(--gold);border-radius:var(--radius-sm);box-shadow:0 3px 0 rgba(0,0,0,.45);
+  font:800 16px/1 var(--font-display);letter-spacing:.07em}
+body.train #tools #next{flex:1 1 auto;white-space:nowrap;background:var(--gold);color:var(--out);border-color:var(--out)}
+body.train #tools .btn:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.45)}
+body.train #tools svg.i{width:20px;height:20px;stroke-width:2.2}
+body.train #fps{align-self:center;color:var(--chalk-muted)}
+/* dica: placa verde com faixa dourada */
+body.train #tip{margin:0 auto;padding:9px 14px;max-width:100%;background:var(--board-green);color:var(--chalk);text-align:left;
+  border:0;border-top:var(--stroke-firm) solid var(--line-green);box-shadow:inset 6px 0 0 var(--gold);padding-left:18px;
+  font:500 14px/1.4 var(--font-body)}
+body.train #tip:empty{display:none}
+@media (min-width:700px){ body.train #tip{text-align:center} }
+@media (max-width:640px){ body.train #fps{display:none} }
+/* celular: zoom só com o ícone, para o botão principal caber em uma linha */
+@media (max-width:480px){ body.train #tools{gap:6px} body.train #tools #zoom{font-size:0;gap:0} }
+@media (max-height:480px){
+  body.train #hud{padding-top:4px} body.train #t-hud{padding:3px 10px;font-size:15px} body.train #sb-train .us{font-size:15px}
+  body.train #tools{padding:4px 8px 5px} body.train #tools .btn,body.train #tools .btn.alt{min-height:36px}
+  body.train #tip{padding-top:4px;padding-bottom:4px;font-size:12.5px;line-height:1.3}
+}

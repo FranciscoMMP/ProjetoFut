@@ -1478,6 +1478,7 @@ class Game {
   loadTrainingPlay() {
     this.loadScenario(this.trainPick ? this.trainPick(this.trainStats.plays) : Scenarios.treino(this.trainStats.plays));
     this.$('next').textContent = this.tutorial ? 'Pular etapa' : 'Novo lance'; this._hudKey = '';
+    this.$('sb-train').firstElementChild.textContent = this.tutorial ? 'Tutorial' : 'Treino';
     this.showBanner(); this.$('tip').textContent = this.scn.tip || '';
   }
 
