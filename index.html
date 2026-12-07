@@ -23,8 +23,8 @@ html,body{background:#0B1912}
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./css/estilo.css?v=3">
-<link rel="stylesheet" href="./css/telas.css?v=4">
+<link rel="stylesheet" href="./css/estilo.css?v=4">
+<link rel="stylesheet" href="./css/telas.css?v=5">
 <link rel="stylesheet" href="./css/liga.css?v=6">
 <link rel="stylesheet" href="./css/partida.css?v=12">
 <link rel="stylesheet" href="./css/online.css?v=3">
@@ -75,7 +75,7 @@ html,body{background:#0B1912}
         <p class="secd">Marque as situações que entram no rodízio. Os lances se repetem sem parar; a mudança vale a partir do próximo lance.</p>
         <div class="tr-acoes" role="group" aria-label="Seleção rápida">
           <button type="button" class="chip-btn" data-tipos="todos">Todos</button>
-          <button type="button" class="chip-btn" data-tipos="tutorial">Só tutorial</button>
+          <button type="button" class="chip-btn" data-tipos="tutorial">Só iniciante</button>
           <button type="button" class="chip-btn" data-tipos="limpar">Limpar</button>
         </div>
         <div id="tr-tipos"></div>
@@ -83,7 +83,7 @@ html,body{background:#0B1912}
       </section>
       <section class="sec">
         <h4>Dificuldade rápida</h4>
-        <p class="secd">Preenche as habilidades abaixo de uma vez. O tutorial sempre usa o perfil fácil.</p>
+        <p class="secd">Preenche as habilidades abaixo de uma vez. O lance para iniciantes sempre usa o perfil fácil.</p>
         <div class="seg tr-perfis" role="group" aria-label="Perfil de dificuldade">
           <button type="button" data-perfil="facil">Fácil</button><button type="button" data-perfil="padrao">Padrão</button><button type="button" data-perfil="dificil">Difícil</button>
         </div>
@@ -305,7 +305,7 @@ html,body{background:#0B1912}
 
     <footer class="pf-title__foot">
       <nav class="pf-foot" aria-label="Ações secundárias">
-        <button id="m-train" class="pf-foot__btn" type="button" title="Lances em sequência para praticar; em Configurar você ajusta a jogabilidade"><svg class="pf-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14"/><path d="M12 5v14M2 9h3v6H2M22 9h-3v6h3"/><circle cx="12" cy="12" r="2.5"/></svg>Treino &amp; Ajustes</button>
+        <button id="m-train" class="pf-foot__btn" type="button" title="Tutorial passo a passo ou treino livre com lances em sequência" aria-haspopup="dialog"><svg class="pf-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14"/><path d="M12 5v14M2 9h3v6H2M22 9h-3v6h3"/><circle cx="12" cy="12" r="2.5"/></svg>Treino &amp; Ajustes</button>
         <button id="m-ajuda" class="pf-foot__btn" type="button" aria-haspopup="dialog" aria-controls="ajuda"><svg class="pf-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M9.2 9.2a2.9 2.9 0 1 1 4.2 2.6c-.9.5-1.4 1-1.4 2M12 17.2v.1"/></svg>Como jogar</button>
         <span class="pf-ver">PC (mouse) e celular (toque) · temporada 2026</span>
       </nav>
@@ -330,10 +330,23 @@ html,body{background:#0B1912}
         <li><b>Chute com efeito:</b> depois de soltar, toque no ponto da bola: embaixo levanta, nos lados faz curva, em cima rasteira.</li>
         <li><b>Companheiros:</b> se movem sozinhos procurando espaço e respeitando o impedimento. A defesa e o goleiro também são controlados pelo jogo.</li>
         <li><b>Tática (campeonato):</b> escale os 11, escolha a formação e a postura. Jogador fora de posição rende menos; cansado também. Na transmissão, TÁTICA / SUBSTITUIR pausa o relógio: até 5 substituições.</li>
-        <li><b>Treino:</b> em Configurar você escolhe os tipos de lance e ajusta habilidades, defesa rival, formações e ajudas. Esses ajustes também valem no Amistoso.</li>
+        <li><b>Treino:</b> escolha o Tutorial para aprender passo a passo, ou o Treino livre. No Treino livre, em Configurar você escolhe os tipos de lance e ajusta habilidades, defesa rival, formações e ajudas. Esses ajustes também valem no Amistoso.</li>
       </ul>
     </div>
     <footer class="pf-modal__foot"><button class="pf-btn" type="button" data-a="fechar-ajuda">Entendi</button></footer>
+  </div>
+</div>
+
+<!-- MODAL do Treino / Tutorial: o conteúdo é montado por js/main.js (escolha do treino, sugestão e conclusão) -->
+<div id="tut-modal" class="pf-modal" hidden>
+  <div class="pf-modal__scrim" data-tut="fechar"></div>
+  <div class="pf-modal__box pf-tut" role="dialog" aria-modal="true" aria-labelledby="tut-tt">
+    <header class="pf-modal__head">
+      <h3 id="tut-tt"></h3>
+      <button class="pf-modal__x" type="button" data-tut="fechar" aria-label="Fechar"><svg class="pf-ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </header>
+    <div class="pf-modal__body" id="tut-corpo"></div>
+    <footer class="pf-modal__foot" id="tut-pe"></footer>
   </div>
 </div>
 

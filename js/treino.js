@@ -1,4 +1,5 @@
 import { Scenarios, Tactics, TRAIN_ATTR } from './motor-campo.js';
+import { Tutorial } from './tutorial.js';
 
 /* =============================================================================
    TREINO + CONFIGURAÇÕES DE GAMEPLAY
@@ -25,7 +26,7 @@ const PERFIS = {
 };
 const SLIDERS = ['force', 'curve', 'speed', 'dribble', 'pos', 'reflex', 'mark', 'oatk', 'mdef'];
 
-/** Tipos de lance agrupados para o seletor do treino ('treino' = tutorial guiado 4x1). */
+/** Tipos de lance agrupados para o seletor do treino ('treino' = lance para iniciantes 4x1). */
 const GRUPOS = [
   ['Aprender', ['treino']],
   ['Velocidade e profundidade', ['contra', 'costas', 'roubada', 'pressao', 'goleiro', 'um_x_um']],
@@ -35,11 +36,11 @@ const GRUPOS = [
 ];
 /** Preenchimento do trilho do slider até o valor atual (CSS usa --v). */
 const pintar = s => s.style.setProperty('--v', ((s.value - s.min) / (s.max - s.min) * 100).toFixed(1) + '%');
-const ROTULO = t => t === 'treino' ? 'Tutorial 4x1' : Scenarios.LABEL[t] || t;
+const ROTULO = t => t === 'treino' ? 'Iniciante 4x1' : Scenarios.LABEL[t] || t;
 
 /** Descrição curta de cada tipo (mostrada no seletor e como dica no topo do campo). */
 const SCN_DESC = {
-  treino: 'Tutorial guiado: 4 atacantes contra 1 zagueiro, com uma dica de controle por lance. Usa sempre o perfil fácil.',
+  treino: 'Para começar: 4 atacantes contra 1 zagueiro, com uma dica de controle por lance. Usa sempre o perfil fácil.',
   contra: 'Contra-ataque a partir do meio-campo: 3x2, 2x1, 3x3 (defesa se recompondo) ou 4x3.',
   entrada: 'Ataque posicional na entrada da área contra 3 ou 4 zagueiros fechados.',
   parada: 'Falta frontal ou lateral com barreira. O batedor fica parado: arraste da bola para bater.',
@@ -126,6 +127,7 @@ const Treino = {
   /** Atributos do lance: o tutorial usa o perfil fácil; os outros tipos usam os ajustes do jogador. */
   attrDoLance(tipo) { Object.assign(this.game.attr, tipo === 'treino' ? PERFIS.facil : Ajustes.attr); },
   proximo() {
+    if (this.game.tutorialIdx != null) return Tutorial.cenario(this.game, this.game.tutorialIdx);
     const lista = Ajustes.tipos.length ? Ajustes.tipos : ['treino'];
     const pool = lista.length > 1 ? lista.filter(t => t !== this.ultimo) : lista;
     const tipo = pool[Math.floor(Math.random() * pool.length)];
@@ -179,7 +181,7 @@ const Treino = {
   },
   renderResumoTipos() {
     const n = Ajustes.tipos.length, d = $('scn-desc');
-    if (!n) { d.innerHTML = '<b>Nenhum tipo marcado:</b> o treino usa o tutorial.'; return; }
+    if (!n) { d.innerHTML = '<b>Nenhum tipo marcado:</b> o treino usa o lance para iniciantes.'; return; }
     if (n === 1) { d.innerHTML = `<b>${ROTULO(Ajustes.tipos[0])}:</b> ${SCN_DESC[Ajustes.tipos[0]]}`; return; }
     d.innerHTML = `<b>${n} tipos no rodízio</b> · sorteados sem repetir o mesmo duas vezes seguidas.`;
   },
@@ -196,7 +198,7 @@ const Treino = {
   ligarControles() {
     const g = this.game, el = this.el;
     const salvar = () => { Ajustes.salvar(); this.renderBalanco(); if (g.match && Ajustes.livre(g)) g.refreshStatus(); };
-    // sliders: atualizam os ajustes e, fora do campeonato/online, o jogo na hora (o tutorial continua no perfil fácil)
+    // sliders: atualizam os ajustes e, fora do campeonato/online, o jogo na hora (o lance de iniciante continua no perfil fácil)
     for (const k of SLIDERS) {
       $('s-' + k).addEventListener('input', e => {
         Ajustes.attr[k] = +e.target.value; $('o-' + k).textContent = e.target.value; pintar(e.target);

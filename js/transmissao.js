@@ -681,6 +681,7 @@ class TransmissaoMetodos {
   }
   /** Fim do lance (mensagem exibida): registra, volta suavemente para a transmissão e continua do minuto onde parou. */
   afterPlay(skipped) {
+    if (this.tutorial) { if (this.aoFimTutorial(skipped)) this.loadTrainingPlay(); return; }   // tutorial: avança ou repete a etapa
     if (this.mode === 'train') {                                  // treino: conta e já monta o próximo lance (loop contínuo)
       this.trainStats.plays++; if (this.goalCounted) this.trainStats.goals++;
       if (this.aoFimTreino) this.aoFimTreino(this.scn && this.scn.type, this.goalCounted, skipped);
@@ -784,6 +785,10 @@ class TransmissaoMetodos {
       `Cartões, seu time: ${c.us.y} amarelo(s), ${c.us.r} vermelho(s) · Adversário: ${c.opp.y} amarelo(s), ${c.opp.r} vermelho(s)`;
   }
   updateHud() {
+    if (this.tutorial) {
+      const key = `U${this.tutorialIdx}`; if (key === this._hudKey) return; this._hudKey = key;
+      this.$('t-hud').textContent = `Tutorial • Etapa ${this.tutorialIdx + 1} de ${this.tutorialTotal}`; return;
+    }
     if (this.mode === 'train') {
       const ts = this.trainStats, key = `T${ts.plays}|${ts.goals}`; if (key === this._hudKey) return; this._hudKey = key;
       this.$('t-hud').textContent = `Lance ${ts.plays + 1} • Gols ${ts.goals}` + (ts.plays ? ` • ${Math.round(ts.goals / ts.plays * 100)}%` : ''); return;

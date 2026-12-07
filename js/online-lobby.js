@@ -206,6 +206,7 @@ const Online = {
           <div class="pf-pbody"><div class="pf-room pf-room--conv" title="Código da sala"><span>Código</span><b>${esc(cod)}</b></div>
             <div><label class="pf-lbl" for="on-nome">Como você quer ser chamado?</label>
             <input id="on-nome" class="pf-input" type="text" maxlength="${ONLINE_CFG.NOME_MAX}" autocomplete="nickname" placeholder="Seu apelido" value="${esc(Sala.nomeSalvo())}" ${this.ocupado ? 'disabled' : ''}></div>
+            <p class="pf-hint2">Primeira vez jogando? Faça o tutorial em <b>Menu › Treino &amp; Ajustes › Tutorial</b>.</p>
             <button type="button" class="pf-btn" data-a="entrar-convite" data-c="${esc(cod)}"><span class="pf-btn__lbl">Entrar na sala</span></button>
             <p class="pf-hint2">Depois de entrar, você escolhe o clube e marca PRONTO. O líder da sala começa o draft.</p>
             <button type="button" class="pf-btn-alt" data-a="convite-off">Ver todas as opções do modo online</button></div></section>
@@ -221,7 +222,8 @@ const Online = {
         ${this.alertas()}
         <section class="pf-panel" aria-labelledby="on-h1">${this.tituloPainel(ICO_TECNICO, 'Seu técnico', 'ice', '', 'on-h1')}
           <div class="pf-pbody"><div><label class="pf-lbl" for="on-nome">Nome que os outros vão ver</label>
-            <input class="pf-input" id="on-nome" type="text" maxlength="${ONLINE_CFG.NOME_MAX}" autocomplete="nickname" placeholder="Ex.: Professor Chico" value="${esc(Sala.nomeSalvo())}"></div></div></section>
+            <input class="pf-input" id="on-nome" type="text" maxlength="${ONLINE_CFG.NOME_MAX}" autocomplete="nickname" placeholder="Ex.: Professor Chico" value="${esc(Sala.nomeSalvo())}"></div>
+            <p class="pf-hint2">Primeira vez jogando? Faça o tutorial em <b>Menu › Treino &amp; Ajustes › Tutorial</b>.</p></div></section>
         <div class="pf-paths">
           <section class="pf-panel pf-path" aria-labelledby="on-h2">${this.tituloPainel(ICO_TROFEU, 'Criar sala', 'gold', 'Você vira o líder', 'on-h2')}
             <div class="pf-pbody"><p>Gera um <b>código curto</b> para convidar os amigos. Você escolhe times, formato e reservas; as vagas sem humano viram <b>bots</b> quando o draft começa.</p>
