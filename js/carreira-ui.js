@@ -10,6 +10,7 @@
  * A lógica vive em carreira.js (mundo, calendário, virada) e mercado.js; a ligação com o campo (transmissão) em carreira-liga.js.
  * Salva a carreira (Armazem, comprimido) depois de cada partida e de cada negócio.
  */
+import { GuiaCarreira } from './guia-carreira.js';
 import { Clubes, Liga, Central, Escolha, Uniformes } from './campeonato.js';
 import { Painel, Tatica } from './tatica.js';
 import { Taticas } from './taticas-salvas.js';
@@ -229,6 +230,7 @@ const Carr = {
     const a = b.dataset.a, v = b.dataset.v, id = b.dataset.id;
     const limpar = () => { this.toastEl.classList.remove('is-on'); this.sel = null; this.neg = null; this.msg = null; this.confirma = null; this.ofAberta = null; this.ofValor = null; this.ofRes = null; };
     const f = {
+      guia: () => GuiaCarreira.abrir(this),
       menu: () => this.voltarAoMenu(), aba: () => { this.aba = v; limpar(); this.render(); this.rolarTopo(); },
       sub: () => { this.sub[b.dataset.g] = v; limpar(); this.render(true); },
       avancar: () => this.avancar(), 'dem-aceitar': () => this.aceitarProposta(v), jogar: () => this.jogar(), sim: () => this.simular(), tat: () => this.abrirTatica(),
@@ -288,7 +290,7 @@ const Carr = {
     const abas = [['inicio', ICO.campo, 'Início'], ['elenco', ICO.camisa, 'Elenco'], ['mercado', ICO.mercado, 'Mercado'], ['comp', ICO.taca, 'Competições']];
     const corpo = desemp ? this.telaDemissao() : this.aba === 'inicio' ? this.abaInicio() : this.aba === 'elenco' ? this.abaElenco() : this.aba === 'mercado' ? this.abaMercado(jan) : this.abaComp();
     this.el.innerHTML = montarCasca({
-      titulo: `Carreira · ${ano}`, visual: vis(eu.nome), nome: eu.nome,
+      titulo: `Carreira · ${ano}`, visual: vis(eu.nome), nome: eu.nome, guia: !desemp,
       linha: `Série ${eu.divisao}${pos ? ` · ${pos}º lugar` : ''} · ${jogando ? (jan.aberta ? '<b>Janela aberta</b>' : 'Janela fechada') : 'Entre temporadas'}`,
       fundos: [['Verba de transferência', mi(fin.orcTransferencia)], ['Folga salarial/ano', mi(fin.folgaSalarial), fin.folgaSalarial < 0 ? 'is-bad' : '']],
       abas: desemp ? null : abas.map(([k, i, t]) => ({ a: 'aba', v: k, ico: i, rotulo: t, ativa: this.aba === k, n: k === 'mercado' ? nCx : 0 })),

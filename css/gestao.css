@@ -333,3 +333,29 @@
 /* a animação de entrada deixava um transform no #carr, e as folhas "fixed" passavam a rolar junto com a tela baixa */
 #carr.scr.show { animation-fill-mode: backwards; }
 @media (max-width: 420px) { .pf-cr .pf-offer .of-act { gap: 6px; } .pf-cr .pf-offer .of-act .pf-btn { font-size: 13px; letter-spacing: .02em; padding: 0 2px; } .pf-cr .pf-offer .of-act { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr); } }
+
+/* ===== Guia da carreira: botão "?" e balões (js/guia-carreira.js) ===== */
+.pf-cr-top .pf-ohb--guia{ flex:none; width:36px; padding:0; margin-left:auto; color:var(--out); background:var(--gold); border-color:var(--out); font:800 20px/1 var(--font-display); }
+.pf-cr-top .pf-ohb--guia + .som-btn{ margin-left:0; }
+#guia{ position:fixed; inset:0; z-index:60; cursor:pointer; touch-action:none; -webkit-tap-highlight-color:transparent; }
+#guia[hidden]{ display:none; }
+.guia-foco{ position:absolute; border:3px solid var(--gold); border-radius:var(--radius-sm); box-shadow:0 0 0 200vmax rgba(4,10,7,.74); pointer-events:none;
+  transition:left .2s,top .2s,width .2s,height .2s; }
+.guia-balao{ position:absolute; background:var(--board-green); color:var(--chalk); border:var(--stroke-firm) solid var(--gold); border-radius:var(--radius-lg);
+  box-shadow:var(--shadow-card); padding:12px 14px; cursor:default; font-family:var(--font-body); }
+.guia-balao.abaixo::before,.guia-balao.acima::before{ content:""; position:absolute; left:var(--seta); width:12px; height:12px; background:var(--board-green);
+  border:solid var(--gold); transform:translateX(-50%) rotate(45deg); }
+.guia-balao.abaixo::before{ top:-8px; border-width:2px 0 0 2px; }
+.guia-balao.acima::before{ bottom:-8px; border-width:0 2px 2px 0; }
+.guia-topo{ display:flex; align-items:baseline; justify-content:space-between; gap:10px; }
+.guia-topo h3{ margin:0; font:800 21px/1.1 var(--font-display); letter-spacing:.05em; text-transform:uppercase; color:var(--gold); }
+.guia-n{ flex:none; font:700 13px/1 var(--font-display); letter-spacing:.08em; color:var(--chalk-muted); }
+.guia-balao p{ margin:8px 0 12px; font-size:14.5px; line-height:1.45; }
+.guia-bts{ display:flex; gap:8px; align-items:center; }
+.guia-bts button{ appearance:none; cursor:pointer; min-height:40px; padding:0 12px; background:transparent; color:var(--chalk); border:var(--stroke-firm) solid var(--line-green);
+  border-radius:var(--radius-sm); font:800 14px/1 var(--font-display); letter-spacing:.07em; text-transform:uppercase; }
+.guia-bts button[data-g="sair"]{ margin-right:auto; border-color:transparent; padding-left:0; color:var(--chalk-muted); }
+.guia-bts button.ok{ background:var(--gold); color:var(--out); border-color:var(--out); }
+@media (prefers-reduced-motion:reduce){ .guia-foco{ transition:none; } }
+@media (max-width:430px){ .pf-cr-top:has(.pf-ohb--guia) .pf-wrap{ gap:6px; padding-left:10px; padding-right:10px; } .pf-cr-top:has(.pf-ohb--guia) .pf-ohb{ padding:0 8px; }
+  .pf-cr-top:has(.pf-ohb--guia) .pf-ohb--guia{ padding:0; width:34px; } .pf-cr .pf-cr-top:has(.pf-ohb--guia) .t{ font-size:14px; letter-spacing:.02em; } }
