@@ -326,11 +326,20 @@ const Liga = {
   },
   aoSalvar: null,       // modo carreira: chamado quando a tática/energia do usuário mudou (a ponte guarda na carreira)
   aoConcluir: null,     // modo carreira: chamado quando a partida do usuário (liga ou copa) termina em campo; recebe o jogo (fx)
+  /*
+   * Escalação salva x escalação da partida: substituições, formação e postura mudadas COM O JOGO ROLANDO valem só para aquele jogo.
+   * No apito inicial a escalação salva é guardada aqui; até o fim, é ela que vai para o save, e no fim volta para o time.
+   * `S` identifica o campeonato: se ele for remontado, a trava antiga deixa de valer.
+   */
+  travada: null,
+  travarEscalacao() { this.travada = { S: this.S, tat: Tatica.serializar(this.L[this.S.user]) }; },
+  escalacaoTravada() { return this.travada && this.travada.S === this.S ? this.travada.tat : null; },
+  liberarEscalacao() { const t = this.escalacaoTravada(); this.travada = null; if (t) Tatica.restaurar(this.L[this.S.user], t); },
   /** Grava o estado tático do seu clube (formação, postura, titulares e energias) junto com o campeonato. */
   salvarTatica() {
     if (!this.S || !this.L[this.S.user]) return;
     const L = this.L[this.S.user];
-    this.S.tat = Tatica.serializar(L); this.S.energia = Tatica.energias(L);
+    this.S.tat = this.escalacaoTravada() || Tatica.serializar(L); this.S.energia = Tatica.energias(L);
     this.salvar();
   },
   /**

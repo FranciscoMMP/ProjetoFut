@@ -48,11 +48,13 @@ export const Ponte = {
   /** Anota na carreira a formação/postura/titulares atuais do usuário (vai junto com o save). */
   guardarTatica() {
     if (!this.c || !Liga.S || !Liga.S.calendario || !Liga.L[Liga.S.user]) return;
-    this.c.extra = this.c.extra || {}; this.c.extra.tat = Tatica.serializar(Liga.L[Liga.S.user]);
+    // com a partida em andamento vale a escalação salva antes do apito, não as substituições
+    const travada = Liga.escalacaoTravada();
+    this.c.extra = this.c.extra || {}; this.c.extra.tat = travada || Tatica.serializar(Liga.L[Liga.S.user]);
     // os titulares de agora também vão para o elenco do mundo (p.titular): painel, tabela do Elenco e simulações enxergam a escalação atual
-    const L = Liga.L[Liga.S.user], ids = new Set(L.tit.map(p => chaveJ(p))), eu = C.clubeUsuario(this.c);
+    const L = Liga.L[Liga.S.user], ids = new Set(travada ? Object.values(travada.tit) : L.tit.map(p => chaveJ(p))), eu = C.clubeUsuario(this.c);
     // (se um titular acabou de ser vendido/emprestado, o mundo já escolheu o substituto: não sobrescreve com os 10 que sobraram da Liga)
-    if (eu && L.tit.every(p => eu.elenco.some(q => chaveJ(q) === chaveJ(p)))) for (const p of eu.elenco) p.titular = ids.has(chaveJ(p));
+    if (eu && [...ids].every(k => eu.elenco.some(q => chaveJ(q) === k))) for (const p of eu.elenco) p.titular = ids.has(chaveJ(p));
   },
   /** O estado do mundo (energia, lesões, cartões, resultados do calendário) para dentro da Liga. */
   sincronizar() {

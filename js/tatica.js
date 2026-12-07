@@ -333,9 +333,10 @@ const Tatica = {
     for (const p of L.elenco) { const e = en[chaveJ(p)] ?? en[p.nome]; p.energia = Number.isFinite(e) ? Util.clamp(e, 0, 100) : 100; }   // (p.nome: save antigo)
   },
   /** Aplica o estado tático salvo (formação, postura, titulares e energias) no clube do usuário; sem save válido, usa a escalação padrão. */
-  carregar(L, S) {
-    this.lerEnergias(L, S);
-    const t = S && S.tat, nomes = new Map(L.elenco.map(p => [chaveJ(p), p])), porNome = new Map(L.elenco.map(p => [p.nome, p]));
+  carregar(L, S) { this.lerEnergias(L, S); this.restaurar(L, S && S.tat); },
+  /** Põe em campo a formação, a postura e os titulares de `t` (formato de serializar), sem mexer nas energias. */
+  restaurar(L, t) {
+    const nomes = new Map(L.elenco.map(p => [chaveJ(p), p])), porNome = new Map(L.elenco.map(p => [p.nome, p]));
     let form = this.PADRAO, mapa = null;
     if (t && this.FORMACOES.includes(t.form) && t.tit) {
       const usados = new Set(); mapa = new Map();
@@ -417,7 +418,7 @@ const Painel = {
   /** Grava o estado tático: no campeonato, no save da liga; no online, manda para a sala. */
   salvar() { if (this.ctx) this.ctx.salvar(this.L()); else Liga.salvarTatica(); },
   /** A partida do usuário desta rodada está rolando (mudanças viram substituições/mudanças táticas na narração). */
-  aoVivo() { if (this.ctx) return !!this.ctx.aoVivo; const m = game.match; return !!(Liga.S && game.lineups && game.tj && m && !m.over && m.fx && m.fx === Liga.jogoDoUsuario()); },
+  aoVivo() { if (this.ctx) return !!this.ctx.aoVivo; const m = game.match; return !!(Liga.S && game.lineups && game.tj && m && !m.over && m.fx && m.fx === (Liga.avulso || Liga.jogoDoUsuario())); },   // avulso = jogo de copa
   /** Pode abrir pela transmissão? Só com o relógio correndo ou no respiro entre lances (nunca no aviso de lance ou no campo). */
   podeAbrirNoJogo() { const m = game.match; return this.aoVivo() && game.view === 'broadcast' && (m.phase === 'run' || m.phase === 'pause'); },
   expulso(p) { return !!p.expulso; },
