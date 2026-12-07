@@ -5,13 +5,14 @@
    Para mudar o roteiro, edite PASSOS. Um passo cujo elemento não existe no momento (ex.: entre temporadas) é pulado.
    ============================================================================= */
 
-/** { aba, sub, sel (seletor dentro de #carr; sem sel = balão no centro), titulo, texto } */
+/** { aba, sub, sel (seletor dentro de #carr; sem sel = balão no centro), titulo, texto, troca (balão que anuncia a mudança de aba) } */
 const PASSOS = [
   { aba: 'inicio', titulo: 'Guia da carreira', texto: 'Você é o técnico: joga as partidas, monta o time, negocia jogadores e responde à diretoria. Toque em qualquer lugar para avançar.' },
   { sel: '.pf-cc__id', titulo: 'Seu clube', texto: 'Divisão, posição na tabela e se a janela de transferências está aberta ou fechada.' },
   { sel: '.pf-cc__fund', titulo: 'Orçamento', texto: '<b>Verba de transferência</b> paga as contratações. <b>Folga salarial</b> é quanto ainda cabe de salário por ano. Em vermelho, a folha estourou.' },
   { sel: '.pf-cr-tabs .pf-osg', titulo: 'As quatro abas', texto: 'Início, Elenco, Mercado e Competições. Vamos passar por cada uma.' },
 
+  { aba: 'inicio', sel: '.pf-cr-tabs [data-v="inicio"]', titulo: 'Aba Início', texto: 'Começamos pela aba <b>Início</b>: o dia a dia do clube, com o próximo jogo, a diretoria e a tabela.' },
   { aba: 'inicio', sel: '.pf-qsum', titulo: 'Resumo', texto: 'Posição, campanha, <b>confiança da diretoria</b> e <b>energia</b> dos titulares, num olhar.' },
   { aba: 'inicio', sel: '[aria-labelledby="h-prox"]', titulo: 'Próxima partida', texto: 'Adversário, data, dias de descanso e energia do time antes do jogo.' },
   { aba: 'inicio', sel: '[aria-labelledby="h-prox"] .cr-acts', titulo: 'Avançar, jogar ou simular', texto: '<b>Avançar</b> passa os dias até o jogo (e para se chegar uma proposta). No dia, <b>Jogar partida</b> leva você aos lances e <b>Simular</b> resolve sem jogar.' },
@@ -21,21 +22,27 @@ const PASSOS = [
   { aba: 'inicio', sel: '[aria-labelledby="h-tab"] .pf-legend', titulo: 'Classificação', texto: 'A tabela da sua divisão. As cores marcam as vagas em torneios, o acesso e o rebaixamento.' },
   { aba: 'inicio', sel: '.cr-body--2 > section:nth-child(4)', titulo: 'Calendário', texto: 'Os próximos jogos de liga e copas. Muitos jogos seguidos cansam o elenco. Ao lado ou abaixo ficam os últimos resultados.' },
 
-  { aba: 'elenco', sel: '[aria-labelledby="h-tt"]', titulo: 'Tática em uso', texto: 'Formação, postura, energia média e jogadores fora de posição. Quem está cansado ou improvisado rende menos.' },
-  { aba: 'elenco', sel: '.pf-qsum', titulo: 'Saúde do elenco', texto: 'Tamanho do elenco, força média (<b>OVR</b>), energia e quantos estão aptos. Com o elenco cheio, é preciso liberar vaga para contratar.' },
-  { aba: 'elenco', sel: '.pf-qtool', titulo: 'Filtros e ordem', texto: 'Filtre por posição e ordene por OVR, energia ou valor. Ordenar por energia ajuda a decidir quem poupar.' },
-  { aba: 'elenco', sel: '.pf-qlist > li', titulo: 'Jogadores', texto: 'Toque num jogador para ver a ficha: colocar à venda, emprestar, tornar intransferível ou dispensar (dispensar custa rescisão).' },
+  { aba: 'elenco', sub: 'principal', sel: '.pf-cr-tabs [data-v="elenco"]', troca: true, titulo: 'Aba Elenco', texto: 'Agora estamos na aba <b>Elenco</b>, onde você cuida dos jogadores: o time <b>principal</b> e a <b>base</b>.' },
+  { aba: 'elenco', sub: 'principal', sel: '[aria-labelledby="h-tt"]', titulo: 'Tática em uso', texto: 'Formação, postura, energia média e jogadores fora de posição. Quem está cansado ou improvisado rende menos.' },
+  { aba: 'elenco', sub: 'principal', sel: '.pf-qsum', titulo: 'Saúde do elenco', texto: 'Tamanho do elenco, força média (<b>OVR</b>), energia e quantos estão aptos. Com o elenco cheio, é preciso liberar vaga para contratar.' },
+  { aba: 'elenco', sub: 'principal', sel: '.pf-qtool', titulo: 'Filtros e ordem', texto: 'Filtre por posição e ordene por OVR, energia ou valor. Ordenar por energia ajuda a decidir quem poupar.' },
+  { aba: 'elenco', sub: 'principal', sel: '.pf-qlist > li', titulo: 'Jogadores', texto: 'Toque num jogador para ver a ficha: colocar à venda, emprestar, tornar intransferível ou dispensar (dispensar custa rescisão).' },
+  { aba: 'elenco', sub: 'base', sel: '.pf-msub [data-v="base"]', troca: true, titulo: 'Elenco › Base', texto: 'Ainda no Elenco, passamos para a área <b>Base</b>.' },
+  { aba: 'elenco', sub: 'base', sel: '[aria-labelledby="y-h"]', titulo: 'Categoria de base', texto: 'Garotos que evoluem a cada temporada. <b>Suba</b> os promissores para o elenco principal: quem chega aos 20 anos sem subir é liberado.' },
 
-  { aba: 'mercado', sub: 'comprar', sel: '.pf-msub', titulo: 'Mercado', texto: 'Quatro áreas: <b>Comprar</b>, <b>Propostas</b>, <b>Base</b> e <b>Finanças</b>.' },
-  { aba: 'mercado', sub: 'comprar', sel: '.pf-mwin2', titulo: 'Janela de transferências', texto: 'Negociações só acontecem com a janela aberta. Base e finanças ficam sempre disponíveis.' },
+  { aba: 'mercado', sub: 'comprar', sel: '.pf-cr-tabs [data-v="mercado"]', troca: true, titulo: 'Aba Mercado', texto: 'Agora estamos na aba <b>Mercado</b>, de contratações, vendas e dinheiro.' },
+  { aba: 'mercado', sub: 'comprar', sel: '.pf-msub', titulo: 'Mercado', texto: 'Três áreas: <b>Comprar</b>, <b>Propostas</b> e <b>Finanças</b>.' },
+  { aba: 'mercado', sub: 'comprar', sel: '.pf-mwin2', titulo: 'Janela de transferências', texto: 'Negociações só acontecem com a janela aberta. As finanças ficam sempre disponíveis.' },
   { aba: 'mercado', sub: 'comprar', sel: '.pf-mfil', titulo: 'Buscar reforços', texto: 'Procure por nome, origem, posição, OVR mínimo e idade máxima.' },
   { aba: 'mercado', sub: 'comprar', sel: '.pf-mcard', titulo: 'Negociar', texto: 'O cartão compara o jogador com o seu elenco e avisa se cabe no orçamento. Em <b>Negociar</b> você oferece valor e salário, ou pede empréstimo. <b>POT</b> é o teto estimado.' },
+  { aba: 'mercado', sub: 'ofertas', sel: '.pf-msub [data-v="ofertas"]', troca: true, titulo: 'Mercado › Propostas', texto: 'Ainda no Mercado, passamos para a área <b>Propostas</b>.' },
   { aba: 'mercado', sub: 'ofertas', sel: '[aria-labelledby="o-h"]', titulo: 'Propostas', texto: 'Ofertas de outros clubes pelos seus jogadores: aceite, recuse ou faça contraproposta. Quem está à venda atrai mais propostas, com valor menor.' },
-  { aba: 'mercado', sub: 'base', sel: '[aria-labelledby="y-h"]', titulo: 'Categoria de base', texto: 'Garotos que evoluem a cada temporada. <b>Suba</b> os promissores para o elenco principal: quem chega aos 20 anos sem subir é liberado.' },
+  { aba: 'mercado', sub: 'financas', sel: '.pf-msub [data-v="financas"]', troca: true, titulo: 'Mercado › Finanças', texto: 'Agora a área <b>Finanças</b>, a última do Mercado.' },
   { aba: 'mercado', sub: 'financas', sel: '.pf-fstats', titulo: 'Finanças', texto: 'Verba, orçamento e folha salarial, folga e reputação. Os orçamentos são renovados a cada temporada, conforme a divisão e o desempenho.' },
 
+  { aba: 'comp', sel: '.pf-cr-tabs [data-v="comp"]', troca: true, titulo: 'Aba Competições', texto: 'Agora estamos na aba <b>Competições</b>.' },
   { aba: 'comp', sel: '.pf-msub--comp', titulo: 'Competições', texto: 'Acompanhe as Séries A, B e C, a Copa do Brasil, a Libertadores e a Sul-Americana. A estrela marca a sua divisão.' },
-  { aba: 'inicio', sel: '[data-a="guia"]', titulo: 'Pronto!', texto: 'Para rever este guia, toque no <b>?</b> a qualquer momento. Boa temporada!' },
+  { aba: 'inicio', sel: '[data-a="guia"]', titulo: 'Pronto!', texto: 'Voltamos para a aba <b>Início</b>. Para rever este guia, toque no <b>?</b> a qualquer momento. Boa temporada!' },
 ];
 
 const GuiaCarreira = {
@@ -71,21 +78,21 @@ const GuiaCarreira = {
   /** Abre o guia sobre o painel `ui` (o objeto Carr). */
   abrir(ui) {
     this.criar(); this.ui = ui;
-    this.antes = { aba: ui.aba, sub: ui.sub.mercado };
+    this.antes = { aba: ui.aba, sub: { ...ui.sub } };
     ui.sel = null; ui.neg = null; ui.confirma = null; ui.render(true);
     this.el.hidden = false; this.ir(0, 1);
   },
   fechar() {
     if (!this.aberto()) return;
     this.el.hidden = true; clearTimeout(this.espera);
-    const ui = this.ui; ui.aba = this.antes.aba; ui.sub.mercado = this.antes.sub; ui.render(); ui.rolarTopo();
+    const ui = this.ui; ui.aba = this.antes.aba; ui.sub = this.antes.sub; ui.render(); ui.rolarTopo();
   },
 
   /** Troca para a aba do passo (se preciso) e devolve o elemento a destacar (null = centro; undefined = não existe). */
   preparar(p) {
     const ui = this.ui;
-    if (p.aba && (ui.aba !== p.aba || (p.sub && ui.sub.mercado !== p.sub))) {
-      ui.aba = p.aba; if (p.sub) ui.sub.mercado = p.sub;
+    if (p.aba && (ui.aba !== p.aba || (p.sub && ui.sub[p.aba] !== p.sub))) {
+      ui.aba = p.aba; if (p.sub) ui.sub[p.aba] = p.sub;
       ui.render(); ui.rolarTopo();
     }
     if (!p.sel) return null;
@@ -100,6 +107,7 @@ const GuiaCarreira = {
     this.i = i; this.t = performance.now(); this.alvo = alvo;
     const q = s => this.el.querySelector(s);
     q('#guia-tt').textContent = p.titulo; q('#guia-tx').innerHTML = p.texto; q('.guia-n').textContent = `${i + 1}/${PASSOS.length}`;
+    q('.guia-balao').classList.toggle('troca', !!p.troca);
     q('[data-g="voltar"]').style.visibility = i ? '' : 'hidden';
     q('[data-g="avancar"]').textContent = i === PASSOS.length - 1 ? 'Concluir' : 'Próximo';
     if (alvo) {                                                     // centraliza só se sobrar lugar para o balão; senão leva o alvo ao topo
