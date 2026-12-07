@@ -188,3 +188,4 @@
 
  
 
+@media (max-width:380px){ #carr-pick .pk-card{ padding-left:10px; column-gap:5px; } #carr-pick .pk-kit{ width:30px; height:30px; } #carr-pick .pk-kit .pf-kit{ width:20px; } #carr-pick .pk-n{ font-size:11.5px; } }

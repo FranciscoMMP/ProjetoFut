@@ -401,3 +401,11 @@ body.train #tip:empty{display:none}
 @media (max-width:380px){
   #kits .kt-time h3{font-size:17px}
 }
+/* celular: nome do clube, velocidade e resumo da tática sem cortar */
+@media (max-width:560px){
+  #kits .kt-time h3 b{white-space:normal;overflow:visible;text-overflow:clip;line-height:1}
+  #bc-head #bc-speed, #bc-speed.seg{flex:none}
+  #bc-status{white-space:normal;line-height:1.15;overflow:visible;font-size:12px;padding-top:4px;padding-bottom:4px}
+}
+@media (max-width:380px){ #bc-head{column-gap:6px} #bc-head button{padding-left:6px;padding-right:6px;font-size:13px;letter-spacing:.02em} #bc-period{padding-left:6px;padding-right:6px;font-size:12px;letter-spacing:.04em} }
+@media (max-width:380px){ #bc-head .bc-top{display:flex;justify-content:space-between;align-items:center;gap:6px} #bc-head .bc-ctl{display:flex;gap:6px;min-width:0} #bc-speed.seg button{min-width:0;padding-left:8px;padding-right:8px} }
