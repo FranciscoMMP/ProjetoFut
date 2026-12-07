@@ -1,10 +1,10 @@
 /* =============================================================================
-   TELAS — tela inicial (hub), modal Como jogar e painel Treino & Ajustes (#cfg) · tema escuro de estádio (Passo 1/4)
+   TELAS — tela inicial (hub), modal Como jogar e painel Treino & Tutorial (#cfg) · tema escuro de estádio (Passo 1/4)
      Hub: hero em pixel art + selo DECISIVO, card Brasileirão 2026 (mini-camisa e posição do save), Online e Amistoso lado a lado e rodapé.
      Painel (#cfg): lateral no PC, folha inferior no celular. Abrir pausa o treino. Marcação e ids intactos: só os tokens mudam.
    ============================================================================= */
 
-/* ===== Tokens escuros de estádio: tela inicial, modal Como jogar e painel Treino & Ajustes =====
+/* ===== Tokens escuros de estádio: tela inicial, modal Como jogar e painel Treino & Tutorial =====
    Os componentes legados do painel (.sec, .ctl, .btn...) leem estes tokens, então herdam o tema sem mudar de marcação. */
 :is(#menu,.drawer,.pf-modal,#liga,#tatica,#online){
   --bg:var(--pitch-900); --bg2:var(--pitch-800); --card:var(--board-green); --card2:var(--pitch-800); --card3:var(--pitch-800);
@@ -268,7 +268,7 @@ select:focus{outline:none;border-color:var(--sky);box-shadow:0 0 0 3px rgba(2,13
   .dr-foot .btn{padding:10px 10px;font-size:12.5px}
 }
 
-/* ===== Painel Treino & Ajustes (#cfg): tema escuro de estádio =====
+/* ===== Painel Treino & Tutorial (#cfg): tema escuro de estádio =====
    Mesmos seletores do painel claro; aqui só trocamos o que estava fixo em branco/azul. Vem depois das regras base de propósito. */
 .dr-scrim{background:rgba(5,12,8,.78)}
 .dr-panel{background-color:var(--pitch-900);background-image:var(--estadio);border-left:var(--stroke-firm) solid var(--gold);box-shadow:-10px 0 0 rgba(0,0,0,.45)}
