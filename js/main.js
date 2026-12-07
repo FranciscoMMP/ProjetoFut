@@ -169,12 +169,24 @@ function concluirTutorial() {
     ['Refazer o tutorial', 'pf-btn-alt', () => entrarTreino(0)],
     ['Voltar ao menu', 'pf-btn-alt', sair],
   ];
-  modalTut('Tutorial concluído!', '<p>Você já sabe o essencial. Nas partidas, lembre também:</p><ul>' +
-    '<li>O lance fica parado até o seu primeiro toque.</li>' +
-    '<li>Cruzamentos fortes na área e escanteios viram cabeçada automática.</li>' +
-    '<li>No lateral, arrasto curto sai no pé; longo vai para a cabeça.</li>' +
-    '<li>Depois de dominar um passe, o tempo para por um instante para você decidir.</li>' +
-    '<li>Jogador cansado corre menos. Use TÁTICA / SUBSTITUIR no campeonato.</li></ul>', botoes, sair);
+  const secao = (titulo, itens) => `<h4>${titulo}</h4><ul>${itens.map(i => `<li>${i}</li>`).join('')}</ul>`;
+  modalTut('Tutorial concluído!', '<p>Você já sabe o essencial. Veja o que mais aparece no jogo:</p>' +
+    secao('Na partida', [
+      'A partida é narrada em texto. Quando é a sua vez, aparece um bloco amarelo com a contagem <b>Prepare-se</b>: o lance começa sozinho em 3 segundos.',
+      'O campo abre parado e espera até 10 segundos pelo seu primeiro toque.',
+    ]) +
+    secao('Nos lances', [
+      'Companheiros procuram espaço sozinhos. A defesa e o goleiro são do jogo.',
+      'Cruzamento forte na área e escanteio viram cabeçada automática.',
+      'No lateral, arrasto curto sai no pé; longo vai para a cabeça.',
+    ]) +
+    secao('No campeonato', [
+      'Escale os 11 e escolha formação e postura. Cansado ou fora de posição rende menos.',
+      '<b>Tática / Substituir</b> pausa o relógio: até 5 substituições.',
+    ]) +
+    secao('No treino livre', [
+      'Em <b>Configurar</b> você escolhe os tipos de lance e a dificuldade. Os ajustes também valem no Amistoso.',
+    ]), botoes, sair);
 }
 /** Fim de uma etapa do tutorial. Devolve true se há um próximo lance para carregar. */
 game.aoFimTutorial = pulou => {
@@ -206,14 +218,6 @@ $m('m-carr-sim').addEventListener('click', () => sugerirTutorial('a carreira', c
 $m('m-carr-nao').addEventListener('click', () => { $m('m-carr-aviso').hidden = true; });
 $m('m-liga-nao').addEventListener('click', () => { $m('m-liga-aviso').hidden = true; });
 
-
-// ----- Modal "Como jogar" (menu): abre pelo botão do rodapé; fecha no X, no botão, fora da caixa ou com Esc -----
-const ajudaEl = $m('ajuda');
-function abrirAjuda() { ajudaEl.hidden = false; $m('ajuda-x').focus(); }
-function fecharAjuda() { if (ajudaEl.hidden) return; ajudaEl.hidden = true; $m('m-ajuda').focus(); }
-$m('m-ajuda').addEventListener('click', abrirAjuda);
-ajudaEl.addEventListener('click', e => { if (e.target.closest('[data-a="fechar-ajuda"]')) fecharAjuda(); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') fecharAjuda(); });
 
 // ----- Áudio: efeitos 16 bits + torcida (destrava no 1º clique/toque); botões SOM: ON/OFF na transmissão e na Central -----
 Som.init();

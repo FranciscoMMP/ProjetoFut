@@ -1,10 +1,10 @@
 /* =============================================================================
-   TELAS — tela inicial (hub), modal Como jogar e painel Treino & Tutorial (#cfg) · tema escuro de estádio (Passo 1/4)
+   TELAS — tela inicial (hub), modais e painel Treino & Tutorial (#cfg) · tema escuro de estádio (Passo 1/4)
      Hub: hero em pixel art + selo DECISIVO, card Brasileirão 2026 (mini-camisa e posição do save), Online e Amistoso lado a lado e rodapé.
      Painel (#cfg): lateral no PC, folha inferior no celular. Abrir pausa o treino. Marcação e ids intactos: só os tokens mudam.
    ============================================================================= */
 
-/* ===== Tokens escuros de estádio: tela inicial, modal Como jogar e painel Treino & Tutorial =====
+/* ===== Tokens escuros de estádio: tela inicial, modais e painel Treino & Tutorial =====
    Os componentes legados do painel (.sec, .ctl, .btn...) leem estes tokens, então herdam o tema sem mudar de marcação. */
 :is(#menu,.drawer,.pf-modal,#liga,#tatica,#online){
   --bg:var(--pitch-900); --bg2:var(--pitch-800); --card:var(--board-green); --card2:var(--pitch-800); --card3:var(--pitch-800);
@@ -102,7 +102,7 @@
 
 /* Faixa secundária (rodapé) */
 .pf-title__foot{margin-top:auto;padding:var(--space-3) var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom));border-top:var(--stroke-firm) solid var(--out);background:var(--board-green)}
-.pf-foot{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-2)}
+.pf-foot{display:grid;grid-template-columns:1fr;gap:var(--space-2)}
 .pf-foot__btn{appearance:none;display:flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:48px;padding:0 var(--space-3);background:var(--pitch-800);color:var(--chalk);
               border:var(--stroke-firm) solid var(--line-green);border-radius:var(--radius-sm);box-shadow:0 3px 0 rgba(0,0,0,.45);cursor:pointer;
               font:700 15px/1 var(--font-display);letter-spacing:.08em;text-transform:uppercase;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
@@ -135,13 +135,13 @@
   .pf-mode--league{padding-top:0}
   .pf-mode--league .pf-mode__head{width:calc(100% + 2 * var(--space-5));margin:0 calc(-1 * var(--space-5));padding:var(--space-3) var(--space-5)}
   .pf-title__foot{grid-column:1 / -1;margin-top:var(--space-6);border:var(--stroke-firm) solid var(--out);border-radius:var(--radius-lg)}
-  .pf-foot{grid-template-columns:1fr 1fr auto;align-items:center}
+  .pf-foot{grid-template-columns:1fr auto;align-items:center}
   .pf-ver{grid-column:auto;padding:0 var(--space-3)}
 }
 @media (max-width:480px){ .pf-mode--league .pf-mode__title{font-size:25px;white-space:nowrap} .pf-save__meta{letter-spacing:.06em} }
 @media (max-width:380px){ .pf-save{grid-template-columns:1fr} .pf-save__kitbox{width:64px;height:64px} .pf-mode__title{font-size:25px} }
 
-/* ===== Modal "Como jogar" ===== */
+/* ===== Modal (base) ===== */
 .pf-modal{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;padding:max(var(--space-3),env(safe-area-inset-top)) max(var(--space-3),env(safe-area-inset-right)) max(var(--space-3),env(safe-area-inset-bottom)) max(var(--space-3),env(safe-area-inset-left))}
 .pf-modal__scrim{position:absolute;inset:0;background:rgba(5,12,8,.78)}
 .pf-modal__box{position:relative;display:flex;flex-direction:column;width:min(600px,100%);max-height:100%;background:var(--board-green);border:var(--stroke-firm) solid var(--gold);border-radius:var(--radius-lg);box-shadow:var(--shadow-card);overflow:hidden}
@@ -152,15 +152,13 @@
 .pf-modal__x:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.45)}
 .pf-modal__body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:var(--space-3) var(--space-4)}
 .pf-modal__foot{flex:0 0 auto;padding:var(--space-3) var(--space-4);border-top:var(--stroke-firm) solid var(--line-green);background:var(--pitch-800)}
-.pf-how{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--space-2);counter-reset:how}
-.pf-how li{position:relative;counter-increment:how;padding:var(--space-2) var(--space-3) var(--space-2) 46px;font-size:14px;line-height:1.5;color:var(--soft);background:var(--pitch-800);border:var(--stroke-firm) solid var(--line-green);border-radius:var(--radius-sm)}
-.pf-how li::before{content:counter(how);position:absolute;left:var(--space-2);top:var(--space-2);display:grid;place-items:center;width:26px;height:26px;font:800 15px/1 var(--font-display);color:var(--out);background:var(--gold);border-radius:var(--radius-sm)}
-.pf-how b{color:var(--chalk)}
-
 /* ===== Modal do Treino / Tutorial ===== */
 .pf-tut{width:min(460px,100%)}
 .pf-tut p{margin:0 0 var(--space-3);font-size:14.5px;line-height:1.5;color:var(--soft)}
 .pf-tut ul{margin:0;padding-left:18px;font-size:14px;line-height:1.55;color:var(--soft)}
+.pf-tut h4{margin:var(--space-3) 0 6px;font:800 17px/1 var(--font-display);letter-spacing:.08em;text-transform:uppercase;color:var(--gold)}
+.pf-tut li{margin-bottom:4px}
+.pf-tut li b{color:var(--chalk)}
 .pf-tut .pf-modal__foot{display:flex;flex-direction:column;gap:var(--space-2)}
 .pf-tut .pf-modal__foot button{width:100%;min-height:48px}
 

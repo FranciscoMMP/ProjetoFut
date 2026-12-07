@@ -24,7 +24,7 @@ html,body{background:#0B1912}
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="./css/estilo.css?v=4">
-<link rel="stylesheet" href="./css/telas.css?v=5">
+<link rel="stylesheet" href="./css/telas.css?v=6">
 <link rel="stylesheet" href="./css/liga.css?v=6">
 <link rel="stylesheet" href="./css/partida.css?v=13">
 <link rel="stylesheet" href="./css/online.css?v=3">
@@ -232,7 +232,7 @@ html,body{background:#0B1912}
 <!-- MODO ONLINE: entrada, lobby da sala, snake draft e preparação tática (js/online-lobby.js) -->
 <div id="online" class="scr" aria-live="polite"></div>
 
-<!-- MENU PRINCIPAL (Hub): hero + Brasileirão 2026 em destaque, Online e Amistoso lado a lado e faixa de Treino & Tutorial / Como jogar.
+<!-- MENU PRINCIPAL (Hub): hero + Brasileirão 2026 em destaque, Online e Amistoso lado a lado e faixa de Treino & Tutorial.
      Os ids (m-cont, m-liga*, m-online, m-match, m-train) são usados por js/main.js: não renomear. -->
 <div id="menu">
   <main class="pf-title">
@@ -306,35 +306,10 @@ html,body{background:#0B1912}
     <footer class="pf-title__foot">
       <nav class="pf-foot" aria-label="Ações secundárias">
         <button id="m-train" class="pf-foot__btn" type="button" title="Tutorial passo a passo ou treino livre com lances em sequência" aria-haspopup="dialog"><svg class="pf-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14"/><path d="M12 5v14M2 9h3v6H2M22 9h-3v6h3"/><circle cx="12" cy="12" r="2.5"/></svg>Treino &amp; Tutorial</button>
-        <button id="m-ajuda" class="pf-foot__btn" type="button" aria-haspopup="dialog" aria-controls="ajuda"><svg class="pf-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M9.2 9.2a2.9 2.9 0 1 1 4.2 2.6c-.9.5-1.4 1-1.4 2M12 17.2v.1"/></svg>Como jogar</button>
         <span class="pf-ver">PC (mouse) e celular (toque) · temporada 2026</span>
       </nav>
     </footer>
   </main>
-</div>
-
-<!-- MODAL: COMO JOGAR (abre pelo botão #m-ajuda do menu; fecha no X, fora da caixa ou com Esc) -->
-<div id="ajuda" class="pf-modal" hidden>
-  <div class="pf-modal__scrim" data-a="fechar-ajuda"></div>
-  <div class="pf-modal__box" role="dialog" aria-modal="true" aria-labelledby="ajuda-tt">
-    <header class="pf-modal__head">
-      <h3 id="ajuda-tt">Como jogar</h3>
-      <button id="ajuda-x" class="pf-modal__x" type="button" data-a="fechar-ajuda" aria-label="Fechar"><svg class="pf-ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-    </header>
-    <div class="pf-modal__body">
-      <ul class="pf-how">
-        <li><b>Transmissão:</b> a partida rola em texto. Quando aparecer "É a sua chance!", você tem 3 segundos para se preparar (ou toque em ENTRAR NO LANCE). O campo abre com o lance parado até o seu primeiro toque.</li>
-        <li><b>Correr:</b> clique/toque no gramado e o jogador com a bola corre até lá.</li>
-        <li><b>Passar ou chutar:</b> arraste a partir da bola PARA TRÁS (como um estilingue) e solte. Quanto mais puxar, mais força. O jogo fica em câmera lenta enquanto você mira.</li>
-        <li><b>Passe:</b> se a linha de mira passa perto de um companheiro, aparece um anel nele. Vermelho = impedido.</li>
-        <li><b>Chute com efeito:</b> depois de soltar, toque no ponto da bola: embaixo levanta, nos lados faz curva, em cima rasteira.</li>
-        <li><b>Companheiros:</b> se movem sozinhos procurando espaço e respeitando o impedimento. A defesa e o goleiro também são controlados pelo jogo.</li>
-        <li><b>Tática (campeonato):</b> escale os 11, escolha a formação e a postura. Jogador fora de posição rende menos; cansado também. Na transmissão, TÁTICA / SUBSTITUIR pausa o relógio: até 5 substituições.</li>
-        <li><b>Treino:</b> escolha o Tutorial para aprender passo a passo, ou o Treino livre. No Treino livre, em Configurar você escolhe os tipos de lance e ajusta habilidades, defesa rival, formações e ajudas. Esses ajustes também valem no Amistoso.</li>
-      </ul>
-    </div>
-    <footer class="pf-modal__foot"><button class="pf-btn" type="button" data-a="fechar-ajuda">Entendi</button></footer>
-  </div>
 </div>
 
 <!-- MODAL do Treino / Tutorial: o conteúdo é montado por js/main.js (escolha do treino, sugestão e conclusão) -->
