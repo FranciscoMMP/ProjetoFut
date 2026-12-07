@@ -411,3 +411,5 @@ select:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(250,204,21,.25)}
   .pf-emblem__badge{width:42px}
   .pf-title__foot{padding-top:6px;padding-bottom:calc(6px + env(safe-area-inset-bottom))}
 }
+/* Treino e Tutorial: dois botões lado a lado, cada um entra direto */
+.pf-foot__par{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-2)}
