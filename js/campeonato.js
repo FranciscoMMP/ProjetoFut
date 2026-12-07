@@ -284,7 +284,6 @@ const Liga = {
     this.S = { v: 2, div: this.divisao, user, round: 0, nomes: this.L.map(l => l.nome), fx: this.calendario(this.L.length), les: {}, lesDias: true, disc: {}, criado: Date.now() };
     Tatica.carregar(this.L[user], this.S);                                     // escalação padrão, todos com 100% de energia
     this.aplicarDisciplina();
-    Base.iniciar();                                                            // primeira safra da base (garotos com potencial)
   },
   /* ----- Disciplina: cartões acumulados e suspensões (todos os clubes) ----- */
   /** Estado de disciplina (S.disc) é indexado pelo ID do jogador: { [id]: { am: amarelos acumulados, susp: jogos de suspensão } }. */
@@ -359,7 +358,7 @@ const Liga = {
       Lesao.migrarParaDias(o);                                                 // save com lesões contadas em jogos -> dias
       if (!o || o.v !== 2 || !Array.isArray(o.fx) || o.fx.length !== 2 * (n - 1) || o.fx.some(r => r.length !== n / 2) || o.nomes.join('|') !== this.L.map(l => l.nome).join('|') || !(o.user >= 0 && o.user < n)) return false;
       if (o.round === 0 && this.maiorSequencia(o.fx, n) > 2) o.fx = this.calendario(n);   // save antigo sem jogos: tabela nova
-      this.S = o; Base.aoCarregar();                                           // promovidos da base voltam ao elenco antes da tática
+      this.S = o; delete o.base;                                               // temporada única não tem base: só o elenco principal (limpa saves antigos)
       Tatica.carregar(this.L[o.user], o);                          // save antigo sem tática: escalação padrão e 100% de energia
       this.aplicarDisciplina();                                                // save antigo sem disciplina: ninguém suspenso
       return true;
@@ -707,7 +706,6 @@ const Central = {
         </div>
         <p class="pf-team__alert${R.improv || R.cansados ? ' is-warn' : ''}">${alerta}</p>
         <button class="pf-btn-alt pf-btn-alt--ice" id="liga-tatica" type="button" data-a="tat">${'<svg class="pf-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3 3 6 1 11l4 2 1-2v10h12V11l1 2 4-2-2-5-5-3c-1 2-7 2-8 0z"/></svg>'}Escalação &amp; Tática</button>
-        <button class="pf-btn-alt pf-btn-alt--amber" id="liga-base" type="button" data-a="base">Base${Base.E && Base.pendentes().length ? ` <b>(${Base.pendentes().length})</b>` : ''}</button>
       </div></section>`;
   },
 
@@ -797,7 +795,6 @@ Central.el.addEventListener('click', e => {
     case 'sim': Central.simular(); break;
     case 'menu': openMenu(); break;
     case 'tat': Painel.abrir('central'); break;
-    case 'base': Central.ocultar(); Base.abrir(); break;                // aba da Base (volta para a Central ao fechar)
     case 'aba':                                                       // troca de aba sem refazer a tela (mantém a rolagem)
       Central.aba = b.dataset.aba;
       Central.el.querySelectorAll('.lg-tab').forEach(t => t.classList.toggle('on', t === b));
