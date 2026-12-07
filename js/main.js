@@ -97,14 +97,14 @@ function ligaMenu(aberto) {
   $m('m-liga-cont').hidden = !r; $m('m-liga-save').hidden = !r || !aberto;
   $m('m-liga-vazio').hidden = !!r || !aberto;
   if (r) {
-    const fase = r.acabou ? 'Temporada encerrada' : `Rodada ${r.rodada} de ${r.total}`;
+    const fase = r.acabou ? 'Temporada encerrada' : `Rodada ${r.rodada}/${r.total}`;
     const txt = `${r.clube} · Série ${r.div} · ${r.acabou ? 'temporada encerrada' : 'rodada ' + r.rodada + ' de ' + r.total} · ${r.pts} ponto${r.pts === 1 ? '' : 's'}`;
     $m('m-liga-info').textContent = fase; $m('m-liga-perde').textContent = txt;
     // mini-camisa com o uniforme titular real do clube (Clubes.VIS, temporada 2026)
     $m('m-liga-save').innerHTML =
       `<div class="pf-save__kitbox">${miniCamisa(Clubes.visual(r.clube), r.clube)}</div>` +
       `<div><div class="pf-save__club">${esc(r.clube)}</div>` +
-      `<div class="pf-save__meta">Série ${r.div} · ${fase} · ${r.pos}º lugar · ${r.pts} pt${r.pts === 1 ? '' : 's'}</div></div>`;
+      `<div class="pf-save__meta">Série ${r.div} · ${fase} · ${r.pos}º · ${r.pts} pt${r.pts === 1 ? '' : 's'}</div></div>`;
   } else $m('m-liga-save').textContent = '';
 }
 /** Card da Carreira no menu: save (mini-camisa, divisão, ano), Continuar (se houver save) e Nova carreira (com aviso de perda do save). */

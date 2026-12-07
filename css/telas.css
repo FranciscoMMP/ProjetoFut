@@ -352,3 +352,62 @@ select:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(250,204,21,.25)}
 .pf-mode--career:not(.tem-save) #m-carr-novo{min-height:var(--tap-min);font-weight:800;font-size:20px;letter-spacing:.06em;color:var(--out);background:var(--gold);border-color:var(--out);box-shadow:var(--shadow-pressed)}
 @media (min-width:560px){.pf-title__modes>.pf-mode--online{grid-column:1 / -1}}
 .sec-amistoso[hidden],.tgl[hidden]{display:none}
+
+/* ===== Menu compacto no celular: os modos aparecem sem rolar a tela ===== */
+@media (max-width:559px){
+  .pf-title__top .pf-wrap{padding-top:6px;padding-bottom:6px}
+  /* o campinho absorve a altura que sobra: encolhe em telas baixas e cresce nas altas */
+  .pf-hero__frame .pf-pitch{display:block;width:100%;height:clamp(84px,calc(100dvh - 590px),210px);object-fit:cover;object-position:center 68%}
+  .pf-hero__emblem{margin-top:-22px}
+  .pf-emblem__badge{width:50px}
+  .pf-emblem__name{font-size:30px;padding:8px 14px 7px 12px}
+  .pf-title__modes{gap:10px;padding:10px 12px}
+  .pf-mode{gap:8px;padding:10px 12px}
+  .pf-mode--league{padding-top:0}
+  .pf-mode.pf-mode--league .pf-mode__head{min-height:38px;padding-top:6px;padding-bottom:6px;width:calc(100% + 24px);margin:0 -12px;cursor:default}
+  .pf-mode .pf-mode__head .pf-ico{width:22px;height:22px}
+  .pf-mode .pf-mode__title{font-size:22px}
+  .pf-mode__copy{max-width:none;font-size:14px;line-height:1.3}
+  .pf-mode .pf-save{grid-template-columns:auto minmax(0,1fr);gap:10px;padding:6px 8px}
+  .pf-mode .pf-save__kitbox{width:42px;height:42px}
+  .pf-mode .pf-save__kitbox .pf-kit{width:32px;height:auto}
+  .pf-mode .pf-save__club{font-size:19px}
+  .pf-mode .pf-save__meta{margin-top:1px;font-size:12px;letter-spacing:.04em}
+  /* com save: Continuar e Nova lado a lado */
+  .pf-mode--league .pf-mode__actions{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+  .pf-mode--league.tem-save .pf-mode__actions{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .pf-mode__actions>.pf-aviso{grid-column:1 / -1}
+  .pf-mode__actions[hidden]{display:none}
+  .pf-mode__actions>.pf-btn,.pf-mode__actions>.pf-btn-alt{width:100%;min-width:0;min-height:44px !important;padding:0 8px;font-size:16px !important;letter-spacing:.04em}
+  /* Online em uma faixa: título e frase à esquerda, botão à direita */
+  .pf-mode--online{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"tt bt" "tx bt";column-gap:10px;row-gap:2px;align-items:center}
+  .pf-mode--online .pf-mode__head{grid-area:tt}
+  .pf-mode--online .pf-mode__copy{grid-area:tx}
+  .pf-mode--online .pf-btn{grid-area:bt;margin-top:0;width:auto;min-height:44px;font-size:16px;padding:0 18px}
+  .pf-title__foot{padding:8px 12px calc(8px + env(safe-area-inset-bottom))}
+  .pf-foot__btn{min-height:44px}
+  .pf-title__foot .pf-ver{display:none}
+}
+@media (max-width:559px){
+  /* cada save ocupa mais altura: o campinho cede o espaço */
+  #menu:has(.pf-mode--league.tem-save){--extra:50px}
+  #menu:has(.pf-mode--career.tem-save):has(.pf-mode--season.tem-save){--extra:92px}
+  .pf-hero__frame .pf-pitch{height:clamp(64px,calc(100dvh - 545px - var(--extra,0px)),210px)}
+  .pf-mode.tem-save .pf-mode__actions>.pf-btn,.pf-mode.tem-save .pf-mode__actions>.pf-btn-alt{font-size:14px !important;letter-spacing:.02em;padding:0 4px;white-space:nowrap}
+  .pf-mode.tem-save .pf-mode__actions>.pf-btn-alt .pf-ico{display:none}
+}
+@media (max-width:559px) and (max-height:700px){
+  .pf-title__modes{gap:8px;padding:8px 10px}
+  .pf-mode{gap:6px;padding:8px 12px}
+  .pf-mode--league{padding-top:0}
+  .pf-mode.pf-mode--league .pf-mode__head{min-height:32px;padding-top:4px;padding-bottom:4px}
+  .pf-mode .pf-mode__title{font-size:20px}
+  .pf-mode .pf-save{padding:3px 8px}
+  .pf-mode .pf-save__kitbox{width:34px;height:34px}
+  .pf-mode .pf-save__kitbox .pf-kit{width:26px}
+  .pf-mode .pf-save__club{font-size:17px}
+  .pf-mode__actions>.pf-btn,.pf-mode__actions>.pf-btn-alt,.pf-mode--online .pf-btn,.pf-foot__btn{min-height:40px !important}
+  .pf-emblem__name{font-size:26px;padding:6px 12px 5px 10px}
+  .pf-emblem__badge{width:42px}
+  .pf-title__foot{padding-top:6px;padding-bottom:calc(6px + env(safe-area-inset-bottom))}
+}
