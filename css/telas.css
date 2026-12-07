@@ -327,3 +327,13 @@ select:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(250,204,21,.25)}
 .pf-title__top .pf-ohb--app .pf-ico{width:18px;height:18px}
 .pf-title__top .pf-ohb--app[hidden]{display:none}
 .pf-title__top .som-btn{margin-left:auto}
+
+/* aviso "vire o celular" (js/vertical.js) */
+#girar{position:fixed;inset:0;z-index:100000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;touch-action:none;
+  color:var(--chalk);background:repeating-linear-gradient(90deg,#0B1912 0 48px,#0E2318 48px 96px)}
+#girar[hidden]{display:none}
+#girar svg{width:72px;height:72px;fill:none;stroke:var(--gold);stroke-width:4;stroke-linecap:round;animation:girar-pe 2.2s ease-in-out infinite}
+#girar b{font:800 italic 34px/1 var(--font-display);letter-spacing:.06em;text-transform:uppercase;color:var(--gold)}
+#girar p{margin:0;max-width:34ch;font:500 15px/1.45 var(--font-body)}
+@keyframes girar-pe{0%,20%{transform:rotate(90deg)}60%,100%{transform:rotate(0)}}
+@media (prefers-reduced-motion:reduce){#girar svg{animation:none}}

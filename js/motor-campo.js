@@ -2506,9 +2506,9 @@ class Game {
     const on = this.online;                                         // MODO ONLINE: controlador da partida (online-partida.js) ou null
     if (bcv && this.started) {
       if (on && on.tick) on.tick(dt);                               // partida entre humanos: o relógio é do árbitro (não pausa no menu)
-      else if (!this.menuOpen) this.tickBroadcast(dt);              // relógio minuto a minuto
+      else if (!this.menuOpen && !this.girar) this.tickBroadcast(dt);              // relógio minuto a minuto
     }
-    const paused = bcv || this.match.over || this.menuOpen;       // menu aberto = jogo pausado
+    const paused = bcv || this.match.over || this.menuOpen || this.girar;   // menu aberto ou celular deitado = jogo pausado
 
     if (!paused && on && on.assistindo) on.quadro(dt);              // assistindo o lance de outro técnico: sem física, só as posições recebidas
     else if (!paused) {
