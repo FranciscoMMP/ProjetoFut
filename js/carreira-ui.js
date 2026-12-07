@@ -157,7 +157,7 @@ const Pick = {
    PAINEL DO MANAGER
    ============================================================================= */
 const Carr = {
-  el: null, c: null, aba: 'inicio', sub: { mercado: 'comprar', comp: 'A' },
+  el: null, c: null, aba: 'inicio', sub: { elenco: 'principal', mercado: 'comprar', comp: 'A' },
   ord: { k: 'ovr', dir: -1 }, posFiltro: 'T', ordMercado: 'ovr', ofAberta: null, ofValor: null, ofRes: null, sel: null, neg: null, msg: null, filtroMercado: { origem: 'T', pos: 'T', busca: '', idadeMax: 40, ovrMin: 0 }, confirma: null, renovar: null,
 
   aberta() { return !!this.el && this.el.classList.contains('show'); },
@@ -186,7 +186,7 @@ const Carr = {
   async apagar() { await Armazem.apagar(SLOT); localStorage.removeItem(RESUMO); },
   /** Abre o painel com a carreira `c` (nova: salva já). */
   async entrar(c, nova) {
-    this.c = c; Ponte.c = c; this.aba = 'inicio'; this.sel = null; this.neg = null; this.msg = null; this.confirma = null; this.renovar = null;
+    this.c = c; Ponte.c = c; this.aba = 'inicio'; this.sub.elenco = 'principal'; this.sel = null; this.neg = null; this.msg = null; this.confirma = null; this.renovar = null;
     Central.aoCarreira = () => this.mostrar(); Ponte.aoMudar = () => this.salvar();
     if (nova) await this.salvar();
     this.mostrar();
@@ -232,6 +232,7 @@ const Carr = {
     const f = {
       guia: () => GuiaCarreira.abrir(this),
       menu: () => this.voltarAoMenu(), aba: () => { this.aba = v; limpar(); this.render(); this.rolarTopo(); },
+      'ver-elenco': () => { this.aba = 'elenco'; this.sub.elenco = 'principal'; limpar(); this.render(); this.rolarTopo(); },
       sub: () => { this.sub[b.dataset.g] = v; limpar(); this.render(true); },
       avancar: () => this.avancar(), 'dem-aceitar': () => this.aceitarProposta(v), jogar: () => this.jogar(), sim: () => this.simular(), tat: () => this.abrirTatica(),
       pos: () => { this.posFiltro = v; this.render(true); },
@@ -531,6 +532,11 @@ const Carr = {
 
   /* ---------- ABA ELENCO ---------- */
   abaElenco() {
+    const sub = this.sub.elenco, nav = `<div class="pf-msub" role="group" aria-label="Subabas do elenco">${[['principal', 'Principal'], ['base', 'Base']]
+      .map(([k, t]) => `<button type="button" data-a="sub" data-g="elenco" data-v="${k}" aria-pressed="${sub === k}">${t}</button>`).join('')}</div>`;
+    return nav + (sub === 'base' ? this.elencoBase() : this.elencoPrincipal());
+  },
+  elencoPrincipal() {
     const eu = this.eu(), n = eu.elenco.length;
     const grupos = ['T', 'GOL', 'DEF', 'MEI', 'ATA'], cont = k => k === 'T' ? n : eu.elenco.filter(p => GRUPO[p.posicaoDetalhada] === k).length;
     const colunas = [['nome', 'Jogador'], ['pos', 'Pos.'], ['idade', 'Idade'], ['ovr', 'OVR'], ['pot', 'Pot.'], ['valor', 'Valor'], ['sal', 'Salário/ano'], ['ctr', 'Contr.'], ['en', 'Energia']];
@@ -644,16 +650,16 @@ const Carr = {
 
   /* ---------- ABA MERCADO ---------- */
   abaMercado(jan) {
-    const sub = [['comprar', 'Comprar'], ['ofertas', 'Propostas'], ['base', 'Base'], ['financas', 'Finanças']], nCx = jan.aberta ? (this.mundo().caixaEntrada || []).length : 0, n = this.eu().elenco.length;
-    const corpo = this.sub.mercado === 'comprar' ? this.mercadoComprar(jan) : this.sub.mercado === 'ofertas' ? this.mercadoOfertas(jan) : this.sub.mercado === 'base' ? this.mercadoBase() : this.mercadoFinancas();
+    const sub = [['comprar', 'Comprar'], ['ofertas', 'Propostas'], ['financas', 'Finanças']], nCx = jan.aberta ? (this.mundo().caixaEntrada || []).length : 0, n = this.eu().elenco.length;
+    const corpo = this.sub.mercado === 'comprar' ? this.mercadoComprar(jan) : this.sub.mercado === 'ofertas' ? this.mercadoOfertas(jan) : this.mercadoFinancas();
     const quando = jan.aberta ? (jan.ate ? `<span>até a <b>semana ${jan.ate}</b></span>` : '<span>antes da <b>nova temporada</b></span>') : `<span>${jan.abre ? `abre na <b>semana ${jan.abre}</b>` : 'volta no <b>fim da temporada</b>'}</span>`;
     return `<div class="pf-msub" role="group" aria-label="Subabas do mercado">${sub.map(([k, t]) => `<button type="button" data-a="sub" data-g="mercado" data-v="${k}" aria-pressed="${this.sub.mercado === k}">${t}${k === 'ofertas' && nCx ? ` <b>${nCx}</b>` : ''}</button>`).join('')}</div>
-      <div class="pf-mwin2${jan.aberta ? '' : ' is-closed'}"><span class="st">${esc(jan.rotulo)}</span>${quando}<div class="rl"><span>Elenco ${n}/${V.TAM_MAX}</span><span>${jan.aberta ? 'Pagamento à vista' : 'Base e finanças liberadas'}</span></div></div>
+      <div class="pf-mwin2${jan.aberta ? '' : ' is-closed'}"><span class="st">${esc(jan.rotulo)}</span>${quando}<div class="rl"><span>Elenco ${n}/${V.TAM_MAX}</span><span>${jan.aberta ? 'Pagamento à vista' : 'Finanças liberadas'}</span></div></div>
       ${corpo}`;
   },
   avisoCheio(texto) {
     const n = this.eu().elenco.length; if (n < V.TAM_MAX) return '';
-    return `<div class="pf-qwarn" role="alert"><div><b>Elenco principal cheio (${n}/${V.TAM_MAX})</b><span>${texto}</span></div><button type="button" class="pf-btn pf-btn--ghost" data-a="aba" data-v="elenco"><span class="pf-btn__lbl">Ir ao elenco</span></button></div>`;
+    return `<div class="pf-qwarn" role="alert"><div><b>Elenco principal cheio (${n}/${V.TAM_MAX})</b><span>${texto}</span></div><button type="button" class="pf-btn pf-btn--ghost" data-a="ver-elenco"><span class="pf-btn__lbl">Ir ao elenco</span></button></div>`;
   },
   /** Candidatos à compra (filtrados e ordenados): livres e jogadores de clubes. Devolve { total, lista (40 primeiros) }. */
   candidatos() {
@@ -798,7 +804,7 @@ const Carr = {
     const el = this.el.querySelector(`#of-valor-${this.ofAberta}`); if (!el) return;
     el.value = Math.max(+el.min, Math.round((absoluto ? v : +el.value + v) * 100) / 100); this.ofValor = +el.value;
   },
-  verAtleta(id) { this.aba = 'elenco'; this.posFiltro = 'T'; this.sel = id; this.confirma = null; this.render(); this.rolarTopo(); },
+  verAtleta(id) { this.aba = 'elenco'; this.sub.elenco = 'principal'; this.posFiltro = 'T'; this.sel = id; this.confirma = null; this.render(); this.rolarTopo(); },
   /** Envia a contraproposta; se o clube aceitar, o negócio é fechado pelo valor combinado. */
   async contraproposta(id) {
     const m = this.mundo(), o = (m.caixaEntrada || []).find(x => x.id === id), campo = $id(`of-valor-${id}`); if (!o) return this.render(true);
@@ -820,9 +826,9 @@ const Carr = {
     this.msg = r.ok ? (r.recusada ? { t: 'warn', x: 'Proposta recusada.' } : { t: 'good', x: o && o.tipo === 'compra' ? `${o.jogador} vendido por ${mi(r.preco)}.` : `${o ? o.jogador : 'Jogador'} emprestado.` }) : { t: 'bad', x: r.motivo };
     await this.aposMudanca();
   },
-  mercadoBase() {
+  elencoBase() {
     const base = C.baseDoUsuario(this.c), limite = 20, lotado = this.eu().elenco.length >= V.TAM_MAX;
-    return `${this.avisoCheio('Dispense alguém na aba Elenco antes de subir um garoto.')}
+    return `${this.avisoCheio('Dispense alguém no elenco principal antes de subir um garoto.')}
       <section class="pf-panel" aria-labelledby="y-h">${cabeca('green', ICO.bola, 'Categoria de base', `${base.length} / 12`, 'y-h')}
       <p class="pf-fnote" style="padding-top:12px">Eles evoluem a cada temporada; quem completa <b>${limite} anos</b> sem subir é liberado na virada. O potencial é o teto estimado e fica mais preciso com os anos de clube.</p>
       ${base.length ? `<ul class="pf-ybase">${base.slice().sort((a, b) => b.idade - a.idade || b.ovr - a.ovr).map(j => {

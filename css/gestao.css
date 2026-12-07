@@ -360,3 +360,10 @@
 @media (max-width:430px){ .pf-cr-top:has(.pf-ohb--guia) .pf-wrap{ gap:6px; padding-left:10px; padding-right:10px; } .pf-cr-top:has(.pf-ohb--guia) .pf-ohb{ padding:0 8px; }
   .pf-cr-top:has(.pf-ohb--guia) .pf-ohb--guia{ padding:0; width:34px; } .pf-cr .pf-cr-top:has(.pf-ohb--guia) .t{ font-size:14px; letter-spacing:.02em; } }
 .guia-balao.troca .guia-topo h3::before{ content:"Mudando de tela"; display:block; margin-bottom:5px; font-size:12px; letter-spacing:.14em; color:var(--chalk-muted); }
+
+/* ===== Telas estreitas: nada sai dos cartões (botão "Avançar até o jogo", etiquetas dos painéis e cartões da base) ===== */
+.pf-cr .cr-acts > .pf-btn, .pf-cr .cr-acts > .pf-btn-alt{ min-width:0; max-width:100%; }
+.pf-cr .cr-acts .pf-btn__lbl{ white-space:normal; text-align:center; line-height:1.1; }
+.pf-cr .pf-panel__head{ flex-wrap:wrap; row-gap:6px; }
+.pf-cr .pf-nextstrip__top{ flex-wrap:wrap; row-gap:6px; }
+@media (max-width:479px){ .pf-cr .pf-ybase{ grid-template-columns:minmax(0,1fr); } .pf-cr .pf-panel__head h2{ white-space:normal; } }
