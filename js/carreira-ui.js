@@ -11,7 +11,7 @@
  * Salva a carreira (Armazem, comprimido) depois de cada partida e de cada negócio.
  */
 import { GuiaCarreira } from './guia-carreira.js';
-import { Clubes, Liga, Central, Escolha, Uniformes } from './campeonato.js';
+import { Clubes, Elenco, Liga, Central, Escolha, Uniformes } from './campeonato.js';
 import { Painel, Tatica } from './tatica.js';
 import { Taticas } from './taticas-salvas.js';
 import { game } from './main.js';
@@ -31,6 +31,8 @@ import { V } from './virada.js';
 import { montarCasca, quadro, barra, cabeca, dpos, linhasKv, corEnergia, ICO_GESTAO } from './casca.js';
 
 const $id = id => document.getElementById(id);
+/** Áreas com rolagem própria no celular. */
+const LISTAS = ['.cr-pane.on', '.cr-corpo', '.pf-qlist', '#b-res', '.cr-comp-corpo', '.cr-jogos'];
 const esc = Clubes.esc;
 const kit = (v, cls = '') => miniCamisa(v).replace('class="pf-kit"', `class="pf-kit ${cls}"`);
 const vis = nome => Clubes.visual(nome);
@@ -157,7 +159,7 @@ const Pick = {
    PAINEL DO MANAGER
    ============================================================================= */
 const Carr = {
-  el: null, c: null, aba: 'inicio', sub: { elenco: 'principal', mercado: 'comprar', comp: 'A' },
+  el: null, c: null, aba: 'inicio', sub: { inicio: 'jogo', elenco: 'principal', mercado: 'comprar', comp: 'A', compv: 'tabela' },
   ord: { k: 'ovr', dir: -1 }, posFiltro: 'T', ordMercado: 'ovr', ofAberta: null, ofValor: null, ofRes: null, sel: null, neg: null, msg: null, filtroMercado: { origem: 'T', pos: 'T', busca: '', idadeMax: 40, ovrMin: 0 }, confirma: null, renovar: null,
 
   aberta() { return !!this.el && this.el.classList.contains('show'); },
@@ -186,7 +188,7 @@ const Carr = {
   async apagar() { await Armazem.apagar(SLOT); localStorage.removeItem(RESUMO); },
   /** Abre o painel com a carreira `c` (nova: salva já). */
   async entrar(c, nova) {
-    this.c = c; Ponte.c = c; this.aba = 'inicio'; this.sub.elenco = 'principal'; this.sel = null; this.neg = null; this.msg = null; this.confirma = null; this.renovar = null;
+    this.c = c; Ponte.c = c; this.aba = 'inicio'; this.sub.inicio = 'jogo'; this.sub.elenco = 'principal'; this.sub.compv = 'tabela'; this.rodada = {}; this.sel = null; this.neg = null; this.msg = null; this.confirma = null; this.renovar = null;
     Central.aoCarreira = () => this.mostrar(); Ponte.aoMudar = () => this.salvar();
     if (nova) await this.salvar();
     this.mostrar();
@@ -231,9 +233,10 @@ const Carr = {
     const limpar = () => { this.toastEl.classList.remove('is-on'); this.sel = null; this.neg = null; this.msg = null; this.confirma = null; this.ofAberta = null; this.ofValor = null; this.ofRes = null; };
     const f = {
       guia: () => GuiaCarreira.abrir(this),
-      menu: () => this.voltarAoMenu(), aba: () => { this.aba = v; limpar(); this.render(); this.rolarTopo(); },
+      menu: () => this.voltarAoMenu(), aba: () => { this.aba = v; this.filtrosAbertos = false; limpar(); this.render(); this.rolarTopo(); },
       'ver-elenco': () => { this.aba = 'elenco'; this.sub.elenco = 'principal'; limpar(); this.render(); this.rolarTopo(); },
       sub: () => { this.sub[b.dataset.g] = v; limpar(); this.render(true); },
+      rod: () => { this.rodada[this.sub.comp] = +v; this.render(true); },
       avancar: () => this.avancar(), 'dem-aceitar': () => this.aceitarProposta(v), jogar: () => this.jogar(), sim: () => this.simular(), tat: () => this.abrirTatica(),
       pos: () => { this.posFiltro = v; this.render(true); },
       ordenar: () => { this.ord = { k: v, dir: -1 }; this.render(true); },
@@ -242,6 +245,7 @@ const Carr = {
       vender: () => this.alternarLista(id, 'venda'), emprestar: () => this.alternarLista(id, 'emprestimo'), travar: () => this.alternarLista(id, 'travar'),
       dispensar: () => this.dispensar(id), 'dispensar-sim': () => this.dispensar(id, true), 'dispensar-nao': () => { this.confirma = null; this.render(true); },
       'ord-mercado': () => { this.ordMercado = v; this.render(true); },
+      filtros: () => { this.filtrosAbertos = !this.filtrosAbertos; this.render(true); },
       negociar: () => { this.neg = { id, de: b.dataset.de || null }; this.msg = null; this.render(true); },
       'neg-fechar': () => { this.neg = null; this.render(true); }, 'ng-passo': () => this.passoNegociacao(b.dataset.c, +v), proposta: () => this.proposta(), contra: () => this.proposta(true), emp: () => this.emprestimo(+v),
       'of-contra': () => this.abrirContra(+id), 'of-passo': () => this.ajustarContra(+v), 'of-pre': () => this.ajustarContra(+v, true), 'of-enviar': () => this.contraproposta(+id), 'of-ver': () => this.verAtleta(id),
@@ -254,9 +258,15 @@ const Carr = {
   },
   entrada(e) {
     const t = e.target, fm = this.filtroMercado;
+    if (t.dataset.comp !== undefined) {                                          // seletor de campeonato (celular)
+      if (e.type === 'change' && t.value !== this.sub.comp) { this.sub.comp = t.value; this.render(true); }
+      return;
+    }
     if (t.dataset.fm) {
       const k = t.dataset.fm;
-      fm[k] = k === 'ovrMin' ? (+t.value <= OVR_PISO ? 0 : +t.value) : k === 'idadeMax' ? +t.value : t.value;
+      const valor = k === 'ovrMin' ? (+t.value <= OVR_PISO ? 0 : +t.value) : k === 'idadeMax' ? +t.value : t.value;
+      if (fm[k] === valor) return;   // o "change" ao sair do campo não redesenha a lista (senão o 1º toque em "Negociar" se perdia)
+      fm[k] = valor;
       this.atualizarCompra();                                                    // só os cartões: o campo continua com o foco (e o controle, arrastando)
     } else if (t.dataset.ng && this.neg) this.neg[t.dataset.ng] = +t.value;
     else if (t.dataset.of) this.ofValor = +t.value;
@@ -307,11 +317,14 @@ const Carr = {
   posicoes() {
     const q = s => this.el.querySelector(s), ficha = q('.pf-qpanel[data-ficha]');
     return { el: this.el.scrollTop, corpo: (q('.pf-cr-body') || {}).scrollTop || 0, ficha: ficha ? ficha.dataset.ficha : null, y: ficha ? ficha.scrollTop : 0,
-      x: ['.pf-chips', '.pf-msub'].map(s => (q(s) || {}).scrollLeft || 0) };
+      x: ['.pf-chips', '.pf-msub'].map(s => (q(s) || {}).scrollLeft || 0), tela: this.chaveTela, listas: LISTAS.map(s => (q(s) || {}).scrollTop || 0) };
   },
   restaurar(a, manter) {
     const q = s => this.el.querySelector(s), corpo = q('.pf-cr-body'), ficha = q('.pf-qpanel[data-ficha]');
     if (manter) { this.el.scrollTop = a.el; if (corpo) corpo.scrollTop = a.corpo; }
+    // listas com rolagem própria (celular): só voltam à posição se o que está na tela é a mesma lista
+    this.chaveTela = [this.aba, ...Object.values(this.sub), JSON.stringify(this.rodada || {}), this.posFiltro, this.ord.k, this.ord.dir, this.ordMercado, !!this.filtrosAbertos].join('|');
+    if (manter && a.tela === this.chaveTela) LISTAS.forEach((s, i) => { const e = q(s); if (e) e.scrollTop = a.listas[i]; });
     ['.pf-chips', '.pf-msub'].forEach((s, i) => { const e = q(s); if (e) e.scrollLeft = a.x[i]; });
     if (ficha) { if (ficha.dataset.ficha === a.ficha) ficha.scrollTop = a.y; else ficha.classList.add('is-nova'); }   // só anima a folha quando ela abre
   },
@@ -336,17 +349,19 @@ const Carr = {
     const tabela = tabelaDaLiga(c.temp.ligas[eu.divisao]);
     const prox = `<section class="pf-panel" aria-labelledby="h-prox"><header class="pf-panel__head pf-panel__head--green"><h2 id="h-prox">${ICO.apito}Próxima partida</h2><span class="pf-panel__tag">${esc(d.nomeComp)}</span></header>
       <div class="cr-pad">
-        <div class="pf-nextstrip"><div class="pf-nextstrip__top"><span class="pf-nextstrip__lbl">${and ? 'Em andamento' : 'Próximo'} · <b>${esc(d.rotulo.split(' · ').slice(1).join(' · ') || d.rotulo)}</b></span>
+        <div class="pf-nextstrip"><div class="pf-nextstrip__top"><span class="pf-nextstrip__lbl"><span class="cr-pre">${and ? 'Em andamento' : 'Próximo'} · </span><b>${esc(d.rotulo.split(' · ').slice(1).join(' · ') || d.rotulo)}</b></span>
           <span class="pf-venue${d.casa || d.neutro ? '' : ' pf-venue--away'}"><i></i>${d.neutro ? 'Campo neutro' : d.casa ? 'Em casa' : 'Fora de casa'}</span></div>
           <div class="pf-nextstrip__vs">${kit(vis(eu.nome), 'pf-kit--md')}<b>${esc(vis(eu.nome).sg)}</b><span class="pf-nextstrip__x">×</span><b>${esc(adv.sg)}</b>${kit(adv, 'pf-kit--md')}<em>${esc(d.adversario)}</em></div></div>
+        ${d.mata ? `<div class="cr-mata"><div><span>${d.dois ? 'Agregado' : 'Mata-mata'}</span><b>${d.dois ? `${d.agregado[0]} x ${d.agregado[1]}` : 'Jogo único'}</b></div>
+          <p>${d.decisivo ? (d.dois ? 'Jogo da <b>volta</b>: empate no agregado vai aos <b>pênaltis</b>.' : 'Empate vai aos <b>pênaltis</b>' + (d.prorrogacao ? ' (depois da prorrogação).' : '.')) : 'Jogo de <b>ida</b>: decide na volta (sem gol fora).'}</p></div>` : ''}
         <div class="cr-kv">
           ${hoje !== null && !and ? `<div><span>Hoje</span><b id="cr-hoje">${dataDoDia(ano, hoje)}</b><small id="cr-faltam" style="display:block;margin-top:2px;color:var(--chalk-muted);font:600 12px/1.2 var(--font-body)">${falta > 0 ? `faltam ${falta} ${falta === 1 ? 'dia' : 'dias'}` : 'dia de jogo'}</small></div>` : ''}
           <div><span>${hoje !== null ? 'Próximo jogo' : 'Data'}</span><b>${dataDoDia(ano, d.dia)}</b></div>
           <div><span>Descanso</span><b>${dias === null ? '—' : dias + (dias === 1 ? ' dia' : ' dias')}</b></div>
           <div><span>Energia (titulares)</span><b style="color:${enMed < 70 ? 'var(--amber-500)' : 'var(--mint-300)'}">${enMed}%</b></div>
-          ${d.mata ? `<div><span>${d.dois ? 'Agregado' : 'Mata-mata'}</span><b>${d.dois ? `${d.agregado[0]} x ${d.agregado[1]}` : 'jogo único'}</b></div>` : ''}
+          ${d.mata ? `<div class="cr-so-desk"><span>${d.dois ? 'Agregado' : 'Mata-mata'}</span><b>${d.dois ? `${d.agregado[0]} x ${d.agregado[1]}` : 'jogo único'}</b></div>` : ''}
         </div>
-        ${d.mata ? `<p class="cr-hint">${d.decisivo ? (d.dois ? 'Jogo da <b>volta</b>: agregado empatado no fim vai aos <b>pênaltis</b>.' : 'Jogo único: empate vai aos <b>pênaltis</b>' + (d.prorrogacao ? ' (depois da prorrogação).' : '.')) : 'Jogo de <b>ida</b>: o confronto se decide na volta (sem gol fora).'}</p>` : ''}
+        ${d.mata ? `<p class="cr-hint cr-so-desk">${d.decisivo ? (d.dois ? 'Jogo da <b>volta</b>: agregado empatado no fim vai aos <b>pênaltis</b>.' : 'Jogo único: empate vai aos <b>pênaltis</b>' + (d.prorrogacao ? ' (depois da prorrogação).' : '.')) : 'Jogo de <b>ida</b>: o confronto se decide na volta (sem gol fora).'}</p>` : ''}
         <div class="cr-acts">${falta > 0 ? `<button class="pf-btn pf-btn--play" type="button" data-a="avancar"${this.correndo ? ' disabled' : ''}><span class="pf-btn__lbl">${this.correndo ? 'Passando os dias…' : `Avançar até o jogo (${falta} ${falta === 1 ? 'dia' : 'dias'})`}</span></button>`
           : `<button class="pf-btn pf-btn--play" type="button" data-a="jogar"><span class="pf-btn__lbl">${and ? 'Retomar partida' : 'Jogar partida'}</span></button>
           ${and ? '' : `<button class="pf-btn-alt pf-btn-alt--amber" type="button" data-a="sim">${ICO.apito}Simular</button>`}`}
@@ -363,10 +378,14 @@ const Carr = {
       ${quadro('Campanha', `${minha.V}<i>V</i> ${minha.E}<i>E</i> ${minha.D}<i>D</i>`, '', `<p>Saldo de gols <em>${minha.SG > 0 ? '+' : ''}${minha.SG}</em></p>`)}
       ${quadro('Confiança da diretoria', `${conf}<i>%</i>`, conf >= 36 ? 'em' : 'bad', barra(conf, conf >= 60 ? '' : conf >= 36 ? 'am' : 'rd'))}
       ${quadro('Energia dos titulares', `${enMed}<i>%</i>`, enMed < 70 ? '' : 'em', barra(enMed, corEnergia(enMed)))}</div>`;
-    return `${resumo}<div class="cr-body cr-body--2">${prox}${sit}
-      <section class="pf-panel cr-full" aria-labelledby="h-tab"><header class="pf-panel__head pf-panel__head--green"><h2 id="h-tab">${ICO.taca}Classificação</h2><span class="pf-panel__tag">Série ${eu.divisao}</span></header>${this.tabelaHtml(tabela, eu.divisao)}</section>
-      <section class="pf-panel"><header class="pf-panel__head pf-panel__head--ink"><h2>${ICO.cal}Calendário</h2><span class="pf-panel__tag">Próximos jogos</span></header>${this.calendarioHtml()}</section>
-      <section class="pf-panel"><header class="pf-panel__head pf-panel__head--gold"><h2>${ICO.taca}Últimos resultados</h2></header>${this.resultadosHtml()}</section></div>`;
+    // No celular as subabas mostram um bloco por vez (a tabela fica em Competições); no computador os blocos aparecem todos juntos.
+    const ver = this.sub.inicio, bloco = (k, html) => `<div class="cr-pane${ver === k ? ' on' : ''}" data-pane="${k}">${html}</div>`;
+    const nav = `<div class="pf-msub cr-sub-ini" role="group" aria-label="Subabas do início">${[['jogo', 'Próximo jogo'], ['jogos', 'Meus jogos'], ['clube', 'Clube']]
+      .map(([k, t]) => `<button type="button" data-a="sub" data-g="inicio" data-v="${k}" aria-pressed="${ver === k}">${t}</button>`).join('')}</div>`;
+    return `${resumo}${nav}<div class="cr-body cr-body--2">${bloco('jogo', prox)}${bloco('clube', sit)}
+      <section class="pf-panel cr-full cr-so-desk" aria-labelledby="h-tab"><header class="pf-panel__head pf-panel__head--green"><h2 id="h-tab">${ICO.taca}Classificação</h2><span class="pf-panel__tag">Série ${eu.divisao}</span></header>${this.tabelaHtml(tabela, eu.divisao)}</section>
+      ${bloco('jogos', `<section class="pf-panel cr-cal"><header class="pf-panel__head pf-panel__head--ink"><h2>${ICO.cal}Calendário</h2><span class="pf-panel__tag">Próximos jogos</span></header>${this.calendarioHtml()}</section>
+      <section class="pf-panel cr-res"><header class="pf-panel__head pf-panel__head--gold"><h2>${ICO.taca}Últimos resultados</h2></header>${this.resultadosHtml()}</section>`)}</div>`;
   },
   /* ---------- DIRETORIA ---------- */
   /** Bloco "Diretoria" da aba Início: confiança, meta da temporada, reputação do técnico e o que mexeu na confiança. */
@@ -499,7 +518,7 @@ const Carr = {
         <h3 style="margin:8px 0 0;font:800 18px/1 var(--font-display);letter-spacing:.06em;text-transform:uppercase">Contratos que vencem (${exp.length})</h3>
         ${exp.length ? `<p class="cr-hint">Marque quem renova. Quem não renovar sai de graça para o mercado. Renovar paga o salário de mercado atual.</p>
           <div class="cr-acts"><button class="pf-btn-alt" type="button" data-a="renovar-todos" style="flex:0 1 auto;min-width:150px">Marcar todos</button><button class="pf-btn-alt" type="button" data-a="renovar-nenhum" style="flex:0 1 auto;min-width:150px">Desmarcar todos</button></div>
-          <div class="cr-scroll"><table class="cr-table" style="min-width:520px"><thead><tr><th class="l">Renova</th><th class="l">Jogador</th><th>Idade</th><th>OVR</th><th>Salário atual</th><th>Novo salário</th></tr></thead><tbody>
+          <div class="cr-scroll"><table class="cr-table cr-ren" style="min-width:520px"><thead><tr><th class="l">Renova</th><th class="l">Jogador</th><th>Idade</th><th>OVR</th><th>Salário atual</th><th>Novo salário</th></tr></thead><tbody>
           ${exp.sort((a, b) => b.ovr - a.ovr).map(p => `<tr style="cursor:default"><td class="l"><input type="checkbox" data-ren="${esc(p.id)}" ${this.renovar.has(p.id) ? 'checked' : ''} aria-label="Renovar ${esc(p.nome)}" style="width:20px;height:20px"></td>
             <td class="l"><b>${esc(p.nome)}</b></td><td>${idadeDe(p, this.ano())}</td><td class="cr-ovr">${p.ovr}</td><td>${mi(p.sal || 0)}</td><td>${mi(MK.salarioMercado(p, this.ano() + 1))}</td></tr>`).join('')}</tbody></table></div>` : '<p class="cr-hint">Nenhum contrato vence neste ano.</p>'}
         <div class="cr-acts"><button class="pf-btn pf-btn--play" type="button" data-a="encerrar"><span class="pf-btn__lbl">Encerrar temporada ${c.temp.ano}</span></button></div>
@@ -534,7 +553,8 @@ const Carr = {
   abaElenco() {
     const sub = this.sub.elenco, nav = `<div class="pf-msub" role="group" aria-label="Subabas do elenco">${[['principal', 'Principal'], ['base', 'Base']]
       .map(([k, t]) => `<button type="button" data-a="sub" data-g="elenco" data-v="${k}" aria-pressed="${sub === k}">${t}</button>`).join('')}</div>`;
-    return nav + (sub === 'base' ? this.elencoBase() : this.elencoPrincipal());
+    // .cr-corpo: no celular é a área abaixo das subabas (só as listas rolam); no computador não muda nada (display: contents)
+    return `${nav}<div class="cr-corpo" data-tela="${sub === 'base' ? 'base' : 'elenco'}">${sub === 'base' ? this.elencoBase() : this.elencoPrincipal()}</div>`;
   },
   elencoPrincipal() {
     const eu = this.eu(), n = eu.elenco.length;
@@ -561,7 +581,7 @@ const Carr = {
       <div class="pf-tac"><div class="pf-tac__st"><div><span>Formação</span><b>${esc(L.form)}</b></div><div><span>Postura</span><b>${esc(post.nome)}</b></div>
         <div class="${R.energia < 70 ? 'wn' : 'ok'}"><span>Energia média</span><b>${R.energia}%</b></div><div class="${R.improv ? 'wn' : 'ok'}"><span>Fora de posição</span><b>${R.improv}</b></div>
         <div><span>Tática em uso</span><b>${uso ? esc(uso.nome) : 'Personalizada'}</b></div></div>
-        <button class="pf-btn" type="button" data-a="tat">${ICO.campo}<span class="pf-btn__lbl">Abrir escalação &amp; tática</span></button>
+        <button class="pf-btn" type="button" data-a="tat">${ICO.campo}<span class="pf-btn__lbl">Abrir escalação &amp; tática</span><small class="cr-tac-info">${esc(L.form)} · ${esc(post.nome)}${R.improv ? ` · ${R.improv} fora de posição` : ''}</small></button>
         <p>Formação, postura, titulares, substituições e as <b>táticas salvas (${salvas.length})</b>.</p></div></section>`;
   },
   /** Os quatro quadros de resumo do elenco. */
@@ -655,7 +675,7 @@ const Carr = {
     const quando = jan.aberta ? (jan.ate ? `<span>até a <b>semana ${jan.ate}</b></span>` : '<span>antes da <b>nova temporada</b></span>') : `<span>${jan.abre ? `abre na <b>semana ${jan.abre}</b>` : 'volta no <b>fim da temporada</b>'}</span>`;
     return `<div class="pf-msub" role="group" aria-label="Subabas do mercado">${sub.map(([k, t]) => `<button type="button" data-a="sub" data-g="mercado" data-v="${k}" aria-pressed="${this.sub.mercado === k}">${t}${k === 'ofertas' && nCx ? ` <b>${nCx}</b>` : ''}</button>`).join('')}</div>
       <div class="pf-mwin2${jan.aberta ? '' : ' is-closed'}"><span class="st">${esc(jan.rotulo)}</span>${quando}<div class="rl"><span>Elenco ${n}/${V.TAM_MAX}</span><span>${jan.aberta ? 'Pagamento à vista' : 'Finanças liberadas'}</span></div></div>
-      ${corpo}`;
+      <div class="cr-corpo" data-tela="${this.sub.mercado}">${corpo}</div>`;
   },
   avisoCheio(texto) {
     const n = this.eu().elenco.length; if (n < V.TAM_MAX) return '';
@@ -675,8 +695,9 @@ const Carr = {
     const f = this.filtroMercado, r = this.candidatos();
     const op = (lista, v) => lista.map(([k, t]) => `<option value="${k}"${v === k ? ' selected' : ''}>${t}</option>`).join('');
     return `${this.avisoCheio('Para contratar, dispense ou venda alguém na aba Elenco.')}
-      <section class="pf-panel" aria-labelledby="b-h">${cabeca('ice', ICO.bola, 'Comprar', `<span id="b-count">${plural(r.total)}</span>`, 'b-h')}
+      <section class="pf-panel cr-compra${this.filtrosAbertos ? ' is-filtrando' : ''}" aria-labelledby="b-h">${cabeca('ice', ICO.bola, 'Comprar', `<span id="b-count">${plural(r.total)}</span>`, 'b-h')}
         <div class="pf-mfil">
+          <button type="button" class="cr-filtros" data-a="filtros" aria-expanded="${!!this.filtrosAbertos}">Filtros${this.filtrosAtivos() ? ` <b>${this.filtrosAtivos()}</b>` : ''}</button>
           <label class="pf-fld pf-fld--q"><span>Buscar por nome</span><input id="fm-busca" data-fm="busca" type="search" placeholder="Ex.: Rocha" autocomplete="off" value="${esc(f.busca)}"></label>
           <label class="pf-fld"><span>Origem do jogador</span><select id="fm-origem" data-fm="origem">${op([['T', 'Todas as origens'], ['A', 'Série A'], ['B', 'Série B'], ['C', 'Série C'], ['L', 'Sem clube']], f.origem)}</select></label>
           <label class="pf-fld"><span>Posição</span><select id="fm-pos" data-fm="pos">${op([['T', 'Todas'], ['GOL', 'Goleiro'], ['DEF', 'Defensores'], ['ZAG', '· Zagueiro'], ['LE', '· Lateral esq.'], ['LD', '· Lateral dir.'], ['MEI', 'Meias'], ['ATA', 'Atacantes']], f.pos)}</select></label>
@@ -684,9 +705,12 @@ const Carr = {
           <label class="pf-fld"><span>Idade máxima <em id="fm-idade-v">${f.idadeMax}</em></span><input id="fm-idade" data-fm="idadeMax" type="range" min="17" max="45" value="${Math.min(45, f.idadeMax)}"></label>
         </div>
         <div class="pf-pbody"><div class="pf-qsort"><span>Ordenar</span>${[['ovr', 'Maior OVR'], ['preco', 'Menor pedido'], ['idade', 'Mais jovem']].map(([k, t]) => `<button type="button" class="pf-qchip" data-a="ord-mercado" data-v="${k}" aria-pressed="${this.ordMercado === k}">${t}</button>`).join('')}</div></div>
+        ${this.filtrosAbertos ? '<button type="button" class="cr-filtros cr-filtros--ver" data-a="filtros">Ver jogadores</button>' : ''}
         <div id="b-res">${this.listaCompra(jan, r)}</div></section>
       ${this.negociacao()}`;
   },
+  /** Quantos filtros estão diferentes do padrão (mostrado no botão "Filtros" do celular). */
+  filtrosAtivos() { const f = this.filtroMercado; return (f.origem !== 'T') + (f.pos !== 'T') + (f.ovrMin > OVR_PISO) + (f.idadeMax < 40); },
   /** Só os cartões (redesenhados enquanto o usuário digita ou arrasta um filtro, sem perder o foco). */
   listaCompra(jan, r) {
     const m = this.mundo(), ano = this.ano(), eu = this.eu(), fin = MK.resumoFinanceiro(m, eu);
@@ -709,9 +733,9 @@ const Carr = {
     else if (p.ovr > ref.ovr) tag('up', '↑', `+${p.ovr - ref.ovr} sobre o ${n}º ${det} (${esc(ref.nome.split(' ').slice(-1)[0])})`);
     else tag('', '', `Reserva · não melhora ${det}`);
     const folga = fin.folgaSalarial;
-    if (sal > folga) tag('bad', '!', `Estoura a folha (+${mi(sal)}/ano)`);
-    else if (sal > folga * 0.5) tag('warn', '▲', `Aperta a folha (+${mi(sal)}/ano)`);
-    else tag('', '✓', `Folha cabe (+${mi(sal)}/ano)`);
+    if (sal > folga) tag('bad', '!', `Estoura a folha<span class="cr-det"> (+${mi(sal)}/ano)</span>`);
+    else if (sal > folga * 0.5) tag('warn', '▲', `Aperta a folha<span class="cr-det"> (+${mi(sal)}/ano)</span>`);
+    else tag('', '✓', `Folha cabe<span class="cr-det"> (+${mi(sal)}/ano)</span>`);
     if (pedido > fin.orcTransferencia) tag('bad', '!', 'Acima da verba');
     return out.join('');
   },
@@ -870,15 +894,54 @@ const Carr = {
   },
 
   /* ---------- ABA COMPETIÇÕES ---------- */
+  /** Competições: escolhe o campeonato e vê tabela (ou fases), rodadas e artilharia. */
   abaComp() {
-    const t = this.c.temp, sel = this.sub.comp, eu = this.eu();
+    const t = this.c.temp, sel = this.sub.comp, eu = this.eu(), liga = ['A', 'B', 'C'].includes(sel), jogando = this.c.fase === 'jogando';
     const ops = [['A', 'Série A'], ['B', 'Série B'], ['C', 'Série C'], ['copa', 'Copa do Brasil'], ['lib', 'Libertadores'], ['sul', 'Sul-Americana']];
-    let corpo = '';
-    if (this.c.fase !== 'jogando') corpo = '<p class="pf-msg">As competições do próximo ano são sorteadas quando a temporada começa.</p>';
-    else if (['A', 'B', 'C'].includes(sel)) corpo = this.tabelaHtml(tabelaDaLiga(t.ligas[sel]), sel);
-    else corpo = this.copaHtml(sel);
+    const vistas = liga ? [['tabela', 'Tabela'], ['rodadas', 'Rodadas'], ['artilharia', 'Artilharia']] : [['tabela', 'Fases'], ['artilharia', 'Artilharia']];
+    const ver = vistas.some(([k]) => k === this.sub.compv) ? this.sub.compv : 'tabela';          // copas não têm "Rodadas"
+    const corpo = !jogando ? '<p class="pf-msg">As competições do próximo ano são sorteadas quando a temporada começa.</p>'
+      : ver === 'artilharia' ? this.artilhariaHtml(sel) : ver === 'rodadas' ? this.rodadaHtml(sel) : liga ? this.tabelaHtml(tabelaDaLiga(t.ligas[sel]), sel) : this.copaHtml(sel);
     return `<div class="pf-msub pf-msub--comp" role="group" aria-label="Competições">${ops.map(([k, n]) => `<button type="button" data-a="sub" data-g="comp" data-v="${k}" aria-pressed="${sel === k}">${n}${k === eu.divisao ? ' ★' : ''}</button>`).join('')}</div>
-      <section class="pf-panel">${cabeca('green', ICO.taca, esc(NOME_COMP[sel]), this.c.fase === 'jogando' ? String(t.ano) : String(this.mundo().ano))}${corpo}</section>`;
+      <select class="cr-comp-sel" data-comp id="cr-comp-sel" aria-label="Campeonato">${ops.map(([k, n]) => `<option value="${k}"${sel === k ? ' selected' : ''}>${n}${k === eu.divisao ? ' ★' : ''}</option>`).join('')}</select>
+      <div class="pf-msub cr-comp-vistas" role="group" aria-label="O que ver">${vistas.map(([k, n]) => `<button type="button" data-a="sub" data-g="compv" data-v="${k}" aria-pressed="${ver === k}">${n}</button>`).join('')}</div>
+      <section class="pf-panel cr-comp-painel" data-ver="${ver}">${cabeca('green', ICO.taca, esc(NOME_COMP[sel]), jogando ? String(t.ano) : String(this.mundo().ano))}<div class="cr-comp-corpo">${corpo}</div></section>`;
+  },
+  /** Todos os jogos de uma rodada da liga (passada ou futura), com os autores dos gols; as setas trocam a rodada. */
+  rodadaHtml(k) {
+    const t = this.c.temp, fx = t.ligas[k].fx, eu = this.c.usuario;
+    const jogada = i => fx[i].every(j => j.hg !== null);
+    let ultima = -1; fx.forEach((_, i) => { if (jogada(i)) ultima = i; });
+    const r = Math.max(0, Math.min(fx.length - 1, this.rodada[k] ?? ultima));        // abre na última rodada já encerrada
+    const ev = t.eventos.find(e => e.comp === k && e.rodada === r), quando = ev ? ' · ' + dataDoDia(t.ano, diaDoEvento(ev)) : '';
+    const meu = j => j.h === eu || j.a === eu;
+    const clube = n => `${kit(vis(n), 'pf-kit--sm')}<b class="cr-sg">${esc(vis(n).sg)}</b><span class="cr-nome">${esc(n)}</span>`;
+    const autores = (j, lado) => {
+      const m = new Map(); for (const [min, l, nome] of j.g || []) if (l === lado) m.set(nome, [...(m.get(nome) || []), min + "'"]);
+      return [...m].map(([n, ms]) => `${esc(Elenco.falado(n))} ${ms.join(' ')}`).join('<br>');
+    };
+    const itens = fx[r].slice().sort((a, b) => meu(b) - meu(a)).map(j => `<li class="cr-jg${meu(j) ? ' is-me' : ''}">
+        <div class="cr-jg__l"><span>${clube(j.h)}</span><span class="cr-jg__p">${j.hg === null ? '×' : `${j.hg} × ${j.ag}`}</span><span>${clube(j.a)}</span></div>
+        ${j.g && j.g.length ? `<div class="cr-jg__g"><div>${autores(j, 'h')}</div><div>${autores(j, 'a')}</div></div>` : ''}</li>`).join('');
+    const seta = (alvo, rotulo, sinal, trava) => `<button type="button" class="pf-btn-alt" data-a="rod" data-v="${alvo}" aria-label="${rotulo}"${trava ? ' disabled' : ''}>${sinal}</button>`;
+    return `<div class="cr-rodnav">${seta(r - 1, 'Rodada anterior', '‹', r === 0)}<div>Rodada ${r + 1} de ${fx.length}<small>${jogada(r) ? 'encerrada' : 'a disputar'}${quando}</small></div>${seta(r + 1, 'Próxima rodada', '›', r === fx.length - 1)}</div>
+      <ul class="cr-jogos">${itens}</ul>`;
+  },
+  /** Artilheiros da competição (nas copas continentais só há autores dos clubes brasileiros). */
+  artilhariaHtml(k) {
+    const t = this.c.temp, eu = this.c.usuario;
+    const jogos = ['A', 'B', 'C'].includes(k) ? t.ligas[k].fx.flat()
+      : t[k].etapas.flatMap(e => e.tipo === 'grupos' ? e.grupos.flatMap(g => g.fx.flat()) : e.ties.flatMap(x => x.jogos));
+    const m = new Map();
+    for (const j of jogos) for (const [, lado, nome] of j.g || []) {
+      const clube = lado === 'h' ? j.h : j.a, chave = clube + '|' + nome, o = m.get(chave) || { clube, nome, gols: 0 };
+      o.gols++; m.set(chave, o);
+    }
+    const top = [...m.values()].sort((a, b) => b.gols - a.gols || a.nome.localeCompare(b.nome, 'pt-BR')).slice(0, 30);
+    const nota = k === 'lib' || k === 'sul' ? '<p class="cr-hint cr-art__nota">Só entram os gols de jogadores de clubes brasileiros.</p>' : '';
+    if (!top.length) return `${nota}<p class="pf-msg">Nenhum gol marcado ainda.</p>`;
+    return `${nota}<ol class="cr-art">${top.map((o, i) => `<li class="${o.clube === eu ? 'is-me' : ''}"><span class="cr-art__pos">${i + 1}</span>${kit(vis(o.clube), 'pf-kit--sm')}
+      <b>${esc(o.nome)}</b><em>${esc(vis(o.clube).sg)}</em><span class="cr-art__g">${o.gols}</span></li>`).join('')}</ol>`;
   },
   copaHtml(k) {
     const t = this.c.temp[k], eu = this.c.usuario, etapas = t.etapas.slice().reverse();

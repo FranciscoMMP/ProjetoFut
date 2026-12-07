@@ -367,3 +367,410 @@
 .pf-cr .pf-panel__head{ flex-wrap:wrap; row-gap:6px; }
 .pf-cr .pf-nextstrip__top{ flex-wrap:wrap; row-gap:6px; }
 @media (max-width:479px){ .pf-cr .pf-ybase{ grid-template-columns:minmax(0,1fr); } .pf-cr .pf-panel__head h2{ white-space:normal; } }
+
+/* =============================================================================
+   Carreira no celular: a tela não rola. Topo e clube compactos, abas embaixo; só o conteúdo (listas) rola.
+   ============================================================================= */
+.pf-cr .cr-sub-ini{display:none}
+.pf-cr .cr-pane{display:contents}
+@media (max-width:559px){
+  #carr .pf-cr{min-height:0;overflow:hidden}
+  #carr .pf-cr-top,#carr .pf-cr-club{order:0;flex:none}
+  #carr .pf-cr-body{order:1;padding:8px 10px}
+  #carr .pf-cr-tabs{order:2;border-bottom:0;border-top:var(--stroke-firm) solid var(--ink);box-shadow:0 -3px 0 var(--gold);margin:0}
+  #carr .pf-cr-top .pf-wrap{padding-top:5px;padding-bottom:5px}
+  #carr .pf-cr-top .pf-ohb{min-height:36px}
+  #carr .pf-cr-club{padding:0 10px 6px;margin:0}
+  #carr .pf-cc{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:6px 8px;margin:0}
+  #carr .pf-cc__kit{flex:none;width:36px;height:36px;padding:3px;display:grid;place-items:center}
+  #carr .pf-cc__kit>*{width:28px;height:28px}
+  #carr .pf-cc__id{flex:1 1 0;min-width:0}
+  #carr .pf-cc__id h2{margin:0;font-size:19px;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #carr .pf-cc__id small{display:block;margin-top:2px;font-size:11px;letter-spacing:.06em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #carr .pf-cc__fund{flex:1 1 100%;display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0}
+  #carr .pf-cc__fund>div{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:3px 8px;margin:0;min-width:0}
+  #carr .pf-cc__fund span{margin:0;font-size:9px;line-height:1.1;letter-spacing:.05em}
+  #carr .pf-cc__fund b{margin:0;font-size:15px;white-space:nowrap}
+  #carr .pf-cr-tabs .pf-wrap{padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
+  #carr .pf-cr-tabs .pf-osg button{min-height:46px;font-size:15px;letter-spacing:.03em;gap:4px}
+
+  /* ----- Aba Início: resumo e subabas fixos; o bloco escolhido ocupa o resto ----- */
+  #carr .pf-cr-body:has(.pf-cr-view[data-aba="inicio"] .cr-sub-ini){overflow:hidden;display:flex;flex-direction:column}
+  #carr .pf-cr-body:has(.cr-sub-ini)>.pf-wrap{flex:1;min-height:0;display:flex;flex-direction:column;width:100%}
+  #carr .pf-cr-view[data-aba="inicio"]:has(.cr-sub-ini){flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}
+  #carr .cr-sub-ini{display:flex;flex:none;padding-bottom:0}
+  #carr .cr-sub-ini button{min-height:40px;padding:0 8px;font-size:15px}
+  #carr [data-aba="inicio"] .pf-qsum{flex:none;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+  #carr [data-aba="inicio"] .pf-qstat{min-width:0;padding:6px}
+  #carr [data-aba="inicio"] .pf-qstat small{min-height:18px;font-size:9px;line-height:1;letter-spacing:.02em}
+  #carr [data-aba="inicio"] .pf-qstat b{display:flex;align-items:baseline;gap:2px;margin-top:3px;font-size:22px;line-height:1.1;white-space:nowrap}
+  #carr [data-aba="inicio"] .pf-qstat b i{font-size:10px;margin:0 1px 0 0}
+  #carr [data-aba="inicio"] .pf-qstat:nth-child(2) b{font-size:17px;gap:1px;letter-spacing:0}
+  #carr [data-aba="inicio"] .pf-qstat p{display:none}
+  #carr [data-aba="inicio"] .pf-qbar{height:6px;margin-top:2px}
+  #carr [data-aba="inicio"] .cr-body{flex:1;min-height:0;display:flex;flex-direction:column;padding:0;gap:0}
+  #carr [data-aba="inicio"] .cr-body:has(.cr-pane)>.cr-so-desk{display:none}
+  #carr [data-aba="inicio"] .cr-pane{display:none}
+  #carr [data-aba="inicio"] .cr-pane.on{display:flex;flex-direction:column;gap:8px;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+  #carr [data-aba="inicio"] .cr-pane>*{flex:none;animation:none}
+  #carr [data-pane="jogo"] .pf-panel__head{min-height:0;padding-top:7px;padding-bottom:7px}
+  #carr [data-pane="jogo"] .cr-pad{gap:7px;padding:8px}
+  #carr [data-pane="jogo"] .pf-nextstrip{padding:7px 10px;margin:0}
+  #carr [data-pane="jogo"] .cr-kv{grid-template-columns:1fr 1fr;gap:6px}
+  #carr [data-pane="jogo"] .cr-kv>div{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:0 6px;padding:5px 8px}
+  #carr [data-pane="jogo"] .cr-kv span{margin:0;font-size:10px;letter-spacing:.06em}
+  #carr [data-pane="jogo"] .cr-kv b{font-size:16px}
+  #carr [data-pane="jogo"] .cr-kv small{flex:1 1 100%;margin:0 !important;text-align:right;font-size:11px !important}
+  #carr [data-pane="jogo"] .cr-hint{margin:0;font-size:12px;line-height:1.3}
+  #carr [data-pane="jogo"] .cr-acts{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+  #carr [data-pane="jogo"] .cr-acts>*{width:100%;min-width:0;min-height:44px;margin:0}
+  #carr [data-pane="jogo"] .cr-acts>[data-a="avancar"],#carr [data-pane="jogo"] .cr-acts>[data-a="tat"]{grid-column:1 / -1}
+  #carr [data-pane="jogo"] .cr-acts>[data-a="jogar"]:last-of-type:nth-last-child(2){grid-column:1 / -1}
+  #carr [data-pane="jogo"] .cr-acts .pf-btn{font-size:17px;letter-spacing:.04em;padding:0 8px}
+}
+@media (max-width:559px){ .pf-toast.pf-cr-toast{bottom:calc(74px + env(safe-area-inset-bottom))} }
+@media (max-width:380px){
+  #carr [data-aba="inicio"] .pf-qsum{gap:4px}
+  #carr [data-aba="inicio"] .pf-qstat{padding:5px 4px}
+  #carr [data-aba="inicio"] .pf-qstat small{font-size:8px;letter-spacing:0}
+  #carr [data-aba="inicio"] .pf-qstat:first-child b i{display:none}
+  #carr [data-aba="inicio"] .pf-qstat b{font-size:20px}
+  #carr [data-aba="inicio"] .pf-qstat:nth-child(2) b{font-size:15px}
+}
+/* telas baixas: topo ainda menor e só o essencial da partida */
+@media (max-width:559px) and (max-height:700px){
+  #carr .pf-cr-top .pf-wrap{padding-top:3px;padding-bottom:3px}
+  #carr .pf-cr-top .pf-ohb{min-height:32px}
+  #carr .pf-cr-club{padding-bottom:3px}
+  #carr .pf-cc{gap:4px 8px;padding:4px 8px}
+  #carr .pf-cc__kit{width:30px;height:30px}
+  #carr .pf-cc__kit>*{width:22px;height:22px}
+  #carr .pf-cc__id h2{font-size:17px}
+  #carr .pf-cr-body{padding-top:5px;padding-bottom:5px}
+  #carr .pf-cr-tabs .pf-wrap{padding-top:4px;padding-bottom:calc(4px + env(safe-area-inset-bottom))}
+  #carr .pf-cr-tabs .pf-osg button{min-height:40px}
+  #carr .pf-cr-view[data-aba="inicio"]:has(.cr-sub-ini){gap:5px}
+  #carr .cr-sub-ini button{min-height:34px}
+  #carr [data-aba="inicio"] .pf-qstat{padding-top:3px;padding-bottom:3px}
+  #carr [data-aba="inicio"] .pf-qstat small{min-height:16px}
+  #carr [data-aba="inicio"] .pf-qstat b{margin-top:1px}
+  #carr [data-pane="jogo"] .pf-panel__head,#carr [data-pane="jogo"] .cr-hint,#carr [data-pane="jogo"] #cr-faltam{display:none !important}
+  #carr [data-pane="jogo"] .cr-pad{gap:5px;padding:6px}
+  #carr [data-pane="jogo"] .pf-nextstrip{padding:5px 8px}
+  #carr [data-pane="jogo"] .cr-kv>div{padding:3px 6px}
+  #carr [data-pane="jogo"] .cr-kv span{font-size:9px}
+  #carr [data-pane="jogo"] .cr-kv b{font-size:14px}
+  #carr [data-pane="jogo"] .cr-acts{gap:6px}
+  #carr [data-pane="jogo"] .cr-acts>*{min-height:38px}
+}
+@media (max-width:559px){
+  #carr [data-aba="inicio"] .cr-body{align-items:stretch}
+  #carr [data-pane="clube"] .cr-pad{gap:8px;padding:10px}
+  #carr [data-pane="clube"] .cr-kv{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  #carr [data-pane="clube"] .cr-kv>div{padding:6px 8px;min-width:0}
+  #carr [data-pane="clube"] .cr-kv span{font-size:9px;letter-spacing:.04em;line-height:1.1}
+  #carr [data-pane="clube"] .cr-kv b{font-size:15px !important;line-height:1.15}
+  #carr [data-pane="clube"] .cr-dir{padding:10px}
+  #carr [data-pane="clube"] .cr-dir>.cr-kv>div:first-child{grid-column:1 / -1}
+  #carr [data-pane="clube"] .cr-dir>.cr-kv{grid-template-columns:1fr 1fr}
+}
+@media (max-width:380px){
+  #carr .pf-cc__fund>div{gap:3px;padding:3px 5px}
+  #carr .pf-cc__fund span{font-size:8px;letter-spacing:0}
+  #carr .pf-cc__fund b{font-size:13px}
+  #carr .cr-sub-ini{gap:4px}
+  #carr .cr-sub-ini button{flex:1 1 0;min-width:0;padding:0 2px;font-size:13px;letter-spacing:.02em}
+}
+
+/* Próximo jogo: faixa única do mata-mata e quatro informações em 2 x 2 */
+.pf-cr .cr-mata{display:none}
+@media (max-width:559px){
+  #carr [data-pane="jogo"] .cr-so-desk{display:none}
+  #carr [data-pane="jogo"] .cr-pre{display:none}
+  #carr [data-pane="jogo"] .pf-nextstrip__top{display:flex;flex-wrap:nowrap;align-items:center;justify-content:space-between;gap:8px}
+  #carr [data-pane="jogo"] .pf-nextstrip__lbl{flex:1 1 auto;min-width:0;font-size:12px;letter-spacing:.08em;line-height:1.25}
+  #carr [data-pane="jogo"] .pf-venue{flex:none;font-size:11px;letter-spacing:.08em;white-space:nowrap}
+  #carr [data-pane="jogo"] .cr-mata{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:10px;padding:6px 10px;background:var(--pitch-900);border:var(--stroke-firm) solid var(--gold);border-radius:var(--radius-sm)}
+  #carr [data-pane="jogo"] .cr-mata>div{text-align:center;padding-right:10px;border-right:2px solid var(--line-green)}
+  #carr [data-pane="jogo"] .cr-mata span{display:block;font:700 10px/1 var(--font-display);letter-spacing:.1em;text-transform:uppercase;color:var(--chalk-muted)}
+  #carr [data-pane="jogo"] .cr-mata>div>b{display:block;margin-top:3px;font:800 19px/1 var(--font-display);text-transform:uppercase;white-space:nowrap;color:var(--gold)}
+  #carr [data-pane="jogo"] .cr-mata p{margin:0;font:400 12px/1.3 var(--font-body);color:var(--chalk-muted)}
+  #carr [data-pane="jogo"] .cr-mata p b{color:var(--chalk)}
+  /* quadros iguais: rótulo em cima, valor embaixo; se sobrar um número ímpar, o último ocupa a linha */
+  #carr [data-pane="jogo"] .cr-kv>div{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;align-content:center;align-items:baseline;justify-content:stretch;gap:3px 6px}
+  #carr [data-pane="jogo"] .cr-kv>div>span{grid-column:1 / -1;grid-row:1}
+  #carr [data-pane="jogo"] .cr-kv>div>b{grid-column:1;grid-row:2;line-height:1.1;white-space:nowrap}
+  #carr [data-pane="jogo"] .cr-kv>div>small{grid-column:2;grid-row:2;min-width:0;white-space:nowrap}
+  #carr [data-pane="jogo"] .cr-kv:not(:has(>.cr-so-desk))>div:last-child:nth-child(odd),
+  #carr [data-pane="jogo"] .cr-kv>div:nth-last-child(2):nth-child(odd):has(+.cr-so-desk){grid-column:1 / -1}
+}
+@media (max-width:559px) and (max-height:700px){
+  #carr [data-pane="jogo"] .cr-mata{padding:3px 8px}
+  #carr [data-pane="jogo"] .cr-mata p{display:none}
+  #carr [data-pane="jogo"] .cr-mata{grid-template-columns:1fr}
+  #carr [data-pane="jogo"] .cr-mata>div{display:flex;justify-content:center;align-items:center;gap:8px;border:0;padding:0}
+  #carr [data-pane="jogo"] .cr-mata>div>b{margin:0;font-size:16px}
+}
+@media (max-width:559px){ #carr [data-pane="jogo"] .cr-pad .cr-kv>div.cr-so-desk{display:none} }
+
+/* =============================================================================
+   Competições: tabela / fases, rodadas e artilharia
+   ============================================================================= */
+.pf-cr .cr-comp-sel{display:none}
+.pf-cr .cr-rodnav{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;background:var(--pitch-800);border-bottom:var(--stroke-firm) solid var(--ink)}
+.pf-cr .cr-rodnav>div{text-align:center;font:800 17px/1.1 var(--font-display);letter-spacing:.06em;text-transform:uppercase}
+.pf-cr .cr-rodnav small{display:block;font:700 11px/1.3 var(--font-display);letter-spacing:.12em;color:var(--chalk-muted)}
+.pf-cr .cr-rodnav .pf-btn-alt{flex:none;width:52px;min-width:0;min-height:40px;padding:0;font-size:22px}
+.pf-cr .cr-jogos,.pf-cr .cr-art{list-style:none;margin:0;padding:8px;display:grid;gap:6px;align-content:start}
+.pf-cr .cr-jg{padding:7px 10px;background:var(--pitch-900);border:var(--stroke-firm) solid var(--ink);border-radius:var(--radius-sm)}
+.pf-cr .cr-jg.is-me,.pf-cr .cr-art li.is-me{border-color:var(--gold)}
+.pf-cr .cr-jg__l{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px;font:800 16px/1.1 var(--font-display)}
+.pf-cr .cr-jg__l>span{display:flex;align-items:center;gap:6px;min-width:0}
+.pf-cr .cr-jg__l>span:last-child{flex-direction:row-reverse}
+.pf-cr .cr-jg .pf-kit,.pf-cr .cr-art .pf-kit{width:22px;height:22px;flex:none}
+.pf-cr .cr-sg{display:none}
+.pf-cr .cr-nome{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.pf-cr .cr-jg__l>.cr-jg__p{justify-content:center;min-width:58px;padding:3px 8px;background:var(--ink);border-radius:5px;font-variant-numeric:tabular-nums}
+.pf-cr .cr-jg__g{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px;font:600 12px/1.35 var(--font-body);color:var(--chalk-muted)}
+.pf-cr .cr-jg__g>div:last-child{text-align:right}
+.pf-cr .cr-art li{display:grid;grid-template-columns:24px auto minmax(0,1fr) auto 28px;align-items:center;gap:8px;padding:7px 10px;background:var(--pitch-900);border:var(--stroke-firm) solid var(--ink);border-radius:var(--radius-sm);font:800 16px/1.1 var(--font-display)}
+.pf-cr .cr-art b{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.pf-cr .cr-art em{font-style:normal;font-size:12px;color:var(--chalk-muted)}
+.pf-cr .cr-art__g{text-align:right;font-size:20px;color:var(--gold);font-variant-numeric:tabular-nums}
+.pf-cr .cr-art__nota{margin:0;padding:8px 10px 0}
+
+@media (max-width:559px){
+  #carr .pf-cr-body:has(.cr-comp-painel){overflow:hidden;display:flex;flex-direction:column}
+  #carr .pf-cr-body:has(.cr-comp-painel)>.pf-wrap{flex:1;min-height:0;display:flex;flex-direction:column;width:100%}
+  #carr .pf-cr-view[data-aba="comp"]{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}
+  #carr [data-aba="comp"] .pf-msub--comp{display:none}
+  #carr .cr-comp-sel{display:block;flex:none;width:100%;min-height:44px;padding:0 12px;background:var(--ink);color:var(--chalk);border:var(--stroke-firm) solid var(--line-green);border-radius:var(--radius-sm);font:800 17px var(--font-display);letter-spacing:.06em;text-transform:uppercase}
+  #carr .cr-comp-vistas{flex:none;padding-bottom:0}
+  #carr .cr-comp-vistas button{flex:1 1 0;min-width:0;min-height:40px;padding:0 4px;font-size:15px}
+  #carr .cr-comp-painel{flex:0 1 auto;min-height:0;display:flex;flex-direction:column;overflow:hidden;animation:none}
+  #carr .cr-comp-painel>.pf-panel__head{display:none}
+  #carr .cr-comp-corpo{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+  #carr .cr-comp-painel[data-ver="rodadas"] .cr-comp-corpo{display:flex;flex-direction:column;overflow:hidden}
+  #carr .cr-comp-painel[data-ver="rodadas"] .cr-rodnav{flex:none}
+  #carr .cr-comp-painel[data-ver="rodadas"] .cr-jogos{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+  #carr .cr-comp-painel .pf-th{position:sticky;top:0;z-index:2;background:var(--pitch-800)}
+  #carr .cr-sg{display:inline}
+  #carr .cr-jg .cr-nome{display:none}
+}
+
+/* =============================================================================
+   Elenco e Mercado no celular: subabas e controles fixos; só as listas rolam
+   ============================================================================= */
+.pf-cr .cr-corpo{display:contents}
+.pf-cr .cr-filtros,.pf-cr .cr-tac-info{display:none}
+@media (max-width:559px){
+  #carr .pf-cr-body:has(.cr-corpo){overflow:hidden;display:flex;flex-direction:column}
+  #carr .pf-cr-body:has(.cr-corpo)>.pf-wrap{flex:1;min-height:0;display:flex;flex-direction:column;width:100%}
+  #carr .pf-cr-view:has(>.cr-corpo){flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}
+  #carr .pf-cr-view:has(>.cr-corpo)>.pf-msub{flex:none;padding-bottom:0}
+  #carr .pf-cr-view:has(>.cr-corpo)>.pf-msub button{min-height:38px}
+  #carr .cr-corpo{display:flex;flex-direction:column;gap:8px;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+  #carr .cr-corpo>*{flex:none;animation:none;margin:0}
+  #carr .cr-corpo .pf-panel__head{min-height:0;padding-top:7px;padding-bottom:7px}
+  #carr .cr-corpo .pf-qwarn{padding:7px 10px;gap:8px}
+  #carr .cr-corpo .pf-qwarn b{font-size:14px}
+  #carr .cr-corpo .pf-qwarn span{font-size:11px;line-height:1.25}
+
+  /* ----- Elenco principal ----- */
+  #carr .cr-corpo[data-tela="elenco"]{overflow:hidden;gap:6px}
+  #carr [data-tela="elenco"] [aria-labelledby="h-tt"]{background:none;border:0;box-shadow:none}
+  #carr [data-tela="elenco"] [aria-labelledby="h-tt"]>.pf-panel__head,
+  #carr [data-tela="elenco"] .pf-tac__st,#carr [data-tela="elenco"] .pf-tac__st~p{display:none}
+  #carr [data-tela="elenco"] [aria-labelledby="h-tt"] .pf-tac{padding:0}
+  #carr [data-tela="elenco"] .pf-tac .pf-btn{flex-wrap:wrap;gap:0 8px;min-height:46px;padding:4px 10px;margin:0;font-size:16px}
+  #carr [data-tela="elenco"] .cr-tac-info{display:block;flex:1 1 100%;font:700 11px/1.2 var(--font-display);letter-spacing:.08em;text-transform:uppercase;opacity:.75}
+  #carr [data-tela="elenco"] .pf-qsum{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+  #carr [data-tela="elenco"] .pf-qstat{min-width:0;padding:5px}
+  #carr [data-tela="elenco"] .pf-qstat small{min-height:0;font-size:8.5px;letter-spacing:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #carr [data-tela="elenco"] .pf-qstat b{margin-top:3px;font-size:19px;line-height:1.1;white-space:nowrap}
+  #carr [data-tela="elenco"] .pf-qstat b i{font-size:9px;margin-left:1px}
+  #carr [data-tela="elenco"] .pf-qstat p,#carr [data-tela="elenco"] .pf-qbar{display:none}
+  #carr [data-tela="elenco"] .pf-qtool{gap:5px}
+  #carr [data-tela="elenco"] .pf-chips{padding-bottom:3px;gap:5px}
+  #carr [data-tela="elenco"] .pf-qchip{height:32px;padding:0 10px;font-size:13px}
+  #carr [data-tela="elenco"] .pf-qsort{flex-wrap:nowrap;gap:5px}
+  #carr [data-tela="elenco"] .pf-qsort>span{font-size:10px;letter-spacing:.06em}
+  #carr [data-tela="elenco"] .pf-qgrid{flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:0}
+  #carr [data-tela="elenco"] [aria-labelledby="h-el"]{flex:0 1 auto;min-height:0;display:flex;flex-direction:column;overflow:hidden;animation:none}
+  #carr [data-tela="elenco"] [aria-labelledby="h-el"]>.pf-panel__head{display:none}
+  #carr [data-tela="elenco"] .pf-qlist{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+  /* jogador em duas linhas: OVR | nome e situação | posição, depois idade, potencial, energia e valor */
+  #carr .pf-qrow{grid-template-columns:40px minmax(0,1fr) minmax(0,1fr) minmax(0,1.1fr) auto;grid-template-areas:"ovr nm nm nm pos" "ovr age pot en val";gap:3px 8px;padding:6px 8px;align-items:center}
+  #carr .pf-qrow .c-ovr{align-self:stretch;display:grid;place-items:center;font-size:23px;padding:0}
+  #carr .pf-qrow .c-nm{display:flex;align-items:center;gap:6px;overflow:hidden}
+  #carr .pf-qrow .c-nm b{flex:0 1 auto;min-width:0;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #carr .pf-qrow .c-nm>span{display:flex;flex-wrap:nowrap;gap:3px;margin:0;overflow:hidden}
+  #carr .pf-qrow .c-nm .pf-qtag{font-size:8px;letter-spacing:.04em;white-space:nowrap;padding:2px 4px}
+  #carr .pf-qrow .c-pos{justify-self:end}
+  #carr .pf-qrow .c-ctr,#carr .pf-qrow .c-sal,#carr .pf-qrow .c-val small,#carr .pf-qrow .pf-qbar{display:none}
+  #carr .pf-qrow .c-age,#carr .pf-qrow .c-pot,#carr .pf-qrow .c-val,#carr .pf-qrow .pf-qen b{font-size:13px;white-space:nowrap}
+  #carr .pf-qrow .c-age::before,#carr .pf-qrow .c-pot::before,#carr .pf-qrow .c-val::before{display:inline;margin:0 4px 0 0;font-size:9px;letter-spacing:.04em}
+  #carr .pf-qrow .c-val::before{content:none}
+  #carr .pf-qrow .c-en::before{content:"ENERGIA";margin-right:4px;font:700 9px/1 var(--font-display);letter-spacing:.04em;color:var(--chalk-muted)}
+  #carr .pf-qrow .c-en{display:flex;align-items:baseline}
+  #carr .pf-qrow .c-val{text-align:right}
+
+  /* ----- Mercado ----- */
+  #carr .pf-mwin2{flex:none;flex-wrap:nowrap;gap:8px;padding:5px 10px;margin:0;font-size:11px;white-space:nowrap;overflow:hidden}
+  #carr .pf-mwin2 .st{font-size:11px;letter-spacing:.06em}
+  #carr .pf-mwin2>span:not(.st){font-size:11px;letter-spacing:.04em;overflow:hidden;text-overflow:ellipsis}
+  #carr .pf-mwin2 .rl{display:none}
+  #carr .cr-corpo[data-tela="comprar"]{overflow:hidden}
+  #carr .cr-compra{flex:0 1 auto;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+  #carr .cr-compra>.pf-panel__head{flex:none}
+  #carr .cr-compra .pf-mfil{flex:none;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;padding:8px}
+  #carr .cr-compra .pf-fld--q{grid-column:1;grid-row:1}
+  #carr .cr-compra .pf-fld--q>span{display:none}
+  #carr .cr-filtros{display:block;grid-column:2;grid-row:1;min-height:44px;padding:0 10px;background:var(--pitch-900);color:var(--gold);border:var(--stroke-firm) solid var(--gold);border-radius:var(--radius-sm);font:800 14px var(--font-display);letter-spacing:.08em;text-transform:uppercase}
+  #carr .cr-filtros b{display:inline-block;min-width:18px;margin-left:4px;background:var(--gold);color:var(--ink);border-radius:9px;font-size:12px}
+  #carr .cr-compra:not(.is-filtrando) .pf-fld:not(.pf-fld--q),#carr .cr-compra:not(.is-filtrando) .pf-pbody{display:none}
+  #carr .cr-compra.is-filtrando{overflow-y:auto}
+  #carr .cr-compra.is-filtrando .pf-fld--q{grid-column:1 / -1}
+  #carr .cr-compra.is-filtrando .cr-filtros{grid-column:1 / -1;grid-row:auto;order:9;background:var(--gold);color:var(--ink)}
+  #carr .cr-compra.is-filtrando #b-res{display:none}
+  #carr .cr-compra.is-filtrando>*{flex:none}
+  #carr .cr-compra .pf-pbody{padding:0 8px 8px}
+  #carr #b-res{flex:1 1 0;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+  #carr .cr-compra:not(.is-filtrando){flex:1 1 0}
+  /* cartão de reforço compacto */
+  #carr .pf-mlist{padding:6px;gap:6px}
+  #carr .pf-mcard{grid-template-columns:40px minmax(0,1fr);gap:5px 8px;padding:7px}
+  #carr .pf-mcard .c-ovr{font-size:23px;padding:5px 0}
+  #carr .pf-mcard .m-nm b{font-size:16px;gap:6px}
+  #carr .pf-mcard .m-nm>span{display:block;margin-top:2px;font-size:11px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #carr .pf-mcard .m-nm .pf-kit{display:inline-block;width:14px;height:14px;vertical-align:-2px;margin-right:3px}
+  #carr .pf-mcard .m-cmp{gap:4px}
+  #carr .pf-mcard .pf-cmp{padding:2px 5px;gap:3px;font-size:9.5px;letter-spacing:.02em;border-width:1px}
+  #carr .pf-mcard .m-act{padding-top:5px;gap:8px}
+  #carr .pf-mcard .m-act .px{font-size:18px;display:flex;align-items:baseline;flex-wrap:wrap;column-gap:6px;min-width:0}
+  #carr .pf-mcard .m-act .px small{margin:0;font-size:10.5px}
+  #carr .pf-mcard .m-act .pf-btn{flex:none;width:auto;min-height:36px;padding:0 14px;font-size:14px}
+
+  /* ----- Base, Propostas e Finanças: a área abaixo das subabas é que rola ----- */
+  #carr [data-tela="base"] .pf-fnote{padding:8px 10px 0 !important;margin:0;font-size:11px;line-height:1.3}
+  #carr [data-tela="base"] .pf-ybase{grid-template-columns:1fr 1fr;gap:6px;padding:8px}
+  #carr [data-tela="base"] .pf-yc{padding:7px;gap:5px}
+  #carr [data-tela="base"] .pf-yc b{font-size:14px}
+  #carr [data-tela="base"] .pf-yc .r{font-size:11px;gap:5px}
+  #carr [data-tela="base"] .pf-yc .pf-btn{min-height:34px;padding:0 4px;font-size:12px;letter-spacing:.02em}
+  #carr [data-tela="ofertas"] .pf-oinfo{padding:7px 10px;font-size:11px;line-height:1.3}
+  #carr [data-tela="financas"] .pf-fstats{gap:6px;padding:8px}
+  #carr [data-tela="financas"] .pf-qstat{padding:7px 8px}
+}
+
+@media (max-width:559px){
+  #carr .pf-qrow{grid-template-columns:40px auto auto minmax(0,1fr) auto;column-gap:12px}
+  #carr .pf-qrow .c-en::before{content:"EN."}
+  #carr .pf-qpanel:not(.is-open){visibility:hidden}
+  #carr .pf-mcard .cr-det{display:none}
+  #carr .cr-compra.is-filtrando .pf-mfil .cr-filtros{display:none}
+  #carr .cr-compra.is-filtrando .pf-mfil{padding-bottom:4px}
+  #carr .cr-compra .pf-fld select{padding:0 8px;font-size:14px}
+  #carr .cr-compra .pf-pbody .pf-qsort{flex-wrap:nowrap;gap:5px}
+  #carr .cr-compra .pf-pbody .pf-qsort>span{font-size:10px;letter-spacing:.04em}
+  #carr .cr-compra .pf-pbody .pf-qchip{padding:0 8px;font-size:13px;letter-spacing:.02em}
+  #carr .cr-compra .cr-filtros--ver{flex:none;margin:0 8px 8px;background:var(--gold);color:var(--ink)}
+}
+@media (max-width:380px){
+  #carr [data-tela="elenco"] .pf-qstat small{font-size:7.5px;text-overflow:clip}
+  #carr [data-tela="elenco"] .pf-qstat{padding:5px 3px}
+  #carr .pf-qrow{column-gap:7px}
+  #carr .pf-qrow .c-en::before,#carr .pf-qrow .c-age::before{display:none}
+  #carr .pf-qrow .c-age::after{content:" anos";font-size:10px;color:var(--chalk-muted)}
+  #carr .pf-qrow .c-en .pf-qen::after{content:"energia";margin-left:-5px;font:700 9px/1 var(--font-display);color:var(--chalk-muted)}
+  #carr .cr-compra .pf-pbody .pf-qsort>span{display:none}
+}
+@media (max-width:559px){
+  #carr .cr-compra .pf-pbody .pf-qsort>span{display:none}
+  #carr .cr-compra .pf-pbody .pf-qsort .pf-qchip{flex:1 1 auto}
+}
+@media (max-width:559px){
+  #carr [data-tela="elenco"] .pf-qgrid{align-items:stretch}
+  #carr [data-tela="elenco"] [aria-labelledby="h-el"]{width:100%}
+}
+@media (max-width:380px){
+  #carr [data-tela="elenco"] .pf-chips{gap:4px}
+  #carr [data-tela="elenco"] .pf-qchip{flex:1 1 auto;padding:0 6px}
+  #carr .pf-cr-view:has(>.cr-corpo)>.pf-msub button{flex:1 1 auto;min-width:0;padding-left:4px;padding-right:4px;letter-spacing:.04em}
+  #carr .cr-compra .pf-fld select{font-size:12px;letter-spacing:0}
+  #carr .pf-mcard .m-nm b{font-size:14px}
+}
+
+/* nenhum texto sai do card: nomes e avisos quebram a linha em vez de cortar */
+@media (max-width:559px){
+  #carr .pf-qrow .c-nm{flex-wrap:wrap;gap:2px 6px;overflow:visible}
+  #carr .pf-qrow .c-nm b{white-space:normal;overflow:visible;line-height:1.15;overflow-wrap:anywhere}
+  #carr .pf-qrow .c-nm>span{flex-wrap:wrap;overflow:visible}
+  #carr .cr-li__t{min-width:0}
+  #carr .cr-li__t b,#carr .cr-li__t small{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.2}
+  #carr [data-tela="base"] .pf-ybase{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #carr [data-tela="base"] .pf-yc{min-width:0}
+  #carr [data-tela="base"] .pf-yc .r{flex-wrap:wrap}
+  #carr [data-tela="base"] .pf-yc .pf-btn{min-width:0}
+  #carr .pf-qact{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #carr .pf-qact .pf-btn{min-width:0;white-space:normal;line-height:1.1;letter-spacing:.03em}
+}
+@media (max-width:440px){
+  /* dois botões lado a lado não cabem no cartão da base: um embaixo do outro */
+  #carr [data-tela="base"] .pf-yc div:has(>.pf-btn){display:flex;flex-direction:column;align-items:stretch;gap:5px}
+  #carr [data-tela="base"] .pf-yc>.pf-btn{width:100%}
+}
+@media (max-width:559px){ #carr [data-tela="base"] .pf-yc .pf-btn{letter-spacing:0;padding:0 2px;font-size:11.5px} }
+
+/* fim de temporada no celular: cada contrato vira um bloco, sem rolagem de lado */
+@media (max-width:559px){
+  #carr .cr-ren{min-width:0 !important;width:100%;display:block}
+  #carr .cr-ren thead{display:none}
+  #carr .cr-ren tbody{display:block}
+  #carr .cr-ren tr{display:grid;grid-template-columns:32px auto auto minmax(0,1fr);grid-template-areas:"chk nome nome nome" "chk idade ovr ovr" "chk atual novo novo";gap:3px 10px;padding:8px 4px;align-items:center;border-bottom:1px solid var(--line-green)}
+  #carr .cr-ren td{display:block;padding:0;border:0;text-align:left;font-size:13px}
+  #carr .cr-ren td:nth-child(1){grid-area:chk}
+  #carr .cr-ren td:nth-child(2){grid-area:nome;font-size:15px}
+  #carr .cr-ren td:nth-child(3){grid-area:idade}
+  #carr .cr-ren td:nth-child(3)::after{content:" anos"}
+  #carr .cr-ren td:nth-child(4){grid-area:ovr}
+  #carr .cr-ren td:nth-child(4)::before{content:"OVR ";color:var(--chalk-muted);font-size:11px}
+  #carr .cr-ren td:nth-child(5){grid-area:atual}
+  #carr .cr-ren td:nth-child(5)::before{content:"Hoje ";color:var(--chalk-muted);font-size:11px}
+  #carr .cr-ren td:nth-child(6){grid-area:novo}
+  #carr .cr-ren td:nth-child(6)::before{content:"→ Novo ";color:var(--chalk-muted);font-size:11px}
+}
+@media (max-width:559px){
+  #carr .of-val{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #carr .of-val>div{min-width:0;padding-left:8px;padding-right:6px}
+  #carr .of-val b{font-size:20px;flex-wrap:wrap}
+  #carr .of-val small{letter-spacing:.04em;line-height:1.15}
+}
+@media (max-width:380px){
+  #carr .pf-cr-tabs .pf-osg button{flex:1 1 auto;min-width:0;padding-left:2px;padding-right:2px;font-size:13px;letter-spacing:0;gap:3px}
+}
+@media (max-width:380px){
+  /* o número de propostas vai para o canto da aba, sem empurrar os nomes */
+  #carr .pf-cr-tabs .pf-osg button{position:relative}
+  #carr .pf-cr-tabs .pf-osg button>:is(i,em,span,b){position:absolute;top:2px;right:1px;margin:0;transform:scale(.8);transform-origin:top right}
+}
+@media (max-width:380px){ #carr .pf-cr-tabs .pf-osg{grid-template-columns:minmax(0,.85fr) minmax(0,.95fr) minmax(0,1.05fr) minmax(0,1.35fr)} #carr .pf-cr-tabs .pf-osg button .nb{position:absolute;top:2px;right:1px;margin:0} }
+/* telas médias (560 a 759 px): o cabeçalho do clube e as abas não cabem em uma linha só */
+@media (min-width:560px) and (max-width:759px){
+  .pf-cr .pf-cc{grid-template-columns:auto minmax(0,1fr)}
+  .pf-cr .pf-cc__fund{grid-column:1 / -1}
+  .pf-cr .pf-cr-tabs .pf-osg button{font-size:15px;letter-spacing:.02em;gap:4px;min-width:0}
+}
+@media (max-width:380px){
+  /* Temporada Única e Carreira em tela estreita: título e botão principal sem cortar */
+  .pf-cr .pf-cr-top span.t{font-size:13px;letter-spacing:.02em}
+  .pf-cr #liga-jogar .pf-btn__lbl{font-size:17px;letter-spacing:.02em;white-space:normal;line-height:1.05}
+}
+@media (min-width:560px) and (max-width:759px){
+  .pf-cr .pf-cr-tabs .pf-osg button .pf-ico{display:none}
+  .pf-cr .pf-qsum{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .pf-cr .pf-ybase{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .pf-cr .pf-yc{min-width:0}
+  .pf-cr .pf-club__name{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.1}
+}
+@media (min-width:560px) and (max-width:759px){ .pf-cr .pf-club{min-width:0} .pf-cr .pf-club__name{min-width:0;overflow-wrap:anywhere;font-size:13px;letter-spacing:0} }
