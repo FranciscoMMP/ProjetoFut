@@ -160,7 +160,9 @@ class TransmissaoMetodos {
    */
   startLeagueMatch(fx, esc) {
     const eu = Liga.S.user, us = Liga.L[eu], op = Liga.L[fx.h === eu ? fx.a : fx.h];
+    Liga.liberarEscalacao();
     Tatica.prepararPartida(us, op, Liga.S);
+    Liga.travarEscalacao();                                                  // o que mudar durante o jogo não altera a escalação salva
     Elenco.vestir(us, op, esc || { us: 0, op: 0 });
     this.lineups = { us, op }; this.cx = new Ctx(us, op); this.fora = fx.a === eu; this.fxAtual = fx;
     this.tj = { subs: 0, saiu: new Set(), cansados: new Set() };            // estado tático da partida: substituições feitas e quem já saiu
@@ -179,7 +181,7 @@ class TransmissaoMetodos {
     if (this.online && this.online.encerrar) this.online.encerrar();
     this.online = null;
     const L = this.lineups;
-    if (L && Liga.S) { Tatica.limparPartida(L.us); Tatica.limparPartida(L.op); Tatica.lerEnergias(L.us, Liga.S); Tatica.recalc(L.us); Tatica.resetarRival(L.op); }
+    if (L && Liga.S) { Liga.liberarEscalacao(); Tatica.limparPartida(L.us); Tatica.limparPartida(L.op); Tatica.lerEnergias(L.us, Liga.S); Tatica.recalc(L.us); Tatica.resetarRival(L.op); }
     this.lineups = null; this.tj = null; Tactics.postura = 'equilibrada'; this.atualizarVazios();
     this.cx = new Ctx(); this.fora = false; this.fxAtual = null; document.body.classList.remove('liga'); this.mostrarTimes();
   }
@@ -729,7 +731,7 @@ class TransmissaoMetodos {
     if (this.lineups && m.fx && !m.registrado) {                                                   // campeonato: resultado + simulação dos outros jogos
       m.registrado = true;
       const cartoes = this.cartoesDaPartida();                                                  // antes de limpar o estado da partida
-      Tatica.fimPartida(this.lineups.us, this.lineups.op, Liga.S ? Liga.diasDeRecuperacao() : 7); this.atualizarVazios(); Liga.salvarTatica();   // recuperação; rival volta inteiro
+      Tatica.fimPartida(this.lineups.us, this.lineups.op, Liga.S ? Liga.diasDeRecuperacao() : 7); Liga.liberarEscalacao(); this.atualizarVazios(); Liga.salvarTatica();   // recuperação; volta a escalação salva; rival volta inteiro
       this.registrarLiga(cartoes);                                                              // resultado, suspensões e próxima rodada
     }
     this.$('end').classList.add('show');
