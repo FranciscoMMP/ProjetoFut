@@ -85,7 +85,7 @@ function openMenu() {
   carreiraMenu(true);                          // idem para o card da Carreira
   menuEl.classList.add('show');
 }
-/** Card do Brasileirão 2026 no menu: save (mini-camisa + posição), Continuar (se houver save) e Novo (com aviso de perda do save). */
+/** Card da Temporada única no menu: save (mini-camisa + posição), Continuar (se houver save) e Novo (com aviso de perda do save). */
 const $m = id => document.getElementById(id);
 const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function ligaMenu(aberto) {
@@ -97,14 +97,14 @@ function ligaMenu(aberto) {
   $m('m-liga-cont').hidden = !r; $m('m-liga-save').hidden = !r || !aberto;
   $m('m-liga-vazio').hidden = !!r || !aberto;
   if (r) {
-    const fase = r.acabou ? 'Campeonato encerrado' : `Rodada ${r.rodada} de ${r.total}`;
-    const txt = `${r.clube} · ${r.acabou ? 'campeonato encerrado' : 'rodada ' + r.rodada + ' de ' + r.total} · ${r.pts} ponto${r.pts === 1 ? '' : 's'}`;
+    const fase = r.acabou ? 'Temporada encerrada' : `Rodada ${r.rodada} de ${r.total}`;
+    const txt = `${r.clube} · Série ${r.div} · ${r.acabou ? 'temporada encerrada' : 'rodada ' + r.rodada + ' de ' + r.total} · ${r.pts} ponto${r.pts === 1 ? '' : 's'}`;
     $m('m-liga-info').textContent = fase; $m('m-liga-perde').textContent = txt;
     // mini-camisa com o uniforme titular real do clube (Clubes.VIS, temporada 2026)
     $m('m-liga-save').innerHTML =
       `<div class="pf-save__kitbox">${miniCamisa(Clubes.visual(r.clube), r.clube)}</div>` +
       `<div><div class="pf-save__club">${esc(r.clube)}</div>` +
-      `<div class="pf-save__meta">${fase} · ${r.pos}º lugar · ${r.pts} pt${r.pts === 1 ? '' : 's'}</div></div>`;
+      `<div class="pf-save__meta">Série ${r.div} · ${fase} · ${r.pos}º lugar · ${r.pts} pt${r.pts === 1 ? '' : 's'}</div></div>`;
   } else $m('m-liga-save').textContent = '';
 }
 /** Card da Carreira no menu: save (mini-camisa, divisão, ano), Continuar (se houver save) e Nova carreira (com aviso de perda do save). */
@@ -187,7 +187,7 @@ function concluirTutorial() {
       '<b>Tática / Substituir</b> pausa o relógio: até 5 substituições.',
     ]) +
     secao('No treino livre', [
-      'Em <b>Configurar</b> você escolhe os tipos de lance e a dificuldade. Os ajustes também valem no Amistoso.',
+      'Em <b>Configurar</b> você escolhe os tipos de lance e a dificuldade.',
     ]), botoes, sair);
 }
 /** Fim de uma etapa do tutorial. Devolve true se há um próximo lance para carregar. */
@@ -199,16 +199,15 @@ game.aoFimTutorial = pulou => {
 };
 document.getElementById('m-train').addEventListener('click', escolherTreino);
 ligarInstalacao(document.getElementById('m-app'), modalTut);
-document.getElementById('m-match').addEventListener('click', () => { fecharCarreira(); Central.ocultar(); Escolha.ocultar(); Online.ocultar(); Treino.fechar(); game.startMatch(); closeMenu(); });
 // Modo online: lobby + snake draft (a sala continua conectada se você voltar ao menu)
 $m('m-online').addEventListener('click', () => { fecharCarreira(); menuEl.classList.remove('show'); Online.abrir(); });
 $m('m-liga-cont').addEventListener('click', () => { fecharCarreira(); menuEl.classList.remove('show'); Online.ocultar(); continuarCampeonato(); });
 $m('m-liga-novo').addEventListener('click', () => {
   if (Liga.resumoSalvo()) { $m('m-liga-aviso').hidden = false; $m('m-liga-sim').focus(); }      // há save: confirma antes de apagar
-  else sugerirTutorial('o Brasileirão', comecarLiga);
+  else sugerirTutorial('a temporada', comecarLiga);
 });
 const comecarLiga = () => { fecharCarreira(); menuEl.classList.remove('show'); Online.ocultar(); novoCampeonato(); };
-$m('m-liga-sim').addEventListener('click', () => sugerirTutorial('o Brasileirão', comecarLiga));
+$m('m-liga-sim').addEventListener('click', () => sugerirTutorial('a temporada', comecarLiga));
 // Carreira: continuar (abre o painel do manager) e nova (escolha entre os 60 clubes)
 $m('m-carr-cont').addEventListener('click', () => { menuEl.classList.remove('show'); Online.ocultar(); Central.ocultar(); Escolha.ocultar(); Carr.continuar(); });
 $m('m-carr-novo').addEventListener('click', () => {
@@ -228,7 +227,7 @@ document.addEventListener('click', e => { if (e.target.closest('.som-btn')) Som.
 Som.vigiar(() => game.started && game.mode === 'match' && !!game.match && !game.match.over && !game.menuOpen && !document.hidden);   // torcida só com a partida rolando
 
 ligarVertical(game);                         // celular deitado: aviso e jogo pausado
-openMenu();                                  // o jogo abre no menu inicial: Campeonato Brasileiro, Online, Amistoso e Treino
+openMenu();                                  // o jogo abre no menu inicial: Carreira, Temporada única, Online e Treino
 if (Online.temConvite()) { menuEl.classList.remove('show'); Online.abrir(); }   // link de convite (?sala=CODIGO) abre direto o lobby online
 
 export { syncSliders, game, openMenu };

@@ -337,3 +337,18 @@ select:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(250,204,21,.25)}
 #girar p{margin:0;max-width:34ch;font:500 15px/1.45 var(--font-body)}
 @keyframes girar-pe{0%,20%{transform:rotate(90deg)}60%,100%{transform:rotate(0)}}
 @media (prefers-reduced-motion:reduce){#girar svg{animation:none}}
+
+/* Temporada única: azul, para não se confundir com o card da Carreira (ouro + verde) */
+.pf-mode.pf-mode--season{--mode:#38BDF8;background:#0F2740;border-color:#38BDF8}
+.pf-mode--season .pf-mode__head{background:#38BDF8;color:var(--out)}
+.pf-mode--season .pf-mode__copy{color:#BAD6EC}
+.pf-mode--season .pf-save{background:#091A2C}
+.pf-mode--season .pf-save__kitbox{background:#0F2740;border-color:#2B5578}
+.pf-mode--season .pf-save__meta{color:#38BDF8}
+.pf-mode--season #m-liga-cont,.pf-mode--season:not(.tem-save) #m-liga-novo{background:#38BDF8;color:var(--out)}
+.pf-mode--season.tem-save #m-liga-novo{color:#7DD3FC;border-color:#38BDF8;background:transparent}
+
+/* Carreira é o modo principal (primeiro card, botão cheio); sem o Amistoso, o Online ocupa a linha toda */
+.pf-mode--career:not(.tem-save) #m-carr-novo{min-height:var(--tap-min);font-weight:800;font-size:20px;letter-spacing:.06em;color:var(--out);background:var(--gold);border-color:var(--out);box-shadow:var(--shadow-pressed)}
+@media (min-width:560px){.pf-title__modes>.pf-mode--online{grid-column:1 / -1}}
+.sec-amistoso[hidden],.tgl[hidden]{display:none}

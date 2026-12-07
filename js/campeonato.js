@@ -15,7 +15,7 @@ import { miniCamisa } from './camisa.js';
 import { topo, cartaoClube, cabeca } from './casca.js';
 
 /* =============================================================================
-   MODO CAMPEONATO BRASILEIRO SÉRIE A (OFFLINE, 38 RODADAS)
+   MODO TEMPORADA ÚNICA: BRASILEIRÃO SÉRIE A, B OU C (OFFLINE, 38 RODADAS)
    Tudo aqui é DADOS e REGRAS: não toca na física, nos controles, na IA da zaga nem nos sprites.
      Clubes    : identidade visual (sigla, cores e padrão do uniforme) de cada clube.
      Dados     : carrega brasileirao2026.json (fetch; guarda cópia no localStorage; aceita arquivo escolhido à mão).
@@ -94,7 +94,11 @@ registrarUniformes(Clubes.VIS);
 
 /* ------------------------------- Carga do JSON -------------------------------- */
 const Dados = {
-  URL: 'brasileirao2026.json', KEY: 'nst_dados_v1', json: null,
+  ARQ: { A: 'brasileirao2026.json', B: 'brasileirao2026-serie-b.json', C: 'brasileirao2026-serie-c.json' },
+  /** Série dos dados carregados em `json` (null = `json` veio do mundo da carreira, via Liga.prepararDivisao). */
+  divisao: 'A', json: null,
+  get URL() { return this.ARQ[this.divisao || 'A']; },
+  get KEY() { return 'nst_dados_v1' + (this.divisao && this.divisao !== 'A' ? '_' + this.divisao : ''); },
   /** Aceita o arquivo se tiver clubes em número par (>= 4) e 11 titulares em cada um. */
   validar(j) {
     return !!j && Array.isArray(j.clubes) && j.clubes.length >= 4 && j.clubes.length % 2 === 0 &&
@@ -102,7 +106,8 @@ const Dados = {
   },
   guardar(j) { this.json = j; try { localStorage.setItem(this.KEY, JSON.stringify(j)); } catch (_) {} },
   /** 1) tenta buscar o arquivo ao lado do jogo; 2) usa a cópia guardada no navegador; senão devolve false (a tela pede o arquivo). */
-  async carregar() {
+  async carregar(divisao = 'A') {
+    if (this.divisao !== divisao) { this.divisao = divisao; this.json = null; }
     try { const r = await fetch(this.URL, { cache: 'no-cache' }); if (r.ok) { const j = await r.json(); if (this.validar(j)) { this.guardar(j); return true; } } } catch (_) {}
     try { const s = localStorage.getItem(this.KEY); if (s) { const j = JSON.parse(s); if (this.validar(j)) { this.json = j; return true; } } } catch (_) {}
     return false;
@@ -239,6 +244,7 @@ const Liga = {
   L: [],            // times (lineups) na ordem do JSON
   /** Monta os times a partir do JSON carregado e calibra a simulação (com as escalações padrão, todos descansados). */
   prepararDados() {
+    if (Dados.divisao) this.divisao = Dados.divisao;                            // campeonato simples: a série é a do arquivo carregado
     const ano = ((Dados.json.campeonato || '').match(/\d{4}/) || [])[0]; if (ano) POT.ANO_PADRAO = +ano;   // ano da temporada: base da idade dos jogadores (cansaço e lesões)
     atribuirIds(Dados.json);                                                 // todo jogador do JSON ganha id estável (idempotente)
     this.L = Dados.json.clubes.map((c, i) => Elenco.montar(c, i)); Sim.calibrar(this.L);
@@ -275,7 +281,7 @@ const Liga = {
   },
 
   novo(user) {
-    this.S = { v: 2, user, round: 0, nomes: this.L.map(l => l.nome), fx: this.calendario(this.L.length), les: {}, lesDias: true, disc: {}, criado: Date.now() };
+    this.S = { v: 2, div: this.divisao, user, round: 0, nomes: this.L.map(l => l.nome), fx: this.calendario(this.L.length), les: {}, lesDias: true, disc: {}, criado: Date.now() };
     Tatica.carregar(this.L[user], this.S);                                     // escalação padrão, todos com 100% de energia
     this.aplicarDisciplina();
     Base.iniciar();                                                            // primeira safra da base (garotos com potencial)
@@ -348,6 +354,7 @@ const Liga = {
     try {
       const s = localStorage.getItem(this.KEY); if (!s) return false;
       const o = JSON.parse(s), n = this.L.length;
+      if (o && (o.div || 'A') !== this.divisao) return false;                  // save de outra série
       if (o && o.v === 1) this.migrarV1(o);                                    // save com chaves por NOME -> chaves por ID
       Lesao.migrarParaDias(o);                                                 // save com lesões contadas em jogos -> dias
       if (!o || o.v !== 2 || !Array.isArray(o.fx) || o.fx.length !== 2 * (n - 1) || o.fx.some(r => r.length !== n / 2) || o.nomes.join('|') !== this.L.map(l => l.nome).join('|') || !(o.user >= 0 && o.user < n)) return false;
@@ -374,7 +381,7 @@ const Liga = {
       }
       t.sort((u, v) => v.P - u.P || v.V - u.V || (v.GP - v.GC) - (u.GP - u.GC) || v.GP - u.GP || u.nome.localeCompare(v.nome, 'pt-BR'));
       const pts = t.find(x => x.i === o.user).P, pos = t.findIndex(x => x.i === o.user) + 1;
-      return { clube: o.nomes[o.user], rodada: Math.min(o.round + 1, o.fx.length), total: o.fx.length, pts, pos, acabou: o.round >= o.fx.length };
+      return { clube: o.nomes[o.user], div: o.div || 'A', rodada: Math.min(o.round + 1, o.fx.length), total: o.fx.length, pts, pos, acabou: o.round >= o.fx.length };
     } catch (_) { return null; }
   },
   get total() { return this.S.fx.length; },
@@ -388,7 +395,7 @@ const Liga = {
    * Monta os elencos com o bônus de fôlego da divisão. Use antes de novoCarreira().
    */
   prepararDivisao(json, divisao) {
-    Dados.json = json; this.divisao = divisao; this.prepararDados();
+    Dados.json = json; Dados.divisao = null; this.divisao = divisao; this.prepararDados();
   },
   /**
    * MODO CARREIRA: começa o campeonato do usuário com o calendário e o estado de saúde do MUNDO. `liga` = { nomes, fx } de competicoes.js (fx
@@ -543,9 +550,22 @@ const Escolha = {
   aberta() { return this.el.classList.contains('show'); },
   ocultar() { this.el.classList.remove('show'); },
   abrir() { Central.ocultar(); $id('menu').classList.remove('show'); game.menuOpen = true; game.input.cancel(); this.el.classList.add('show'); this.el.scrollTop = 0; },
+  /** Botões Série A / B / C (marca a série carregada). */
+  series() {
+    $id('pk-series').innerHTML = ['A', 'B', 'C'].map(d => `<button type="button" class="cr-pill${Dados.divisao === d ? ' on' : ''}" data-serie="${d}" aria-pressed="${Dados.divisao === d}">Série ${d}</button>`).join('');
+  },
+  /** Troca a série antes de começar: carrega o arquivo dela e remonta a lista de clubes (o save, se houver, não é tocado aqui). */
+  async trocar(divisao) {
+    if (divisao === Dados.divisao && Dados.json) return;
+    this.carregando(divisao);
+    const ok = await Dados.carregar(divisao);
+    if (Dados.divisao !== divisao || !this.aberta()) return;                    // a pessoa já escolheu outra série ou saiu da tela
+    if (!ok) return this.erroDados();
+    Liga.prepararDados(); this.mostrar();
+  },
   /** Lista os 20 clubes (do mais forte ao mais fraco pelo overall médio dos titulares). */
   mostrar() {
-    this.abrir(); this.sel = null; this.go.disabled = true; this.info.textContent = 'Toque em um clube para escolher';
+    this.abrir(); this.sel = null; this.go.disabled = true; this.info.textContent = 'Toque em um clube para escolher'; this.series();
     const ordem = Liga.L.slice().sort((a, b) => b.ovr - a.ovr);
     this.body.innerHTML = `<div class="pk-grid">${ordem.map((L, k) => `
       <button type="button" class="pk-card" data-i="${L.idx}" style="--a:${L.vis.a};--b:${L.vis.b};--i:${k}" aria-pressed="false">
@@ -563,19 +583,20 @@ const Escolha = {
     this.go.disabled = false;
   },
   iniciar() { if (this.sel === null) return; Liga.novo(this.sel); this.ocultar(); Central.mostrar(); },
-  carregando() { this.abrir(); this.go.disabled = true; this.info.textContent = ''; this.body.innerHTML = '<p class="lg-msg">Carregando elencos do Brasileirão...</p>'; },
+  carregando(divisao) { this.abrir(); this.sel = null; this.go.disabled = true; this.info.textContent = ''; this.series(); this.body.innerHTML = `<p class="lg-msg">Carregando elencos da Série ${divisao}...</p>`; },
   /** Sem o JSON (ex.: página aberta direto do disco): pede o arquivo uma vez; a cópia fica guardada no navegador. */
   erroDados() {
-    this.abrir(); this.go.disabled = true; this.info.textContent = '';
+    this.abrir(); this.sel = null; this.go.disabled = true; this.info.textContent = ''; this.series();
     this.body.innerHTML = `<div class="lg-card"><h3>Elencos não encontrados</h3><div class="lg-pad">
       <p class="lg-msg">Não consegui abrir <b>${Dados.URL}</b> ao lado do jogo. Se você abriu o <b>index.html</b> direto da pasta, o navegador bloqueia a leitura.
       Escolha o arquivo uma vez (ele fica guardado neste navegador) ou rode o jogo por um servidor local / GitHub Pages.</p>
-      <label class="btn" for="pk-file">Escolher brasileirao2026.json</label><input id="pk-file" type="file" accept=".json,application/json" hidden>
+      <label class="btn" for="pk-file">Escolher ${Dados.URL}</label><input id="pk-file" type="file" accept=".json,application/json" hidden>
       <p class="lg-msg" id="pk-err"></p>
-      <button type="button" class="btn alt sm" data-a="menu">Ir para treino e amistoso</button></div></div>`;
+      <button type="button" class="btn alt sm" data-a="menu">Voltar ao menu</button></div></div>`;
   },
 };
 Escolha.el.addEventListener('click', e => {
+  const s = e.target.closest('[data-serie]'); if (s) return Escolha.trocar(s.dataset.serie);
   const c = e.target.closest('.pk-card'); if (c) return Escolha.escolher(+c.dataset.i);
   if (e.target.closest('#pk-go')) return Escolha.iniciar();
   if (e.target.closest('[data-a="menu"]')) openMenu();
@@ -614,7 +635,7 @@ const Central = {
     const fx = Liga.jogoDoUsuario(), and = this.emAndamento(), fim = Liga.acabou, feitas = Math.min(S.round, Liga.total);
     const jogou = tab.find(t => t.i === S.user).J > 0, rodada = fim ? Liga.total : S.round + 1;
     const nomeCamp = (Dados.json && Dados.json.campeonato) || 'Campeonato', ano = (nomeCamp.match(/\d{4}/) || [''])[0];
-    const titulo = nomeCamp.replace(/\s*\d{4}\s*/, ' ').trim() + (/brasileir/i.test(nomeCamp) ? ' Série A' : '');
+    const titulo = `Brasileirão Série ${Liga.divisao}`;
     const taca = '<svg class="pf-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v5a5 5 0 0 1-10 0z"/><path d="M7 5H3v2a4 4 0 0 0 4 4M17 5h4v2a4 4 0 0 1-4 4"/><path d="M12 13v4M8 21h8M9 17h6v4H9z"/></svg>';
     const camisa = '<svg class="pf-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3 3 6 1 11l4 2 1-2v10h12V11l1 2 4-2-2-5-5-3c-1 2-7 2-8 0z"/></svg>';
     const apito = '<svg class="pf-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="14" r="5"/><path d="M11 9h11v5h-8M4 6 2 4M8 6V3"/></svg>';
@@ -638,12 +659,12 @@ const Central = {
     const final = fim ? this.final(tab, pos) : '';
     const meu = tab.find(t => t.i === S.user);
     this.el.innerHTML = `<main class="pf-cr pf-cr--central">
-      <div class="pf-cr-head">${topo(`Central do campeonato${ano ? ' · ' + ano : ''}`)}${cartaoClube({ visual: me.vis, nome: me.nome,
+      <div class="pf-cr-head">${topo(`Temporada${ano ? ' ' + ano : ''}`)}${cartaoClube({ visual: me.vis, nome: me.nome,
         linha: `${esc(titulo)} · ${jogou ? pos(me.idx) + 'º lugar' : 'estreia'} · <b>${fim ? 'Encerrado' : `Rodada ${rodada} de ${Liga.total}`}</b>`,
         fundos: [['Pontos', `${meu.P}`], ['OVR do time', me.ovr.toFixed(1).replace('.', ',')]] })}</div>
       <div class="pf-cr-body"><div class="pf-wrap"><div class="pf-hubgrid">
         <div class="pf-a-head"><div class="pf-stack"><section class="pf-panel pf-prox" aria-labelledby="h-club">
-          ${cabeca('gold', taca, fim ? 'Temporada encerrada' : 'Próxima partida', esc(titulo), 'h-club')}
+          ${cabeca('gold', taca, fim ? 'Temporada encerrada' : 'Próxima partida', `Série ${Liga.divisao}`, 'h-club')}
           <div class="pf-prox__body">
             <div class="pf-round"><div class="pf-round__lbl">${fim ? 'Campeonato encerrado · ' : 'Rodada '}<b>${fim ? Liga.total : rodada}</b> de ${Liga.total}</div>
               <div class="pf-round__bar" style="grid-template-columns:repeat(${Liga.total},1fr)" role="progressbar" aria-valuemin="0" aria-valuemax="${Liga.total}" aria-valuenow="${feitas}" aria-label="Progresso da temporada">${barra}</div></div>
@@ -651,7 +672,7 @@ const Central = {
           </div></section>${final}</div></div>
         <div class="pf-a-team">${this.equipe(me)}</div>
         <div class="pf-a-table"><section class="pf-panel pf-table" aria-labelledby="h-table">
-          <header class="pf-panel__head pf-panel__head--green"><h2 id="h-table">${taca}Classificação</h2><span class="pf-panel__tag">Série A</span></header>
+          <header class="pf-panel__head pf-panel__head--green"><h2 id="h-table">${taca}Classificação</h2><span class="pf-panel__tag">Série ${Liga.divisao}</span></header>
           ${this.classificacao(tab)}</section></div>
         <div class="pf-a-res"><section class="pf-panel" aria-labelledby="h-res">${this.placar()}</section></div>
         <div class="pf-a-sc"><section class="pf-panel pf-scorers" aria-labelledby="h-sc">${this.artilharia()}</section></div>
@@ -690,11 +711,18 @@ const Central = {
       </div></section>`;
   },
 
-  /** Tabela completa (20 times): zonas G4 / G6 / Z4 e destaque do clube do usuário. */
+  /** Zona da posição k (0 = líder) conforme a série: A (G4, G6, Z4), B (acesso, Z4), C (acesso). */
+  zona(k, n) {
+    const d = Liga.divisao;
+    if (k < 4) return 'g4';
+    if (d === 'A' && k < 6) return 'g6';
+    return d !== 'C' && k >= n - 4 ? 'z4' : 'n';
+  },
+  /** Tabela completa (20 times): zonas da série e destaque do clube do usuário. */
   classificacao(tab) {
     const n = tab.length, u = Liga.S.user;
     const rows = tab.map((t, k) => {
-      const L = Liga.L[t.i], z = k < 4 ? 'g4' : k < 6 ? 'g6' : k >= n - 4 ? 'z4' : 'n', eu = t.i === u;
+      const L = Liga.L[t.i], z = this.zona(k, n), eu = t.i === u;
       return `<li class="pf-tr${eu ? ' is-me' : ''}" style="--i:${k}" tabindex="0" aria-label="${k + 1}º ${esc(L.nome)}, ${t.P} ponto${t.P === 1 ? '' : 's'}"${eu ? ' aria-current="true"' : ''}>
         <span class="pf-td pf-pos pf-pos--${z}">${k + 1}</span>
         <span class="pf-td pf-club">${kit(L.vis, 'pf-kit--sm')}<b class="pf-club__code">${esc(L.sg)}</b><span class="pf-club__name">${esc(L.nome)}</span></span>
@@ -702,7 +730,10 @@ const Central = {
         <span class="pf-td pf-x">${t.E}</span><span class="pf-td pf-x">${t.D}</span><span class="pf-td pf-x">${t.GP}</span><span class="pf-td pf-x">${t.GC}</span>
         <span class="pf-td">${t.SG > 0 ? '+' : ''}${t.SG}</span></li>`;
     }).join('');
-    return `<div class="pf-legend" aria-label="Legenda das zonas"><span><i class="pf-sw pf-sw--g4"></i>G4 · Libertadores</span><span><i class="pf-sw pf-sw--g6"></i>G6</span><span><i class="pf-sw pf-sw--z4"></i>Z4 · Rebaixamento</span></div>
+    const sw = (z, t) => `<span><i class="pf-sw pf-sw--${z}"></i>${t}</span>`;
+    const legenda = Liga.divisao === 'A' ? sw('g4', 'G4 · Libertadores') + sw('g6', 'G6') + sw('z4', 'Z4 · Rebaixamento')
+      : Liga.divisao === 'B' ? sw('g4', 'G4 · Acesso à Série A') + sw('z4', 'Z4 · Rebaixamento') : sw('g4', 'G4 · Acesso à Série B');
+    return `<div class="pf-legend" aria-label="Legenda das zonas">${legenda}</div>
       <div class="pf-th" aria-hidden="true"><span>#</span><span>Clube</span><span>Pts</span><span>J</span><span>V</span><span class="pf-x">E</span><span class="pf-x">D</span><span class="pf-x">GP</span><span class="pf-x">GC</span><span>SG</span></div>
       <ol class="pf-tbody">${rows}</ol>`;
   },
@@ -752,8 +783,10 @@ const Central = {
 
   final(tab, pos) {
     const camp = Liga.L[tab[0].i], eu = pos(Liga.S.user), art = Liga.artilharia()[0];
+    const d = Liga.divisao, z = this.zona(eu - 1, tab.length);
+    const feito = z === 'z4' ? `Rebaixado para a Série ${d === 'A' ? 'B' : 'C'}.` : z === 'g4' ? (d === 'A' ? 'Vaga na Libertadores!' : `Acesso à Série ${d === 'B' ? 'A' : 'B'} conquistado!`) : '';
     return `<section class="pf-panel pf-final"><header class="pf-panel__head pf-panel__head--gold"><h2>Campeonato encerrado</h2></header><div class="pf-final__body">
-      <p>Campeão: <b>${esc(camp.nome)}</b>${tab[0].i === Liga.S.user ? ' (você!)' : ''}. Seu clube terminou em <b>${eu}º</b> lugar com ${tab[eu - 1].P} pontos.</p>
+      <p>Campeão: <b>${esc(camp.nome)}</b>${tab[0].i === Liga.S.user ? ' (você!)' : ''}. Seu clube terminou em <b>${eu}º</b> lugar com ${tab[eu - 1].P} pontos.${feito ? ` <b>${feito}</b>` : ''}</p>
       ${art ? `<p>Artilheiro: <b>${esc(art.nome)}</b> (${esc(Liga.L[art.clube].nome)}), ${art.gols} gols.</p>` : ''}</div></section>`;
   },
 };
@@ -846,13 +879,17 @@ Uniformes.el.addEventListener('click', e => {
 });
 
 /** Menu > Continuar campeonato: abre a Central do campeonato salvo (se o save não servir mais, cai na escolha do clube). */
-function continuarCampeonato() { if (Liga.S) Central.mostrar(); else iniciarCampeonato(); }
+function continuarCampeonato() {
+  if (Liga.S && !Liga.S.calendario) return Central.mostrar();
+  if (Liga.S) { Liga.S = null; if (game.lineups) { game.sairLiga(); game.started = false; game.newMatch(); } }   // a Liga em memória era a da carreira
+  iniciarCampeonato();
+}
 
 /** Menu > Novo campeonato: apaga o save (o menu já pediu confirmação), sai de uma partida do campeonato em andamento e abre a escolha do clube. */
 async function novoCampeonato() {
   Liga.reiniciar();
   if (game.lineups) { game.sairLiga(); game.started = false; game.newMatch(); }
-  const ok = await carregarSemPiscar();
+  const ok = await carregarSemPiscar('A');                 // a escolha abre na Série A; dá para trocar na própria tela
   if (!ok) return Escolha.erroDados();
   Liga.prepararDados();
   Escolha.mostrar();
@@ -874,7 +911,7 @@ const Carregando = {
       @media (prefers-reduced-motion:reduce){.pf-loading__ball{animation-duration:2.4s}}`;
     document.head.appendChild(st);
     const el = document.createElement('div'); el.className = 'pf-loading'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite');
-    el.innerHTML = '<div class="pf-loading__ball" aria-hidden="true"></div><div class="pf-loading__t">Carregando campeonato</div><div class="pf-loading__s">Preparando os elencos do Brasileirão…</div>';
+    el.innerHTML = '<div class="pf-loading__ball" aria-hidden="true"></div><div class="pf-loading__t">Carregando temporada</div><div class="pf-loading__s">Preparando os elencos do Brasileirão…</div>';
     document.body.appendChild(el); return (this.el = el);
   },
   mostrar() { this.criar().classList.add('show'); },
@@ -882,14 +919,15 @@ const Carregando = {
 };
 
 /** Carrega os elencos atrás da tela de carregamento nova (ela some no mesmo instante em que a Central/escolha abre). */
-async function carregarSemPiscar() {
+async function carregarSemPiscar(divisao) {
   Carregando.mostrar();
-  try { return await Dados.carregar(); } finally { Carregando.ocultar(); }
+  try { return await Dados.carregar(divisao); } finally { Carregando.ocultar(); }
 }
 
 /** Carrega os elencos e abre a Central (campeonato salvo) ou a escolha do clube (primeira vez). */
 async function iniciarCampeonato() {
-  if (!(await carregarSemPiscar())) return Escolha.erroDados();
+  const salvo = Liga.resumoSalvo();
+  if (!(await carregarSemPiscar(salvo ? salvo.div : 'A'))) return Escolha.erroDados();
   Liga.prepararDados();
   if (Liga.carregar()) Central.mostrar(); else Escolha.mostrar();
 }
