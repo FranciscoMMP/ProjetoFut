@@ -42,6 +42,8 @@ const PASSOS = [
 
   { aba: 'comp', sel: '.pf-cr-tabs [data-v="comp"]', troca: true, titulo: 'Aba Competições', texto: 'Agora estamos na aba <b>Competições</b>.' },
   { aba: 'comp', sel: '.pf-msub--comp', titulo: 'Competições', texto: 'Acompanhe as Séries A, B e C, a Copa do Brasil, a Libertadores e a Sul-Americana. A estrela marca a sua divisão.' },
+  { aba: 'comp', sel: '.cr-comp-sel', titulo: 'Campeonato', texto: 'Escolha entre as Séries A, B e C, a Copa do Brasil, a Libertadores e a Sul-Americana. A estrela marca a sua divisão.' },
+  { aba: 'comp', sel: '.cr-comp-vistas', titulo: 'Tabela, rodadas e artilharia', texto: 'A <b>tabela</b>, os jogos de cada <b>rodada</b> (passadas e futuras) e os <b>artilheiros</b>. Nas copas, os confrontos aparecem por fase.' },
   { aba: 'inicio', sel: '[data-a="guia"]', titulo: 'Pronto!', texto: 'Voltamos para a aba <b>Início</b>. Para rever este guia, toque no <b>?</b> a qualquer momento. Boa temporada!' },
 ];
 

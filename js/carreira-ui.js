@@ -11,7 +11,7 @@
  * Salva a carreira (Armazem, comprimido) depois de cada partida e de cada negócio.
  */
 import { GuiaCarreira } from './guia-carreira.js';
-import { Clubes, Liga, Central, Escolha, Uniformes } from './campeonato.js';
+import { Clubes, Elenco, Liga, Central, Escolha, Uniformes } from './campeonato.js';
 import { Painel, Tatica } from './tatica.js';
 import { Taticas } from './taticas-salvas.js';
 import { game } from './main.js';
@@ -157,7 +157,7 @@ const Pick = {
    PAINEL DO MANAGER
    ============================================================================= */
 const Carr = {
-  el: null, c: null, aba: 'inicio', sub: { inicio: 'jogo', elenco: 'principal', mercado: 'comprar', comp: 'A' },
+  el: null, c: null, aba: 'inicio', sub: { inicio: 'jogo', elenco: 'principal', mercado: 'comprar', comp: 'A', compv: 'tabela' },
   ord: { k: 'ovr', dir: -1 }, posFiltro: 'T', ordMercado: 'ovr', ofAberta: null, ofValor: null, ofRes: null, sel: null, neg: null, msg: null, filtroMercado: { origem: 'T', pos: 'T', busca: '', idadeMax: 40, ovrMin: 0 }, confirma: null, renovar: null,
 
   aberta() { return !!this.el && this.el.classList.contains('show'); },
@@ -186,7 +186,7 @@ const Carr = {
   async apagar() { await Armazem.apagar(SLOT); localStorage.removeItem(RESUMO); },
   /** Abre o painel com a carreira `c` (nova: salva já). */
   async entrar(c, nova) {
-    this.c = c; Ponte.c = c; this.aba = 'inicio'; this.sub.inicio = 'jogo'; this.sub.elenco = 'principal'; this.sel = null; this.neg = null; this.msg = null; this.confirma = null; this.renovar = null;
+    this.c = c; Ponte.c = c; this.aba = 'inicio'; this.sub.inicio = 'jogo'; this.sub.elenco = 'principal'; this.sub.compv = 'tabela'; this.rodada = {}; this.sel = null; this.neg = null; this.msg = null; this.confirma = null; this.renovar = null;
     Central.aoCarreira = () => this.mostrar(); Ponte.aoMudar = () => this.salvar();
     if (nova) await this.salvar();
     this.mostrar();
@@ -234,6 +234,7 @@ const Carr = {
       menu: () => this.voltarAoMenu(), aba: () => { this.aba = v; limpar(); this.render(); this.rolarTopo(); },
       'ver-elenco': () => { this.aba = 'elenco'; this.sub.elenco = 'principal'; limpar(); this.render(); this.rolarTopo(); },
       sub: () => { this.sub[b.dataset.g] = v; limpar(); this.render(true); },
+      rod: () => { this.rodada[this.sub.comp] = +v; this.render(true); },
       avancar: () => this.avancar(), 'dem-aceitar': () => this.aceitarProposta(v), jogar: () => this.jogar(), sim: () => this.simular(), tat: () => this.abrirTatica(),
       pos: () => { this.posFiltro = v; this.render(true); },
       ordenar: () => { this.ord = { k: v, dir: -1 }; this.render(true); },
@@ -254,6 +255,10 @@ const Carr = {
   },
   entrada(e) {
     const t = e.target, fm = this.filtroMercado;
+    if (t.dataset.comp !== undefined) {                                          // seletor de campeonato (celular)
+      if (e.type === 'change' && t.value !== this.sub.comp) { this.sub.comp = t.value; this.render(true); }
+      return;
+    }
     if (t.dataset.fm) {
       const k = t.dataset.fm;
       fm[k] = k === 'ovrMin' ? (+t.value <= OVR_PISO ? 0 : +t.value) : k === 'idadeMax' ? +t.value : t.value;
@@ -876,15 +881,54 @@ const Carr = {
   },
 
   /* ---------- ABA COMPETIÇÕES ---------- */
+  /** Competições: escolhe o campeonato e vê tabela (ou fases), rodadas e artilharia. */
   abaComp() {
-    const t = this.c.temp, sel = this.sub.comp, eu = this.eu();
+    const t = this.c.temp, sel = this.sub.comp, eu = this.eu(), liga = ['A', 'B', 'C'].includes(sel), jogando = this.c.fase === 'jogando';
     const ops = [['A', 'Série A'], ['B', 'Série B'], ['C', 'Série C'], ['copa', 'Copa do Brasil'], ['lib', 'Libertadores'], ['sul', 'Sul-Americana']];
-    let corpo = '';
-    if (this.c.fase !== 'jogando') corpo = '<p class="pf-msg">As competições do próximo ano são sorteadas quando a temporada começa.</p>';
-    else if (['A', 'B', 'C'].includes(sel)) corpo = this.tabelaHtml(tabelaDaLiga(t.ligas[sel]), sel);
-    else corpo = this.copaHtml(sel);
+    const vistas = liga ? [['tabela', 'Tabela'], ['rodadas', 'Rodadas'], ['artilharia', 'Artilharia']] : [['tabela', 'Fases'], ['artilharia', 'Artilharia']];
+    const ver = vistas.some(([k]) => k === this.sub.compv) ? this.sub.compv : 'tabela';          // copas não têm "Rodadas"
+    const corpo = !jogando ? '<p class="pf-msg">As competições do próximo ano são sorteadas quando a temporada começa.</p>'
+      : ver === 'artilharia' ? this.artilhariaHtml(sel) : ver === 'rodadas' ? this.rodadaHtml(sel) : liga ? this.tabelaHtml(tabelaDaLiga(t.ligas[sel]), sel) : this.copaHtml(sel);
     return `<div class="pf-msub pf-msub--comp" role="group" aria-label="Competições">${ops.map(([k, n]) => `<button type="button" data-a="sub" data-g="comp" data-v="${k}" aria-pressed="${sel === k}">${n}${k === eu.divisao ? ' ★' : ''}</button>`).join('')}</div>
-      <section class="pf-panel">${cabeca('green', ICO.taca, esc(NOME_COMP[sel]), this.c.fase === 'jogando' ? String(t.ano) : String(this.mundo().ano))}${corpo}</section>`;
+      <select class="cr-comp-sel" data-comp id="cr-comp-sel" aria-label="Campeonato">${ops.map(([k, n]) => `<option value="${k}"${sel === k ? ' selected' : ''}>${n}${k === eu.divisao ? ' ★' : ''}</option>`).join('')}</select>
+      <div class="pf-msub cr-comp-vistas" role="group" aria-label="O que ver">${vistas.map(([k, n]) => `<button type="button" data-a="sub" data-g="compv" data-v="${k}" aria-pressed="${ver === k}">${n}</button>`).join('')}</div>
+      <section class="pf-panel cr-comp-painel" data-ver="${ver}">${cabeca('green', ICO.taca, esc(NOME_COMP[sel]), jogando ? String(t.ano) : String(this.mundo().ano))}<div class="cr-comp-corpo">${corpo}</div></section>`;
+  },
+  /** Todos os jogos de uma rodada da liga (passada ou futura), com os autores dos gols; as setas trocam a rodada. */
+  rodadaHtml(k) {
+    const t = this.c.temp, fx = t.ligas[k].fx, eu = this.c.usuario;
+    const jogada = i => fx[i].every(j => j.hg !== null);
+    let ultima = -1; fx.forEach((_, i) => { if (jogada(i)) ultima = i; });
+    const r = Math.max(0, Math.min(fx.length - 1, this.rodada[k] ?? ultima));        // abre na última rodada já encerrada
+    const ev = t.eventos.find(e => e.comp === k && e.rodada === r), quando = ev ? ' · ' + dataDoDia(t.ano, diaDoEvento(ev)) : '';
+    const meu = j => j.h === eu || j.a === eu;
+    const clube = n => `${kit(vis(n), 'pf-kit--sm')}<b class="cr-sg">${esc(vis(n).sg)}</b><span class="cr-nome">${esc(n)}</span>`;
+    const autores = (j, lado) => {
+      const m = new Map(); for (const [min, l, nome] of j.g || []) if (l === lado) m.set(nome, [...(m.get(nome) || []), min + "'"]);
+      return [...m].map(([n, ms]) => `${esc(Elenco.falado(n))} ${ms.join(' ')}`).join('<br>');
+    };
+    const itens = fx[r].slice().sort((a, b) => meu(b) - meu(a)).map(j => `<li class="cr-jg${meu(j) ? ' is-me' : ''}">
+        <div class="cr-jg__l"><span>${clube(j.h)}</span><span class="cr-jg__p">${j.hg === null ? '×' : `${j.hg} × ${j.ag}`}</span><span>${clube(j.a)}</span></div>
+        ${j.g && j.g.length ? `<div class="cr-jg__g"><div>${autores(j, 'h')}</div><div>${autores(j, 'a')}</div></div>` : ''}</li>`).join('');
+    const seta = (alvo, rotulo, sinal, trava) => `<button type="button" class="pf-btn-alt" data-a="rod" data-v="${alvo}" aria-label="${rotulo}"${trava ? ' disabled' : ''}>${sinal}</button>`;
+    return `<div class="cr-rodnav">${seta(r - 1, 'Rodada anterior', '‹', r === 0)}<div>Rodada ${r + 1} de ${fx.length}<small>${jogada(r) ? 'encerrada' : 'a disputar'}${quando}</small></div>${seta(r + 1, 'Próxima rodada', '›', r === fx.length - 1)}</div>
+      <ul class="cr-jogos">${itens}</ul>`;
+  },
+  /** Artilheiros da competição (nas copas continentais só há autores dos clubes brasileiros). */
+  artilhariaHtml(k) {
+    const t = this.c.temp, eu = this.c.usuario;
+    const jogos = ['A', 'B', 'C'].includes(k) ? t.ligas[k].fx.flat()
+      : t[k].etapas.flatMap(e => e.tipo === 'grupos' ? e.grupos.flatMap(g => g.fx.flat()) : e.ties.flatMap(x => x.jogos));
+    const m = new Map();
+    for (const j of jogos) for (const [, lado, nome] of j.g || []) {
+      const clube = lado === 'h' ? j.h : j.a, chave = clube + '|' + nome, o = m.get(chave) || { clube, nome, gols: 0 };
+      o.gols++; m.set(chave, o);
+    }
+    const top = [...m.values()].sort((a, b) => b.gols - a.gols || a.nome.localeCompare(b.nome, 'pt-BR')).slice(0, 30);
+    const nota = k === 'lib' || k === 'sul' ? '<p class="cr-hint cr-art__nota">Só entram os gols de jogadores de clubes brasileiros.</p>' : '';
+    if (!top.length) return `${nota}<p class="pf-msg">Nenhum gol marcado ainda.</p>`;
+    return `${nota}<ol class="cr-art">${top.map((o, i) => `<li class="${o.clube === eu ? 'is-me' : ''}"><span class="cr-art__pos">${i + 1}</span>${kit(vis(o.clube), 'pf-kit--sm')}
+      <b>${esc(o.nome)}</b><em>${esc(vis(o.clube).sg)}</em><span class="cr-art__g">${o.gols}</span></li>`).join('')}</ol>`;
   },
   copaHtml(k) {
     const t = this.c.temp[k], eu = this.c.usuario, etapas = t.etapas.slice().reverse();
