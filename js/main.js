@@ -1,4 +1,5 @@
 import { instalarTransmissao } from './transmissao.js';
+import { ligarInstalacao } from './instalar.js';
 import { Game } from './motor-campo.js';
 import { Central, Escolha, Uniformes, Liga, Clubes, continuarCampeonato, novoCampeonato } from './campeonato.js';
 import { miniCamisa } from './camisa.js';
@@ -196,6 +197,7 @@ game.aoFimTutorial = pulou => {
   concluirTutorial(); return false;
 };
 document.getElementById('m-train').addEventListener('click', escolherTreino);
+ligarInstalacao(document.getElementById('m-app'), modalTut);
 document.getElementById('m-match').addEventListener('click', () => { fecharCarreira(); Central.ocultar(); Escolha.ocultar(); Online.ocultar(); Treino.fechar(); game.startMatch(); closeMenu(); });
 // Modo online: lobby + snake draft (a sala continua conectada se você voltar ao menu)
 $m('m-online').addEventListener('click', () => { fecharCarreira(); menuEl.classList.remove('show'); Online.abrir(); });
