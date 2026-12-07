@@ -43,11 +43,13 @@ const ETAPAS = [
     regras: { semGoleiro: true, defParada: true },
     cena: () => cena([at(10, cx(), 24 * M, 'CM')]) },
 
-  { titulo: 'Passe', sub: 'Toque para o camisa 9',
+  { titulo: 'Passe', sub: 'Toque para o camisa 9 e decida',
     dica: () => 'Funciona como um estilingue: arraste da bola PARA TRÁS, no sentido oposto ao companheiro, até aparecer o anel nele. Solte e depois toque no meio da bola grande.',
     regras: { semGoleiro: true, defParada: true, matesParados: true, bolaCalma: true },
     cena: () => cena([at(10, cx(), 27 * M, 'CM'), at(9, cx() + 7 * M, 20 * M, 'ST')], [at(4, cx() - 11 * M, 10 * M, 'CB')]),
-    receptor: 9 },
+    receptor: 9,
+    // 2ª parte: depois do domínio o tempo fica parado até o jogador correr ou tocar de novo
+    decidir: v => `Dominou! Agora o camisa 9 é você. Numa partida, o tempo para por menos de 2 segundos para decidir. Aqui ele espera: ${v.toLowerCase()} no gramado para correr, ou arraste da bola para tocar ou chutar.` },
 
   { titulo: 'Impedimento', sub: 'Ache o companheiro em posição legal',
     dica: () => 'O camisa 9 está IMPEDIDO: passou da linha da defesa (anel vermelho). Toque a bola para o camisa 11, que está em posição legal.',
@@ -101,6 +103,14 @@ function regrasDaEtapa(etapa) {
     /** Um passo da física: confere os objetivos da etapa. */
     passo(g, h) {
       const E = g.tutE, b = g.ball;
+      if (E.dominou) {                                             // já dominou: vale qualquer decisão (correr, tocar ou chutar)
+        if (!g.locked && (g.player.target || b.state !== 'carried')) {
+          E.acao = (E.acao || 0) + h;
+          if (E.acao > (b.state === 'carried' ? 0.9 : 0.4)) sucesso(g, b.state === 'carried' ? 'BOA, SAIU JOGANDO!' : 'BOA DECISÃO!');
+        }
+        if (g.scored) E.ok = true;
+        return;
+      }
       if (g.scored && !E.avaliado) {                               // a bola acabou de entrar
         E.avaliado = true;
         const r = etapa.gol ? etapa.gol(g, b.x) : 'Nesta etapa o objetivo não é chutar';
@@ -122,7 +132,10 @@ function regrasDaEtapa(etapa) {
 
     /** Um atacante dominou a bola. */
     recebeu(g, a) {
-      if (etapa.receptor != null && a.num === etapa.receptor) sucesso(g, 'BELO PASSE!');
+      if (g.tutE.dominou || etapa.receptor == null || a.num !== etapa.receptor) return;
+      if (!etapa.decidir) return sucesso(g, 'BELO PASSE!');
+      g.tutE.dominou = true;                                       // o motor segura o tempo de decisão enquanto isto estiver ligado
+      g.$('tip').textContent = `Domínio — ${etapa.decidir(toque() ? 'Toque' : 'Clique')}`;
     },
 
     /** O jogador puxou o estilingue e voltou para cancelar. */

@@ -2517,7 +2517,7 @@ class Game {
         if (this.aim.frz > 0) this.aim.frz = Math.max(0, this.aim.frz - dt);   // fase 1: tempo parado, o relógio da mira não corre
         else { this.aim.t += dt; if (this.aim.t >= this.aim.lim) this.aimEscape(); }   // fase 2: câmera lenta + relógio
       } else this.semMirar += dt * this.timeScale;            // tempo de jogo rodando sem mira (recarrega o congelamento)
-      if (this.decide && !this.aim && !this.strike) { this.decide.t -= dt; if (this.decide.t <= 0) this.decide = null; }
+      if (this.decide && !this.aim && !this.strike && !(this.tutorial && this.tutE.dominou)) { this.decide.t -= dt; if (this.decide.t <= 0) this.decide = null; }   // tutorial: espera o jogador decidir
       // Câmera de contato (this.strike): o tempo fica 100% congelado para todos os jogadores — nenhum zagueiro rouba a bola enquanto o atacante escolhe o ponto de contato
       const frozen = !!this.strike || (this.decide && !this.aim) || (!!this.aim && this.aim.frz > 0);   // mira: parado nos primeiros AIM_FREEZE s
       const target = this.aim ? CFG.SLOWMO : frozen ? 0 : 1;
