@@ -557,3 +557,146 @@
   #carr .cr-sg{display:inline}
   #carr .cr-jg .cr-nome{display:none}
 }
+
+/* =============================================================================
+   Elenco e Mercado no celular: subabas e controles fixos; só as listas rolam
+   ============================================================================= */
+.pf-cr .cr-corpo{display:contents}
+.pf-cr .cr-filtros,.pf-cr .cr-tac-info{display:none}
+@media (max-width:559px){
+  #carr .pf-cr-body:has(.cr-corpo){overflow:hidden;display:flex;flex-direction:column}
+  #carr .pf-cr-body:has(.cr-corpo)>.pf-wrap{flex:1;min-height:0;display:flex;flex-direction:column;width:100%}
+  #carr .pf-cr-view:has(>.cr-corpo){flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}
+  #carr .pf-cr-view:has(>.cr-corpo)>.pf-msub{flex:none;padding-bottom:0}
+  #carr .pf-cr-view:has(>.cr-corpo)>.pf-msub button{min-height:38px}
+  #carr .cr-corpo{display:flex;flex-direction:column;gap:8px;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+  #carr .cr-corpo>*{flex:none;animation:none;margin:0}
+  #carr .cr-corpo .pf-panel__head{min-height:0;padding-top:7px;padding-bottom:7px}
+  #carr .cr-corpo .pf-qwarn{padding:7px 10px;gap:8px}
+  #carr .cr-corpo .pf-qwarn b{font-size:14px}
+  #carr .cr-corpo .pf-qwarn span{font-size:11px;line-height:1.25}
+
+  /* ----- Elenco principal ----- */
+  #carr .cr-corpo[data-tela="elenco"]{overflow:hidden;gap:6px}
+  #carr [data-tela="elenco"] [aria-labelledby="h-tt"]{background:none;border:0;box-shadow:none}
+  #carr [data-tela="elenco"] [aria-labelledby="h-tt"]>.pf-panel__head,
+  #carr [data-tela="elenco"] .pf-tac__st,#carr [data-tela="elenco"] .pf-tac__st~p{display:none}
+  #carr [data-tela="elenco"] [aria-labelledby="h-tt"] .pf-tac{padding:0}
+  #carr [data-tela="elenco"] .pf-tac .pf-btn{flex-wrap:wrap;gap:0 8px;min-height:46px;padding:4px 10px;margin:0;font-size:16px}
+  #carr [data-tela="elenco"] .cr-tac-info{display:block;flex:1 1 100%;font:700 11px/1.2 var(--font-display);letter-spacing:.08em;text-transform:uppercase;opacity:.75}
+  #carr [data-tela="elenco"] .pf-qsum{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+  #carr [data-tela="elenco"] .pf-qstat{min-width:0;padding:5px}
+  #carr [data-tela="elenco"] .pf-qstat small{min-height:0;font-size:8.5px;letter-spacing:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #carr [data-tela="elenco"] .pf-qstat b{margin-top:3px;font-size:19px;line-height:1.1;white-space:nowrap}
+  #carr [data-tela="elenco"] .pf-qstat b i{font-size:9px;margin-left:1px}
+  #carr [data-tela="elenco"] .pf-qstat p,#carr [data-tela="elenco"] .pf-qbar{display:none}
+  #carr [data-tela="elenco"] .pf-qtool{gap:5px}
+  #carr [data-tela="elenco"] .pf-chips{padding-bottom:3px;gap:5px}
+  #carr [data-tela="elenco"] .pf-qchip{height:32px;padding:0 10px;font-size:13px}
+  #carr [data-tela="elenco"] .pf-qsort{flex-wrap:nowrap;gap:5px}
+  #carr [data-tela="elenco"] .pf-qsort>span{font-size:10px;letter-spacing:.06em}
+  #carr [data-tela="elenco"] .pf-qgrid{flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:0}
+  #carr [data-tela="elenco"] [aria-labelledby="h-el"]{flex:0 1 auto;min-height:0;display:flex;flex-direction:column;overflow:hidden;animation:none}
+  #carr [data-tela="elenco"] [aria-labelledby="h-el"]>.pf-panel__head{display:none}
+  #carr [data-tela="elenco"] .pf-qlist{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+  /* jogador em duas linhas: OVR | nome e situação | posição, depois idade, potencial, energia e valor */
+  #carr .pf-qrow{grid-template-columns:40px minmax(0,1fr) minmax(0,1fr) minmax(0,1.1fr) auto;grid-template-areas:"ovr nm nm nm pos" "ovr age pot en val";gap:3px 8px;padding:6px 8px;align-items:center}
+  #carr .pf-qrow .c-ovr{align-self:stretch;display:grid;place-items:center;font-size:23px;padding:0}
+  #carr .pf-qrow .c-nm{display:flex;align-items:center;gap:6px;overflow:hidden}
+  #carr .pf-qrow .c-nm b{flex:0 1 auto;min-width:0;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #carr .pf-qrow .c-nm>span{display:flex;flex-wrap:nowrap;gap:3px;margin:0;overflow:hidden}
+  #carr .pf-qrow .c-nm .pf-qtag{font-size:8px;letter-spacing:.04em;white-space:nowrap;padding:2px 4px}
+  #carr .pf-qrow .c-pos{justify-self:end}
+  #carr .pf-qrow .c-ctr,#carr .pf-qrow .c-sal,#carr .pf-qrow .c-val small,#carr .pf-qrow .pf-qbar{display:none}
+  #carr .pf-qrow .c-age,#carr .pf-qrow .c-pot,#carr .pf-qrow .c-val,#carr .pf-qrow .pf-qen b{font-size:13px;white-space:nowrap}
+  #carr .pf-qrow .c-age::before,#carr .pf-qrow .c-pot::before,#carr .pf-qrow .c-val::before{display:inline;margin:0 4px 0 0;font-size:9px;letter-spacing:.04em}
+  #carr .pf-qrow .c-val::before{content:none}
+  #carr .pf-qrow .c-en::before{content:"ENERGIA";margin-right:4px;font:700 9px/1 var(--font-display);letter-spacing:.04em;color:var(--chalk-muted)}
+  #carr .pf-qrow .c-en{display:flex;align-items:baseline}
+  #carr .pf-qrow .c-val{text-align:right}
+
+  /* ----- Mercado ----- */
+  #carr .pf-mwin2{flex:none;flex-wrap:nowrap;gap:8px;padding:5px 10px;margin:0;font-size:11px;white-space:nowrap;overflow:hidden}
+  #carr .pf-mwin2 .st{font-size:11px;letter-spacing:.06em}
+  #carr .pf-mwin2>span:not(.st){font-size:11px;letter-spacing:.04em;overflow:hidden;text-overflow:ellipsis}
+  #carr .pf-mwin2 .rl{display:none}
+  #carr .cr-corpo[data-tela="comprar"]{overflow:hidden}
+  #carr .cr-compra{flex:0 1 auto;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+  #carr .cr-compra>.pf-panel__head{flex:none}
+  #carr .cr-compra .pf-mfil{flex:none;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;padding:8px}
+  #carr .cr-compra .pf-fld--q{grid-column:1;grid-row:1}
+  #carr .cr-compra .pf-fld--q>span{display:none}
+  #carr .cr-filtros{display:block;grid-column:2;grid-row:1;min-height:44px;padding:0 10px;background:var(--pitch-900);color:var(--gold);border:var(--stroke-firm) solid var(--gold);border-radius:var(--radius-sm);font:800 14px var(--font-display);letter-spacing:.08em;text-transform:uppercase}
+  #carr .cr-filtros b{display:inline-block;min-width:18px;margin-left:4px;background:var(--gold);color:var(--ink);border-radius:9px;font-size:12px}
+  #carr .cr-compra:not(.is-filtrando) .pf-fld:not(.pf-fld--q),#carr .cr-compra:not(.is-filtrando) .pf-pbody{display:none}
+  #carr .cr-compra.is-filtrando{overflow-y:auto}
+  #carr .cr-compra.is-filtrando .pf-fld--q{grid-column:1 / -1}
+  #carr .cr-compra.is-filtrando .cr-filtros{grid-column:1 / -1;grid-row:auto;order:9;background:var(--gold);color:var(--ink)}
+  #carr .cr-compra.is-filtrando #b-res{display:none}
+  #carr .cr-compra.is-filtrando>*{flex:none}
+  #carr .cr-compra .pf-pbody{padding:0 8px 8px}
+  #carr #b-res{flex:1 1 0;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+  #carr .cr-compra:not(.is-filtrando){flex:1 1 0}
+  /* cartão de reforço compacto */
+  #carr .pf-mlist{padding:6px;gap:6px}
+  #carr .pf-mcard{grid-template-columns:40px minmax(0,1fr);gap:5px 8px;padding:7px}
+  #carr .pf-mcard .c-ovr{font-size:23px;padding:5px 0}
+  #carr .pf-mcard .m-nm b{font-size:16px;gap:6px}
+  #carr .pf-mcard .m-nm>span{display:block;margin-top:2px;font-size:11px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #carr .pf-mcard .m-nm .pf-kit{display:inline-block;width:14px;height:14px;vertical-align:-2px;margin-right:3px}
+  #carr .pf-mcard .m-cmp{gap:4px}
+  #carr .pf-mcard .pf-cmp{padding:2px 5px;gap:3px;font-size:9.5px;letter-spacing:.02em;border-width:1px}
+  #carr .pf-mcard .m-act{padding-top:5px;gap:8px}
+  #carr .pf-mcard .m-act .px{font-size:18px;display:flex;align-items:baseline;flex-wrap:wrap;column-gap:6px;min-width:0}
+  #carr .pf-mcard .m-act .px small{margin:0;font-size:10.5px}
+  #carr .pf-mcard .m-act .pf-btn{flex:none;width:auto;min-height:36px;padding:0 14px;font-size:14px}
+
+  /* ----- Base, Propostas e Finanças: a área abaixo das subabas é que rola ----- */
+  #carr [data-tela="base"] .pf-fnote{padding:8px 10px 0 !important;margin:0;font-size:11px;line-height:1.3}
+  #carr [data-tela="base"] .pf-ybase{grid-template-columns:1fr 1fr;gap:6px;padding:8px}
+  #carr [data-tela="base"] .pf-yc{padding:7px;gap:5px}
+  #carr [data-tela="base"] .pf-yc b{font-size:14px}
+  #carr [data-tela="base"] .pf-yc .r{font-size:11px;gap:5px}
+  #carr [data-tela="base"] .pf-yc .pf-btn{min-height:34px;padding:0 4px;font-size:12px;letter-spacing:.02em}
+  #carr [data-tela="ofertas"] .pf-oinfo{padding:7px 10px;font-size:11px;line-height:1.3}
+  #carr [data-tela="financas"] .pf-fstats{gap:6px;padding:8px}
+  #carr [data-tela="financas"] .pf-qstat{padding:7px 8px}
+}
+
+@media (max-width:559px){
+  #carr .pf-qrow{grid-template-columns:40px auto auto minmax(0,1fr) auto;column-gap:12px}
+  #carr .pf-qrow .c-en::before{content:"EN."}
+  #carr .pf-qpanel:not(.is-open){visibility:hidden}
+  #carr .pf-mcard .cr-det{display:none}
+  #carr .cr-compra.is-filtrando .pf-mfil .cr-filtros{display:none}
+  #carr .cr-compra.is-filtrando .pf-mfil{padding-bottom:4px}
+  #carr .cr-compra .pf-fld select{padding:0 8px;font-size:14px}
+  #carr .cr-compra .pf-pbody .pf-qsort{flex-wrap:nowrap;gap:5px}
+  #carr .cr-compra .pf-pbody .pf-qsort>span{font-size:10px;letter-spacing:.04em}
+  #carr .cr-compra .pf-pbody .pf-qchip{padding:0 8px;font-size:13px;letter-spacing:.02em}
+  #carr .cr-compra .cr-filtros--ver{flex:none;margin:0 8px 8px;background:var(--gold);color:var(--ink)}
+}
+@media (max-width:380px){
+  #carr [data-tela="elenco"] .pf-qstat small{font-size:7.5px;text-overflow:clip}
+  #carr [data-tela="elenco"] .pf-qstat{padding:5px 3px}
+  #carr .pf-qrow{column-gap:7px}
+  #carr .pf-qrow .c-en::before,#carr .pf-qrow .c-age::before{display:none}
+  #carr .pf-qrow .c-age::after{content:" anos";font-size:10px;color:var(--chalk-muted)}
+  #carr .pf-qrow .c-en .pf-qen::after{content:"energia";margin-left:-5px;font:700 9px/1 var(--font-display);color:var(--chalk-muted)}
+  #carr .cr-compra .pf-pbody .pf-qsort>span{display:none}
+}
+@media (max-width:559px){
+  #carr .cr-compra .pf-pbody .pf-qsort>span{display:none}
+  #carr .cr-compra .pf-pbody .pf-qsort .pf-qchip{flex:1 1 auto}
+}
+@media (max-width:559px){
+  #carr [data-tela="elenco"] .pf-qgrid{align-items:stretch}
+  #carr [data-tela="elenco"] [aria-labelledby="h-el"]{width:100%}
+}
+@media (max-width:380px){
+  #carr [data-tela="elenco"] .pf-chips{gap:4px}
+  #carr [data-tela="elenco"] .pf-qchip{flex:1 1 auto;padding:0 6px}
+  #carr .pf-cr-view:has(>.cr-corpo)>.pf-msub button{flex:1 1 auto;min-width:0;padding-left:4px;padding-right:4px;letter-spacing:.04em}
+  #carr .cr-compra .pf-fld select{font-size:12px;letter-spacing:0}
+  #carr .pf-mcard .m-nm b{font-size:14px}
+}

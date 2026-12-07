@@ -33,7 +33,7 @@ const PASSOS = [
   { aba: 'mercado', sub: 'comprar', sel: '.pf-cr-tabs [data-v="mercado"]', troca: true, titulo: 'Aba Mercado', texto: 'Agora estamos na aba <b>Mercado</b>, de contratações, vendas e dinheiro.' },
   { aba: 'mercado', sub: 'comprar', sel: '.pf-msub', titulo: 'Mercado', texto: 'Três áreas: <b>Comprar</b>, <b>Propostas</b> e <b>Finanças</b>.' },
   { aba: 'mercado', sub: 'comprar', sel: '.pf-mwin2', titulo: 'Janela de transferências', texto: 'Negociações só acontecem com a janela aberta. As finanças ficam sempre disponíveis.' },
-  { aba: 'mercado', sub: 'comprar', sel: '.pf-mfil', titulo: 'Buscar reforços', texto: 'Procure por nome, origem, posição, OVR mínimo e idade máxima.' },
+  { aba: 'mercado', sub: 'comprar', sel: '.pf-mfil', titulo: 'Buscar reforços', texto: 'Procure por nome, origem, posição, OVR mínimo e idade máxima. No celular, as opções ficam no botão <b>Filtros</b>.' },
   { aba: 'mercado', sub: 'comprar', sel: '.pf-mcard', titulo: 'Negociar', texto: 'O cartão compara o jogador com o seu elenco e avisa se cabe no orçamento. Em <b>Negociar</b> você oferece valor e salário, ou pede empréstimo. <b>POT</b> é o teto estimado.' },
   { aba: 'mercado', sub: 'ofertas', sel: '.pf-msub [data-v="ofertas"]', troca: true, titulo: 'Mercado › Propostas', texto: 'Ainda no Mercado, passamos para a área <b>Propostas</b>.' },
   { aba: 'mercado', sub: 'ofertas', sel: '[aria-labelledby="o-h"]', titulo: 'Propostas', texto: 'Ofertas de outros clubes pelos seus jogadores: aceite, recuse ou faça contraproposta. Quem está à venda atrai mais propostas, com valor menor.' },
@@ -135,7 +135,7 @@ const GuiaCarreira = {
     const x0 = Math.max(2, r.left - pad), x1 = Math.min(W - 2, r.right + pad);
     const y0 = Math.max(2, r.top - pad);
     // dentro de um bloco com rolagem própria (celular), o destaque termina onde o bloco termina, sem cobrir as abas de baixo
-    const bloco = this.alvo.closest('.cr-pane'), area = bloco && bloco.getBoundingClientRect();
+    const bloco = this.alvo.closest('.pf-qlist, #b-res, .cr-corpo, .cr-pane'), area = bloco && bloco.getBoundingClientRect();
     let y1 = Math.min(H - 2, r.bottom + pad, area && area.height ? area.bottom + 2 : Infinity);
     if (y1 - y0 > H - bh - 3 * m) y1 = Math.max(y0 + 80, H - bh - 3 * m);          // área grande: destaca o começo e deixa espaço para o balão
     foco.style.cssText = `left:${x0}px;top:${y0}px;width:${x1 - x0}px;height:${y1 - y0}px`;

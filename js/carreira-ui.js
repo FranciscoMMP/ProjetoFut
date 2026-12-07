@@ -31,6 +31,8 @@ import { V } from './virada.js';
 import { montarCasca, quadro, barra, cabeca, dpos, linhasKv, corEnergia, ICO_GESTAO } from './casca.js';
 
 const $id = id => document.getElementById(id);
+/** Áreas com rolagem própria no celular. */
+const LISTAS = ['.cr-pane.on', '.cr-corpo', '.pf-qlist', '#b-res', '.cr-comp-corpo', '.cr-jogos'];
 const esc = Clubes.esc;
 const kit = (v, cls = '') => miniCamisa(v).replace('class="pf-kit"', `class="pf-kit ${cls}"`);
 const vis = nome => Clubes.visual(nome);
@@ -231,7 +233,7 @@ const Carr = {
     const limpar = () => { this.toastEl.classList.remove('is-on'); this.sel = null; this.neg = null; this.msg = null; this.confirma = null; this.ofAberta = null; this.ofValor = null; this.ofRes = null; };
     const f = {
       guia: () => GuiaCarreira.abrir(this),
-      menu: () => this.voltarAoMenu(), aba: () => { this.aba = v; limpar(); this.render(); this.rolarTopo(); },
+      menu: () => this.voltarAoMenu(), aba: () => { this.aba = v; this.filtrosAbertos = false; limpar(); this.render(); this.rolarTopo(); },
       'ver-elenco': () => { this.aba = 'elenco'; this.sub.elenco = 'principal'; limpar(); this.render(); this.rolarTopo(); },
       sub: () => { this.sub[b.dataset.g] = v; limpar(); this.render(true); },
       rod: () => { this.rodada[this.sub.comp] = +v; this.render(true); },
@@ -243,6 +245,7 @@ const Carr = {
       vender: () => this.alternarLista(id, 'venda'), emprestar: () => this.alternarLista(id, 'emprestimo'), travar: () => this.alternarLista(id, 'travar'),
       dispensar: () => this.dispensar(id), 'dispensar-sim': () => this.dispensar(id, true), 'dispensar-nao': () => { this.confirma = null; this.render(true); },
       'ord-mercado': () => { this.ordMercado = v; this.render(true); },
+      filtros: () => { this.filtrosAbertos = !this.filtrosAbertos; this.render(true); },
       negociar: () => { this.neg = { id, de: b.dataset.de || null }; this.msg = null; this.render(true); },
       'neg-fechar': () => { this.neg = null; this.render(true); }, 'ng-passo': () => this.passoNegociacao(b.dataset.c, +v), proposta: () => this.proposta(), contra: () => this.proposta(true), emp: () => this.emprestimo(+v),
       'of-contra': () => this.abrirContra(+id), 'of-passo': () => this.ajustarContra(+v), 'of-pre': () => this.ajustarContra(+v, true), 'of-enviar': () => this.contraproposta(+id), 'of-ver': () => this.verAtleta(id),
@@ -261,7 +264,9 @@ const Carr = {
     }
     if (t.dataset.fm) {
       const k = t.dataset.fm;
-      fm[k] = k === 'ovrMin' ? (+t.value <= OVR_PISO ? 0 : +t.value) : k === 'idadeMax' ? +t.value : t.value;
+      const valor = k === 'ovrMin' ? (+t.value <= OVR_PISO ? 0 : +t.value) : k === 'idadeMax' ? +t.value : t.value;
+      if (fm[k] === valor) return;   // o "change" ao sair do campo não redesenha a lista (senão o 1º toque em "Negociar" se perdia)
+      fm[k] = valor;
       this.atualizarCompra();                                                    // só os cartões: o campo continua com o foco (e o controle, arrastando)
     } else if (t.dataset.ng && this.neg) this.neg[t.dataset.ng] = +t.value;
     else if (t.dataset.of) this.ofValor = +t.value;
@@ -312,11 +317,14 @@ const Carr = {
   posicoes() {
     const q = s => this.el.querySelector(s), ficha = q('.pf-qpanel[data-ficha]');
     return { el: this.el.scrollTop, corpo: (q('.pf-cr-body') || {}).scrollTop || 0, ficha: ficha ? ficha.dataset.ficha : null, y: ficha ? ficha.scrollTop : 0,
-      x: ['.pf-chips', '.pf-msub'].map(s => (q(s) || {}).scrollLeft || 0) };
+      x: ['.pf-chips', '.pf-msub'].map(s => (q(s) || {}).scrollLeft || 0), tela: this.chaveTela, listas: LISTAS.map(s => (q(s) || {}).scrollTop || 0) };
   },
   restaurar(a, manter) {
     const q = s => this.el.querySelector(s), corpo = q('.pf-cr-body'), ficha = q('.pf-qpanel[data-ficha]');
     if (manter) { this.el.scrollTop = a.el; if (corpo) corpo.scrollTop = a.corpo; }
+    // listas com rolagem própria (celular): só voltam à posição se o que está na tela é a mesma lista
+    this.chaveTela = [this.aba, ...Object.values(this.sub), JSON.stringify(this.rodada || {}), this.posFiltro, this.ord.k, this.ord.dir, this.ordMercado, !!this.filtrosAbertos].join('|');
+    if (manter && a.tela === this.chaveTela) LISTAS.forEach((s, i) => { const e = q(s); if (e) e.scrollTop = a.listas[i]; });
     ['.pf-chips', '.pf-msub'].forEach((s, i) => { const e = q(s); if (e) e.scrollLeft = a.x[i]; });
     if (ficha) { if (ficha.dataset.ficha === a.ficha) ficha.scrollTop = a.y; else ficha.classList.add('is-nova'); }   // só anima a folha quando ela abre
   },
@@ -545,7 +553,8 @@ const Carr = {
   abaElenco() {
     const sub = this.sub.elenco, nav = `<div class="pf-msub" role="group" aria-label="Subabas do elenco">${[['principal', 'Principal'], ['base', 'Base']]
       .map(([k, t]) => `<button type="button" data-a="sub" data-g="elenco" data-v="${k}" aria-pressed="${sub === k}">${t}</button>`).join('')}</div>`;
-    return nav + (sub === 'base' ? this.elencoBase() : this.elencoPrincipal());
+    // .cr-corpo: no celular é a área abaixo das subabas (só as listas rolam); no computador não muda nada (display: contents)
+    return `${nav}<div class="cr-corpo" data-tela="${sub === 'base' ? 'base' : 'elenco'}">${sub === 'base' ? this.elencoBase() : this.elencoPrincipal()}</div>`;
   },
   elencoPrincipal() {
     const eu = this.eu(), n = eu.elenco.length;
@@ -572,7 +581,7 @@ const Carr = {
       <div class="pf-tac"><div class="pf-tac__st"><div><span>Formação</span><b>${esc(L.form)}</b></div><div><span>Postura</span><b>${esc(post.nome)}</b></div>
         <div class="${R.energia < 70 ? 'wn' : 'ok'}"><span>Energia média</span><b>${R.energia}%</b></div><div class="${R.improv ? 'wn' : 'ok'}"><span>Fora de posição</span><b>${R.improv}</b></div>
         <div><span>Tática em uso</span><b>${uso ? esc(uso.nome) : 'Personalizada'}</b></div></div>
-        <button class="pf-btn" type="button" data-a="tat">${ICO.campo}<span class="pf-btn__lbl">Abrir escalação &amp; tática</span></button>
+        <button class="pf-btn" type="button" data-a="tat">${ICO.campo}<span class="pf-btn__lbl">Abrir escalação &amp; tática</span><small class="cr-tac-info">${esc(L.form)} · ${esc(post.nome)}${R.improv ? ` · ${R.improv} fora de posição` : ''}</small></button>
         <p>Formação, postura, titulares, substituições e as <b>táticas salvas (${salvas.length})</b>.</p></div></section>`;
   },
   /** Os quatro quadros de resumo do elenco. */
@@ -666,7 +675,7 @@ const Carr = {
     const quando = jan.aberta ? (jan.ate ? `<span>até a <b>semana ${jan.ate}</b></span>` : '<span>antes da <b>nova temporada</b></span>') : `<span>${jan.abre ? `abre na <b>semana ${jan.abre}</b>` : 'volta no <b>fim da temporada</b>'}</span>`;
     return `<div class="pf-msub" role="group" aria-label="Subabas do mercado">${sub.map(([k, t]) => `<button type="button" data-a="sub" data-g="mercado" data-v="${k}" aria-pressed="${this.sub.mercado === k}">${t}${k === 'ofertas' && nCx ? ` <b>${nCx}</b>` : ''}</button>`).join('')}</div>
       <div class="pf-mwin2${jan.aberta ? '' : ' is-closed'}"><span class="st">${esc(jan.rotulo)}</span>${quando}<div class="rl"><span>Elenco ${n}/${V.TAM_MAX}</span><span>${jan.aberta ? 'Pagamento à vista' : 'Finanças liberadas'}</span></div></div>
-      ${corpo}`;
+      <div class="cr-corpo" data-tela="${this.sub.mercado}">${corpo}</div>`;
   },
   avisoCheio(texto) {
     const n = this.eu().elenco.length; if (n < V.TAM_MAX) return '';
@@ -686,8 +695,9 @@ const Carr = {
     const f = this.filtroMercado, r = this.candidatos();
     const op = (lista, v) => lista.map(([k, t]) => `<option value="${k}"${v === k ? ' selected' : ''}>${t}</option>`).join('');
     return `${this.avisoCheio('Para contratar, dispense ou venda alguém na aba Elenco.')}
-      <section class="pf-panel" aria-labelledby="b-h">${cabeca('ice', ICO.bola, 'Comprar', `<span id="b-count">${plural(r.total)}</span>`, 'b-h')}
+      <section class="pf-panel cr-compra${this.filtrosAbertos ? ' is-filtrando' : ''}" aria-labelledby="b-h">${cabeca('ice', ICO.bola, 'Comprar', `<span id="b-count">${plural(r.total)}</span>`, 'b-h')}
         <div class="pf-mfil">
+          <button type="button" class="cr-filtros" data-a="filtros" aria-expanded="${!!this.filtrosAbertos}">Filtros${this.filtrosAtivos() ? ` <b>${this.filtrosAtivos()}</b>` : ''}</button>
           <label class="pf-fld pf-fld--q"><span>Buscar por nome</span><input id="fm-busca" data-fm="busca" type="search" placeholder="Ex.: Rocha" autocomplete="off" value="${esc(f.busca)}"></label>
           <label class="pf-fld"><span>Origem do jogador</span><select id="fm-origem" data-fm="origem">${op([['T', 'Todas as origens'], ['A', 'Série A'], ['B', 'Série B'], ['C', 'Série C'], ['L', 'Sem clube']], f.origem)}</select></label>
           <label class="pf-fld"><span>Posição</span><select id="fm-pos" data-fm="pos">${op([['T', 'Todas'], ['GOL', 'Goleiro'], ['DEF', 'Defensores'], ['ZAG', '· Zagueiro'], ['LE', '· Lateral esq.'], ['LD', '· Lateral dir.'], ['MEI', 'Meias'], ['ATA', 'Atacantes']], f.pos)}</select></label>
@@ -695,9 +705,12 @@ const Carr = {
           <label class="pf-fld"><span>Idade máxima <em id="fm-idade-v">${f.idadeMax}</em></span><input id="fm-idade" data-fm="idadeMax" type="range" min="17" max="45" value="${Math.min(45, f.idadeMax)}"></label>
         </div>
         <div class="pf-pbody"><div class="pf-qsort"><span>Ordenar</span>${[['ovr', 'Maior OVR'], ['preco', 'Menor pedido'], ['idade', 'Mais jovem']].map(([k, t]) => `<button type="button" class="pf-qchip" data-a="ord-mercado" data-v="${k}" aria-pressed="${this.ordMercado === k}">${t}</button>`).join('')}</div></div>
+        ${this.filtrosAbertos ? '<button type="button" class="cr-filtros cr-filtros--ver" data-a="filtros">Ver jogadores</button>' : ''}
         <div id="b-res">${this.listaCompra(jan, r)}</div></section>
       ${this.negociacao()}`;
   },
+  /** Quantos filtros estão diferentes do padrão (mostrado no botão "Filtros" do celular). */
+  filtrosAtivos() { const f = this.filtroMercado; return (f.origem !== 'T') + (f.pos !== 'T') + (f.ovrMin > OVR_PISO) + (f.idadeMax < 40); },
   /** Só os cartões (redesenhados enquanto o usuário digita ou arrasta um filtro, sem perder o foco). */
   listaCompra(jan, r) {
     const m = this.mundo(), ano = this.ano(), eu = this.eu(), fin = MK.resumoFinanceiro(m, eu);
@@ -720,9 +733,9 @@ const Carr = {
     else if (p.ovr > ref.ovr) tag('up', '↑', `+${p.ovr - ref.ovr} sobre o ${n}º ${det} (${esc(ref.nome.split(' ').slice(-1)[0])})`);
     else tag('', '', `Reserva · não melhora ${det}`);
     const folga = fin.folgaSalarial;
-    if (sal > folga) tag('bad', '!', `Estoura a folha (+${mi(sal)}/ano)`);
-    else if (sal > folga * 0.5) tag('warn', '▲', `Aperta a folha (+${mi(sal)}/ano)`);
-    else tag('', '✓', `Folha cabe (+${mi(sal)}/ano)`);
+    if (sal > folga) tag('bad', '!', `Estoura a folha<span class="cr-det"> (+${mi(sal)}/ano)</span>`);
+    else if (sal > folga * 0.5) tag('warn', '▲', `Aperta a folha<span class="cr-det"> (+${mi(sal)}/ano)</span>`);
+    else tag('', '✓', `Folha cabe<span class="cr-det"> (+${mi(sal)}/ano)</span>`);
     if (pedido > fin.orcTransferencia) tag('bad', '!', 'Acima da verba');
     return out.join('');
   },
