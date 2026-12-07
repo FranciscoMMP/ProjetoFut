@@ -67,10 +67,11 @@ const ETAPAS = [
     cena: () => cena([at(10, cx(), 18 * M, 'ST')], barreira(cx(), 13 * M, 1)),
     gol: g => Math.abs(g.contato.mx) >= 0.3 || 'Toque mais para o lado da bola grande' },
 
-  { titulo: 'Bola por cima', sub: 'Encubra a barreira',
-    dica: () => 'Toque na parte de BAIXO da bola grande para ela subir (em cima, ela sai rasteira e mais forte). Faça o gol por cima da barreira.',
+  { titulo: 'Bola por cima', sub: 'Falta: encubra a barreira',
+    dica: () => 'Falta! A barreira fica a mais de 9,15 m. Puxe com força e toque na parte de BAIXO da bola grande para ela subir (em cima, ela sai rasteira). Faça o gol por cima da barreira.',
     regras: { semGoleiro: true, defParada: true, bolaCalma: true },
-    cena: () => cena([at(10, cx(), 19 * M, 'ST')], barreira(cx(), 13 * M, 4)),
+    // bola parada a 22 m do gol; barreira a 9,4 m da bola (a regra pede no mínimo 9,15 m)
+    cena: () => ({ ...cena([at(10, cx(), 22 * M, 'ST')], barreira(cx(), 12.6 * M, 4).map(d => ({ ...d, wall: true }))), setPiece: true }),
     gol: g => g.contato.my >= 0.25 || 'Toque mais embaixo na bola grande' },
 
   { titulo: 'Pênalti', sub: 'Agora tem goleiro',
