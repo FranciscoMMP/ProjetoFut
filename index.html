@@ -31,14 +31,14 @@ html,body{background:#0B1912}
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="./css/estilo.css?v=4">
-<link rel="stylesheet" href="./css/telas.css?v=13">
+<link rel="stylesheet" href="./css/telas.css?v=14">
 <link rel="stylesheet" href="./css/liga.css?v=8">
 <link rel="stylesheet" href="./css/partida.css?v=15">
 <link rel="stylesheet" href="./css/online.css?v=3">
 <link rel="stylesheet" href="./css/escolha.css?v=1">
 <link rel="stylesheet" href="./css/base.css?v=1">
 <link rel="stylesheet" href="./css/carreira.css?v=2">
-<link rel="stylesheet" href="./css/gestao.css?v=9">
+<link rel="stylesheet" href="./css/gestao.css?v=10">
 <link rel="stylesheet" href="./css/animacoes.css?v=2">
 </head>
 <body>
@@ -240,8 +240,8 @@ html,body{background:#0B1912}
 <!-- MODO ONLINE: entrada, lobby da sala, snake draft e preparação tática (js/online-lobby.js) -->
 <div id="online" class="scr" aria-live="polite"></div>
 
-<!-- MENU PRINCIPAL (Hub): hero + Carreira (modo principal), Temporada única, Online e faixa de Treino & Tutorial.
-     Os ids (m-cont, m-liga*, m-online, m-train) são usados por js/main.js: não renomear. -->
+<!-- MENU PRINCIPAL (Hub): hero + Carreira (modo principal), Temporada única, Online e faixa com Treino e Tutorial.
+     Os ids (m-cont, m-liga*, m-online, m-train, m-tutorial) são usados por js/main.js: não renomear. -->
 <div id="menu">
   <main class="pf-title">
     <div class="pf-title__top pf-cr-top"><div class="pf-wrap"><button id="m-app" class="pf-ohb pf-ohb--app" type="button" aria-haspopup="dialog" aria-label="Instalar na tela inicial"><svg class="pf-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M12 6v8M9 11l3 3 3-3M10 18h4"/></svg>Instalar app</button><button type="button" class="pf-ohb som-btn" aria-pressed="true">SOM: ON</button></div></div>
@@ -254,7 +254,7 @@ html,body{background:#0B1912}
     </header>
 
     <div class="pf-title__modes">
-      <!-- Retomar treino/partida pausados pelo botão Menu (só aparece nesse caso) -->
+      <!-- Retomar partida pausada pelo botão Menu (só aparece nesse caso) -->
       <button id="m-cont" class="pf-resume" type="button" style="display:none">
         <svg class="pf-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg>
         <span><b id="m-cont-t">Continuar</b><small>Volta de onde você parou.</small></span>
@@ -307,14 +307,17 @@ html,body{background:#0B1912}
 
     <footer class="pf-title__foot">
       <nav class="pf-foot" aria-label="Ações secundárias">
-        <button id="m-train" class="pf-foot__btn" type="button" title="Tutorial passo a passo ou treino livre com lances em sequência" aria-haspopup="dialog"><svg class="pf-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14"/><path d="M12 5v14M2 9h3v6H2M22 9h-3v6h3"/><circle cx="12" cy="12" r="2.5"/></svg>Treino &amp; Tutorial</button>
+        <div class="pf-foot__par">
+          <button id="m-train" class="pf-foot__btn" type="button" title="Treino livre: lances em sequência, com ajustes em Configurar"><svg class="pf-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14"/><path d="M12 5v14M2 9h3v6H2M22 9h-3v6h3"/><circle cx="12" cy="12" r="2.5"/></svg>Treino</button>
+          <button id="m-tutorial" class="pf-foot__btn" type="button" title="Tutorial passo a passo: correr, passar, chutar e dar efeito"><svg class="pf-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11.5V16c3 3 9 3 12 0v-4.5M22 9v6"/></svg>Tutorial</button>
+        </div>
         <span class="pf-ver">PC (mouse) e celular (toque) · temporada 2026</span>
       </nav>
     </footer>
   </main>
 </div>
 
-<!-- MODAL do Treino / Tutorial: o conteúdo é montado por js/main.js (escolha do treino, sugestão e conclusão) -->
+<!-- MODAL do Treino / Tutorial: o conteúdo é montado por js/main.js (sugestão do tutorial e conclusão) -->
 <div id="tut-modal" class="pf-modal" hidden>
   <div class="pf-modal__scrim" data-tut="fechar"></div>
   <div class="pf-modal__box pf-tut" role="dialog" aria-modal="true" aria-labelledby="tut-tt">

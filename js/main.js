@@ -77,10 +77,11 @@ const telaAberta = () => Carr.aberta() || EscolhaCarreira.aberta() || Central.ab
 function openMenu() {
   game.menuOpen = true; game.input.cancel();
   const tela = telaAberta();
-  // "Continuar" só aparece com um treino/partida pausado pelo botão Menu (nunca por cima da Central ou da escolha do clube)
-  const canResume = !tela && game.started && !(game.mode === 'match' && game.match.over);
+  // "Continuar partida" só aparece com uma partida pausada pelo botão Menu (nunca por cima da Central ou da escolha do clube).
+  // No treino não há o que retomar: o menu fica sem o botão e sem rolagem.
+  const canResume = !tela && game.started && game.mode !== 'train' && !game.match.over;
   document.getElementById('m-cont').style.display = canResume ? '' : 'none';
-  document.getElementById('m-cont-t').textContent = game.mode === 'train' ? 'Continuar treino' : 'Continuar partida';
+  document.getElementById('m-cont-t').textContent = 'Continuar partida';
   ligaMenu(true);                              // o card do Brasileirão abre sempre com Continuar / Novo campeonato visíveis
   carreiraMenu(true);                          // idem para o card da Carreira
   menuEl.classList.add('show');
@@ -130,7 +131,7 @@ function entrarTreino(etapa) {
   game.tutorialIdx = etapa; game.startTraining(); closeMenu();
 }
 
-// ----- Treino / Tutorial: escolha no menu, sugestão ao começar campeonato ou carreira e tela de conclusão -----
+// ----- Treino / Tutorial: botões do menu, sugestão ao começar campeonato ou carreira e tela de conclusão -----
 const tutEl = document.getElementById('tut-modal');
 let seguirDepois = null;                       // modo que a pessoa ia começar quando aceitou o tutorial
 game.tutorialTotal = Tutorial.total;
@@ -149,12 +150,6 @@ function fecharTut() { if (tutEl.hidden) return; tutEl.hidden = true; if (tutEl.
 tutEl.addEventListener('click', e => { if (e.target.closest('[data-tut="fechar"]')) fecharTut(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') fecharTut(); });
 
-function escolherTreino() {
-  modalTut('Treino', '<p><b>Tutorial:</b> aprenda a correr, passar, chutar e dar efeito, um passo de cada vez.</p><p><b>Treino livre:</b> lances em sequência, com ajustes em Configurar.</p>', [
-    ['Tutorial', 'pf-btn', () => { seguirDepois = null; entrarTreino(0); }],
-    ['Treino livre', 'pf-btn-alt', () => { seguirDepois = null; entrarTreino(null); }],
-  ]);
-}
 /** Oferece o tutorial antes de começar um campeonato ou uma carreira. */
 function sugerirTutorial(nome, seguir) {
   modalTut('Quer aprender a jogar?', `<p>O tutorial ensina os controles em poucos minutos. Ao terminar, você segue para ${nome}.</p>`, [
@@ -197,7 +192,8 @@ game.aoFimTutorial = pulou => {
   game.tutorialIdx = Tutorial.total - 1;
   concluirTutorial(); return false;
 };
-document.getElementById('m-train').addEventListener('click', escolherTreino);
+document.getElementById('m-train').addEventListener('click', () => { seguirDepois = null; entrarTreino(null); });   // treino livre
+document.getElementById('m-tutorial').addEventListener('click', () => { seguirDepois = null; entrarTreino(0); });
 ligarInstalacao(document.getElementById('m-app'), modalTut);
 // Modo online: lobby + snake draft (a sala continua conectada se você voltar ao menu)
 $m('m-online').addEventListener('click', () => { fecharCarreira(); menuEl.classList.remove('show'); Online.abrir(); });
