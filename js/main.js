@@ -172,7 +172,7 @@ function concluirTutorial() {
   const secao = (titulo, itens) => `<h4>${titulo}</h4><ul>${itens.map(i => `<li>${i}</li>`).join('')}</ul>`;
   modalTut('Tutorial concluído!', '<p>Você já sabe o essencial. Veja o que mais aparece no jogo:</p>' +
     secao('Na partida', [
-      'A partida rola em texto. Em <b>É a sua chance!</b> você tem 3 segundos para se preparar, ou toque em <b>Entrar no lance</b>.',
+      'A partida é narrada em texto. Quando é a sua vez, aparece um bloco amarelo com a contagem <b>Prepare-se</b>: o lance começa sozinho em 3 segundos.',
       'O campo abre parado e espera até 10 segundos pelo seu primeiro toque.',
     ]) +
     secao('Nos lances', [
