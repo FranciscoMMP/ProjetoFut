@@ -48,7 +48,7 @@ const Online = {
   async abrir() {
     for (const id of ['pick', 'liga', 'kits', 'tatica']) $id(id).classList.remove('show');
     this.vista = Sala.conectado() ? 'sala' : 'carregando'; this.mostrar();
-    if (!Dados.json && !(await Dados.carregar())) { this.vista = 'semdados'; return this.render(); }
+    if ((!Dados.json || Dados.divisao !== 'A') && !(await Dados.carregar('A'))) { this.vista = 'semdados'; return this.render(); }
     Sala.preparar(Dados.json);
     if (!Sala.conectado()) this.vista = 'entrada';
     const conv = this.convite(); if (conv && !this.codigoDigitado) this.codigoDigitado = conv;
@@ -146,7 +146,7 @@ const Online = {
     this.ultimaTela = chaveTela;
     let h;
     if (this.vista === 'carregando') h = this.telaMsg('Carregando elencos do Brasileirão...');
-    else if (this.vista === 'semdados') h = this.telaMsg(`Não consegui abrir <b>${esc(Dados.URL)}</b>. Abra o Campeonato Brasileiro uma vez para escolher o arquivo (ele fica guardado no navegador) ou rode o jogo por um servidor local.`);
+    else if (this.vista === 'semdados') h = this.telaMsg(`Não consegui abrir <b>${esc(Dados.URL)}</b>. Abra a Temporada Única uma vez para escolher o arquivo (ele fica guardado no navegador) ou rode o jogo por um servidor local.`);
     else if (this.vista === 'conectando') h = this.telaMsg(modoRede() === 'supabase' ? 'Conectando ao servidor da sala...' : 'Abrindo a sala na simulação local...');
     else if (this.vista === 'entrada' || !Sala.conectado()) { this.vista = 'entrada'; h = this.emConvite() ? this.telaConvite() : this.telaEntrada(); }
     else {

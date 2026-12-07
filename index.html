@@ -31,7 +31,7 @@ html,body{background:#0B1912}
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="./css/estilo.css?v=4">
-<link rel="stylesheet" href="./css/telas.css?v=10">
+<link rel="stylesheet" href="./css/telas.css?v=13">
 <link rel="stylesheet" href="./css/liga.css?v=6">
 <link rel="stylesheet" href="./css/partida.css?v=13">
 <link rel="stylesheet" href="./css/online.css?v=3">
@@ -67,7 +67,7 @@ html,body{background:#0B1912}
 </div>
 
 <!-- CONFIGURAÇÕES DE GAMEPLAY (Treino): painel lateral no PC, folha inferior no celular. Abrir pausa o treino.
-     Os valores ficam salvos (localStorage) e também valem no Amistoso. Lógica em js/treino.js. -->
+     Os valores ficam salvos (localStorage) e valem no Treino. Lógica em js/treino.js. -->
 <aside id="cfg" class="drawer" aria-hidden="true">
   <div class="dr-scrim" data-a="fechar"></div>
   <div class="dr-panel" role="dialog" aria-modal="true" aria-labelledby="cfg-tt">
@@ -148,9 +148,9 @@ html,body{background:#0B1912}
         <h4>Ajudas visuais</h4>
         <p class="secd">Linha de impedimento, alvo do passe e zona de cancelar o chute. As setas de jogadores fora da tela ficam sempre ligadas.</p>
         <label class="tgl"><input id="s-aids-t" type="checkbox" checked><span></span>Mostrar ajudas no treino</label>
-        <label class="tgl"><input id="s-aids" type="checkbox"><span></span>Mostrar ajudas no Amistoso</label>
+        <label class="tgl" hidden><input id="s-aids" type="checkbox"><span></span>Mostrar ajudas no Amistoso</label>
       </section>
-      <section class="sec sec-amistoso">
+      <section class="sec sec-amistoso" hidden>
         <h4>Amistoso: entre os lances</h4>
         <p class="secd">Só afetam o relógio de 90 minutos do Amistoso: quantos lances o seu time ganha e se o rival faz gol enquanto você não joga.</p>
         <div class="grid">
@@ -215,15 +215,16 @@ html,body{background:#0B1912}
 <!-- ESCOLHA DO CLUBE (primeira vez) -->
 <div id="pick" class="scr">
   <main class="pf-hub pf-pick">
-    <div class="pf-hubtop"><button class="pf-foot__btn pf-back" type="button" data-a="menu">‹ Menu</button><span class="pf-hubtop__t">Novo campeonato</span></div>
+    <div class="pf-hubtop"><button class="pf-foot__btn pf-back" type="button" data-a="menu">‹ Menu</button><span class="pf-hubtop__t">Temporada única</span></div>
     <div class="pf-pickwrap">
       <section class="pf-panel" aria-labelledby="pk-h">
-        <header class="pf-panel__head pf-panel__head--green"><h2 id="pk-h"><svg class="pf-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v5a5 5 0 0 1-10 0z"/><path d="M7 5H3v2a4 4 0 0 0 4 4M17 5h4v2a4 4 0 0 1-4 4"/><path d="M12 13v4M8 21h8M9 17h6v4H9z"/></svg>Escolha seu clube</h2><span class="pf-panel__tag">Brasileirão Série A</span></header>
+        <header class="pf-panel__head pf-panel__head--green"><h2 id="pk-h"><svg class="pf-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v5a5 5 0 0 1-10 0z"/><path d="M7 5H3v2a4 4 0 0 0 4 4M17 5h4v2a4 4 0 0 1-4 4"/><path d="M12 13v4M8 21h8M9 17h6v4H9z"/></svg>Escolha seu clube</h2><span class="pf-panel__tag">20 clubes</span></header>
         <p class="pf-pickintro">38 rodadas, turno e returno, todos contra todos. Você monta a escalação, a formação e a postura do seu time em Escalação &amp; Tática.</p>
-        <div id="pk-body"><p class="lg-msg">Carregando elencos do Brasileirão...</p></div>
+        <div class="cr-pickbar" id="pk-series" role="group" aria-label="Série"></div>
+        <div id="pk-body"><p class="lg-msg">Carregando elencos...</p></div>
       </section>
     </div>
-    <div class="pk-foot"><span id="pk-sel"></span><button id="pk-go" class="pf-btn pf-btn--play" type="button" disabled><span class="pf-btn__lbl">Iniciar campeonato</span></button></div>
+    <div class="pk-foot"><span id="pk-sel"></span><button id="pk-go" class="pf-btn pf-btn--play" type="button" disabled><span class="pf-btn__lbl">Iniciar temporada</span></button></div>
   </main>
 </div>
 
@@ -239,8 +240,8 @@ html,body{background:#0B1912}
 <!-- MODO ONLINE: entrada, lobby da sala, snake draft e preparação tática (js/online-lobby.js) -->
 <div id="online" class="scr" aria-live="polite"></div>
 
-<!-- MENU PRINCIPAL (Hub): hero + Brasileirão 2026 em destaque, Online e Amistoso lado a lado e faixa de Treino & Tutorial.
-     Os ids (m-cont, m-liga*, m-online, m-match, m-train) são usados por js/main.js: não renomear. -->
+<!-- MENU PRINCIPAL (Hub): hero + Carreira (modo principal), Temporada única, Online e faixa de Treino & Tutorial.
+     Os ids (m-cont, m-liga*, m-online, m-train) são usados por js/main.js: não renomear. -->
 <div id="menu">
   <main class="pf-title">
     <div class="pf-title__top pf-cr-top"><div class="pf-wrap"><button id="m-app" class="pf-ohb pf-ohb--app" type="button" aria-haspopup="dialog" aria-label="Instalar na tela inicial"><svg class="pf-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M12 6v8M9 11l3 3 3-3M10 18h4"/></svg>Instalar app</button><button type="button" class="pf-ohb som-btn" aria-pressed="true">SOM: ON</button></div></div>
@@ -259,24 +260,6 @@ html,body{background:#0B1912}
         <span><b id="m-cont-t">Continuar</b><small>Volta de onde você parou.</small></span>
       </button>
 
-      <!-- BRASILEIRÃO 2026 (ouro + verde-gramado) -->
-      <section class="mode pf-mode pf-mode--league" aria-labelledby="m-liga-tt">
-        <div id="m-liga" class="pf-mode__head" style="cursor:default">
-          <svg class="pf-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v5a5 5 0 0 1-10 0z"/><path d="M7 5H3v2a4 4 0 0 0 4 4M17 5h4v2a4 4 0 0 1-4 4"/><path d="M12 13v4M8 21h8M9 17h6v4H9z"/></svg>
-          <span class="pf-mode__title" id="m-liga-tt">Brasileirão <small>2026</small></span>
-        </div>
-        <div id="m-liga-save" class="pf-save" hidden></div>
-        <p id="m-liga-vazio" class="pf-mode__copy">Série A · 38 rodadas contra os 20 clubes. Escolha seu time e comece da 1ª rodada.</p>
-        <div id="m-liga-op" class="pf-mode__actions">
-          <button id="m-liga-cont" class="pf-btn" type="button"><span>Continuar</span><small id="m-liga-info"></small></button>
-          <button id="m-liga-novo" class="pf-btn-alt" type="button"><svg class="pf-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Novo campeonato</button>
-          <div id="m-liga-aviso" class="pf-aviso maviso" role="alert" hidden>
-            <p><b>Atenção:</b> começar um novo campeonato apaga o campeonato salvo (<span id="m-liga-perde"></span>). Não dá para desfazer.</p>
-            <div class="pf-aviso__bt"><button id="m-liga-sim" class="pf-btn pf-btn--red" type="button">Apagar e começar novo</button><button id="m-liga-nao" class="pf-btn-alt" type="button">Cancelar</button></div>
-          </div>
-        </div>
-      </section>
-
       <!-- CARREIRA (verde-gramado): manager das Séries A, B e C, copas e Conmebol -->
       <section class="mode pf-mode pf-mode--league pf-mode--career" aria-labelledby="m-carr-tt">
         <div id="m-carr" class="pf-mode__head" style="cursor:default">
@@ -284,9 +267,9 @@ html,body{background:#0B1912}
           <span class="pf-mode__title" id="m-carr-tt">Carreira <small>Manager</small></span>
         </div>
         <div id="m-carr-save" class="pf-save" hidden></div>
-        <p id="m-carr-vazio" class="pf-mode__copy">Comande um clube das Séries A, B ou C: liga, Copa do Brasil, Libertadores, transferências e base, temporada após temporada.</p>
+        <p id="m-carr-vazio" class="pf-mode__copy">Várias temporadas: mercado, base e copas.</p>
         <div id="m-carr-op" class="pf-mode__actions">
-          <button id="m-carr-cont" class="pf-btn" type="button" hidden><span>Continuar carreira</span><small id="m-carr-info"></small></button>
+          <button id="m-carr-cont" class="pf-btn" type="button" hidden><span>Continuar</span><small id="m-carr-info"></small></button>
           <button id="m-carr-novo" class="pf-btn-alt" type="button"><svg class="pf-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Nova carreira</button>
           <div id="m-carr-aviso" class="pf-aviso maviso" role="alert" hidden>
             <p><b>Atenção:</b> começar uma nova carreira apaga a carreira salva (<span id="m-carr-perde"></span>). Não dá para desfazer.</p>
@@ -295,19 +278,31 @@ html,body{background:#0B1912}
         </div>
       </section>
 
+      <!-- TEMPORADA ÚNICA (azul): um ano de Brasileirão, Série A, B ou C -->
+      <section class="mode pf-mode pf-mode--league pf-mode--season" aria-labelledby="m-liga-tt">
+        <div id="m-liga" class="pf-mode__head" style="cursor:default">
+          <svg class="pf-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v5a5 5 0 0 1-10 0z"/><path d="M7 5H3v2a4 4 0 0 0 4 4M17 5h4v2a4 4 0 0 1-4 4"/><path d="M12 13v4M8 21h8M9 17h6v4H9z"/></svg>
+          <span class="pf-mode__title" id="m-liga-tt">Temporada <small>única</small></span>
+        </div>
+        <div id="m-liga-save" class="pf-save" hidden></div>
+        <p id="m-liga-vazio" class="pf-mode__copy">Um ano de Brasileirão: Série A, B ou C.</p>
+        <div id="m-liga-op" class="pf-mode__actions">
+          <button id="m-liga-cont" class="pf-btn" type="button"><span>Continuar</span><small id="m-liga-info"></small></button>
+          <button id="m-liga-novo" class="pf-btn-alt" type="button"><svg class="pf-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Nova temporada</button>
+          <div id="m-liga-aviso" class="pf-aviso maviso" role="alert" hidden>
+            <p><b>Atenção:</b> começar uma nova temporada apaga a temporada salva (<span id="m-liga-perde"></span>). Não dá para desfazer.</p>
+            <div class="pf-aviso__bt"><button id="m-liga-sim" class="pf-btn pf-btn--red" type="button">Apagar e começar nova</button><button id="m-liga-nao" class="pf-btn-alt" type="button">Cancelar</button></div>
+          </div>
+        </div>
+      </section>
+
       <!-- ONLINE (branco-gelo) -->
       <section class="mode pf-mode pf-mode--online" aria-labelledby="m-online-tt">
         <div class="pf-mode__head"><svg class="pf-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="6" r="2.6"/><circle cx="18" cy="18" r="2.6"/><path d="M8.3 10.8l7.4-3.6M8.3 13.2l7.4 3.6"/></svg><h2 class="pf-mode__title" id="m-online-tt">Online</h2></div>
-        <p class="pf-mode__copy">Crie sala, monte seu elenco no draft e enfrente amigos ou bots</p>
+        <p class="pf-mode__copy">Draft com amigos ou bots</p>
         <button id="m-online" class="pf-btn pf-btn--ice" type="button">Jogar online</button>
       </section>
 
-      <!-- AMISTOSO (âmbar) -->
-      <section class="mode pf-mode pf-mode--friendly" aria-labelledby="m-match-tt">
-        <div class="pf-mode__head"><svg class="pf-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="14" r="5"/><path d="M11 9h11v5h-8M4 6 2 4M8 6V3"/></svg><h2 class="pf-mode__title" id="m-match-tt">Amistoso</h2></div>
-        <p class="pf-mode__copy">Partida rápida de 90 min com lances jogáveis</p>
-        <button id="m-match" class="pf-btn pf-btn--amber" type="button">Jogo rápido</button>
-      </section>
     </div>
 
     <footer class="pf-title__foot">
