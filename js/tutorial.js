@@ -135,7 +135,7 @@ function regrasDaEtapa(etapa) {
       if (g.tutE.dominou || etapa.receptor == null || a.num !== etapa.receptor) return;
       if (!etapa.decidir) return sucesso(g, 'BELO PASSE!');
       g.tutE.dominou = true;                                       // o motor segura o tempo de decisão enquanto isto estiver ligado
-      g.$('tip').textContent = `Domínio — ${etapa.decidir(toque() ? 'Toque' : 'Clique')}`;
+      g.$('tip').textContent = etapa.decidir(toque() ? 'Toque' : 'Clique');
     },
 
     /** O jogador puxou o estilingue e voltou para cancelar. */
