@@ -7,6 +7,7 @@ import { CFG, M, Tactics, Scenarios, TRAIN_ATTR } from './motor-campo.js';
      semMira     : não deixa puxar o estilingue (etapas só de corrida)
      bolaCalma   : bola parada no centro da tela de contato (mais fácil de acertar)
      impedimento : desenha a linha de impedimento
+     esperaToque : lance congelado até o primeiro toque do jogador
    Ganchos chamados pelo motor: passo(), recebeu(), cancelou() e desenhar().
    Para criar uma etapa nova basta acrescentar um item em ETAPAS.
    ============================================================================= */
@@ -67,10 +68,11 @@ const ETAPAS = [
     cena: () => cena([at(10, cx(), 18 * M, 'ST')], barreira(cx(), 13 * M, 1)),
     gol: g => Math.abs(g.contato.mx) >= 0.3 || 'Toque mais para o lado da bola grande' },
 
-  { titulo: 'Bola por cima', sub: 'Encubra a barreira',
-    dica: () => 'Toque na parte de BAIXO da bola grande para ela subir (em cima, ela sai rasteira e mais forte). Faça o gol por cima da barreira.',
+  { titulo: 'Bola por cima', sub: 'Falta: encubra a barreira',
+    dica: () => 'Falta! A barreira fica a mais de 9,15 m. Puxe com força e toque na parte de BAIXO da bola grande para ela subir (em cima, ela sai rasteira). Faça o gol por cima da barreira.',
     regras: { semGoleiro: true, defParada: true, bolaCalma: true },
-    cena: () => cena([at(10, cx(), 19 * M, 'ST')], barreira(cx(), 13 * M, 4)),
+    // bola parada a 22 m do gol; barreira a 9,4 m da bola (a regra pede no mínimo 9,15 m)
+    cena: () => ({ ...cena([at(10, cx(), 22 * M, 'ST')], barreira(cx(), 12.6 * M, 4).map(d => ({ ...d, wall: true }))), setPiece: true }),
     gol: g => g.contato.my >= 0.25 || 'Toque mais embaixo na bola grande' },
 
   { titulo: 'Pênalti', sub: 'Agora tem goleiro',
@@ -80,8 +82,8 @@ const ETAPAS = [
     gol: () => true },
 
   { titulo: 'Valendo', sub: '3 atacantes x 1 zagueiro e goleiro',
-    dica: v => `Junte tudo: ${v.toLowerCase()} para correr, arraste da bola para passar ou chutar. Os companheiros procuram espaço sozinhos. Faça o gol!`,
-    regras: { impedimento: true },
+    dica: v => `O lance só começa no seu primeiro toque, então olhe com calma. Junte tudo: ${v.toLowerCase()} para correr, arraste da bola para passar ou chutar. Os companheiros procuram espaço sozinhos. Faça o gol!`,
+    regras: { impedimento: true, esperaToque: true },
     cena: () => Tactics.assemble({ bx: cx(), by: 28 * M, na: 3, nd: 1, line: 16 * M, comp: 0.5, lat: 0.6,
       carrier: ['CM', 'AM', 'DM'], aBonus: { ST: 6, W: 5, AM: 3, WM: 3, CM: 2 }, dBonus: { CB: 8 } }),
     gol: () => true },

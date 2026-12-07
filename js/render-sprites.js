@@ -837,6 +837,7 @@ class Renderer {
     const assiste = !!(game.online && game.online.assistindo);                          // lance de outro técnico (online): sem instruções nem fôlego
     const wait = game.mode === 'match' && !game.firstTouched && !game.locked && !assiste;
     const hint = wait ? 'LANCE PARADO: toque no gramado ou arraste da bola para começar' : game.arremesso ? 'LATERAL: arraste da bola para trás e solte. Curto = bola baixa no pé; longo = bola alta para cabecear' : game.setPiece ? 'BOLA PARADA: arraste da bola para trás para chutar ou passar' : 'Toque no gramado: correr  •  Arraste da bola para trás: chute ou passe (mire num companheiro)';
+    if (game.tutorial && game.tutorial.esperaToque && !game.firstTouched && !game.locked) this.placaTela(ctx, 'TOQUE NA TELA PARA COMEÇAR', this.w / 2, this.h * 0.2, 22, PAL.gold, PAL.out, PAL.out);
     if (!(game.strike || assiste || game.tutorial) && hint) this.placaTela(ctx, hint, this.w / 2, this.h - 22, 14, 'rgba(10,15,12,.78)', PAL.chalk, 'rgba(248,250,252,.28)', FNB);
 
     if (!game.strike && !game.trans) this.drawOffscreenArrows(ctx, game);

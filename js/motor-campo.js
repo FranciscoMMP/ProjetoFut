@@ -2532,7 +2532,7 @@ class Game {
       if (this.banner) { this.banner.t -= dt; if (this.banner.t <= 0) this.banner = null; }
 
       this.tickFirstTouch(dt);
-      const waiting = this.mode === 'match' && !this.firstTouched && !this.locked;   // lance parado até o 1º toque (com tolerância de FIRST_TOUCH_TIME s)
+      const waiting = (this.mode === 'match' || !!(this.tutorial && this.tutorial.esperaToque)) && !this.firstTouched && !this.locked;   // lance parado até o 1º toque (na partida, com tolerância de FIRST_TOUCH_TIME s; no tutorial, sem limite)
       if (!waiting) this.acc += dt * this.timeScale * CFG.RITMO; else this.acc = 0;   // ritmo fixo (CFG.RITMO)
       let n = 0;
       while (this.acc >= CFG.FIXED_DT && n < 30) { this.step(CFG.FIXED_DT); this.acc -= CFG.FIXED_DT; n++; }
