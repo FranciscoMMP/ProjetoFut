@@ -1,5 +1,6 @@
 import { instalarTransmissao } from './transmissao.js';
 import { ligarInstalacao } from './instalar.js';
+import { ligarVertical } from './vertical.js';
 import { Game } from './motor-campo.js';
 import { Central, Escolha, Uniformes, Liga, Clubes, continuarCampeonato, novoCampeonato } from './campeonato.js';
 import { miniCamisa } from './camisa.js';
@@ -226,6 +227,7 @@ Som.init();
 document.addEventListener('click', e => { if (e.target.closest('.som-btn')) Som.alternar(); });
 Som.vigiar(() => game.started && game.mode === 'match' && !!game.match && !game.match.over && !game.menuOpen && !document.hidden);   // torcida só com a partida rolando
 
+ligarVertical(game);                         // celular deitado: aviso e jogo pausado
 openMenu();                                  // o jogo abre no menu inicial: Campeonato Brasileiro, Online, Amistoso e Treino
 if (Online.temConvite()) { menuEl.classList.remove('show'); Online.abrir(); }   // link de convite (?sala=CODIGO) abre direto o lobby online
 
