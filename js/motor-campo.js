@@ -66,6 +66,9 @@ const CFG = {
   CAM_LOOKAHEAD: 0.16,
   CAM_FOLLOW: 3.5, CAM_FOLLOW_BALL: 6,
   CAM_PAD: 36,
+  // VISÃO ABERTA (lance parado e mira): PAD = folga lateral, TOPO = placar, BASE = fôlego/dica (px de tela);
+  // PISO = menor zoom em relação ao "Normal"; BONECO = quanto o boneco cresce com a câmera toda aberta
+  ABERTA: { PAD: 30, TOPO: 120, BASE: 135, PISO: 0.65, BONECO: 0.15 },
 
   FIXED_DT: 1 / 120,
   // RITMO: fator de tempo da simulação, FIXO para todos os modos (bola, jogadores, IA e goleiro andam juntos, sem mudar o
@@ -1528,7 +1531,8 @@ class Game {
   startAim(sx, sy) {
     const ant = this.ultimaMira;                                // mira anterior nesta posse (null = acabou de dominar / lance novo)
     const frz = !ant || this.semMirar >= CFG.AIM_FREEZE_RECARGA ? CFG.AIM_FREEZE : ant.frz;   // frz: segundos de tempo parado que restam
-    this.aim = { sx, sy, dx: 0, dy: 0, t: 0, frz, lim: this.tutorial ? 20 : this.setPiece ? CFG.AIM_TIME_PARADA : CFG.AIM_TIME };   // lim: bola parada (e o tutorial) dá mais tempo
+    const esc = this.renderer.sBase * this.renderer.fatorBase(this);   // escala da mira: fixa, mesmo com a câmera abrindo
+    this.aim = { sx, sy, esc, dx: 0, dy: 0, t: 0, frz, lim: this.tutorial ? 20 : this.setPiece ? CFG.AIM_TIME_PARADA : CFG.AIM_TIME };   // lim: bola parada (e o tutorial) dá mais tempo
     this.ultimaMira = this.aim; this.semMirar = 0;
   }
   aimEscape() {
@@ -1542,7 +1546,7 @@ class Game {
   }
   updateAim(sx, sy) {
     const a = this.aim; if (!a) return;
-    a.dx = (sx - a.sx) / this.renderer.s; a.dy = (sy - a.sy) / this.renderer.s;
+    a.dx = (sx - a.sx) / a.esc; a.dy = (sy - a.sy) / a.esc;
     if (Math.hypot(a.dx, a.dy) >= CFG.MIN_PULL) a.puxou = true;       // tutorial: distingue cancelar de um simples toque
   }
   computeShot() {
@@ -2595,7 +2599,7 @@ class Input {
     const grab = Math.max(CFG.GRAB, 44 / g.renderer.s);
     const sc = this.screen(e); this.last = sc;
     if (g.canGrab(p, grab)) { this.mode = 'aim'; g.startAim(sc.x, sc.y); }
-    else { this.mode = 'run'; g.setRunTarget(p); }
+    else { this.mode = 'run'; this.t0 = performance.now(); this.p0 = sc; this.arrastou = false; g.setRunTarget(p); }
   }
   move(e) {
     if (e.pointerId !== this.id) return;
@@ -2603,10 +2607,15 @@ class Input {
     if (this.mode === 'strike') return;
     const sc = this.screen(e); this.last = sc;
     if (this.mode === 'aim') this.game.updateAim(sc.x, sc.y);
-    else if (this.mode === 'run') this.game.setRunTarget(this.world(e));
+    else if (this.mode === 'run') {
+      if (!this.arrastou && Math.hypot(sc.x - this.p0.x, sc.y - this.p0.y) < 10) return;   // tremida do dedo não é arrasto
+      this.arrastou = true; this.game.setRunTarget(this.world(e));
+    }
   }
   tick() {
-    if (this.mode === 'run' && this.last) this.game.setRunTarget(this.game.renderer.toWorld(this.last.x, this.last.y));
+    if (this.mode !== 'run' || !this.last) return;
+    if (!this.arrastou && performance.now() - this.t0 < 300) return;
+    this.game.setRunTarget(this.game.renderer.toWorld(this.last.x, this.last.y));
   }
   up(e) {
     if (e.pointerId !== this.id) return;

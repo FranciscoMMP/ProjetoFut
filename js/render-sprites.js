@@ -408,15 +408,15 @@ const Visual = {
 };
 
 /** Desenha um jogador (sombra suave + sprite pixel art). Precisa de jogador.visual e jogador.estadoAnim. */
-function desenharJogador(ctx, jogador) {
+function desenharJogador(ctx, jogador, escala = 1) {
   const A = jogador.estadoAnim; if (!A) return;
   const m = ctx.getTransform(), sc = m.a, fx = jogador.x, fy = jogador.y + Sprites.PES_DY;
-  const mer = A.kind === 'mergulho', rx = mer ? 15 : 8, ry = mer ? 4.4 : 3.6;
+  const mer = A.kind === 'mergulho', rx = (mer ? 15 : 8) * escala, ry = (mer ? 4.4 : 3.6) * escala;
   ctx.fillStyle = 'rgba(0,0,0,.16)'; ctx.beginPath(); ctx.ellipse(fx, fy, rx + 2, ry + 1.3, 0, 0, 6.2832); ctx.fill();
   ctx.fillStyle = 'rgba(0,0,0,.20)'; ctx.beginPath(); ctx.ellipse(fx, fy, rx, ry, 0, 0, 6.2832); ctx.fill();
 
   const spr = Sprites.obter(jogador);
-  const v = Sprites.PX * sc, art = v >= 3 ? Math.round(v) : v;      // telas grandes: pixel inteiro; telas pequenas: escala exata
+  const v = Sprites.PX * sc * escala, art = v >= 3 && escala === 1 ? Math.round(v) : v;     // telas grandes: pixel inteiro; telas pequenas: escala exata
   const w = Math.round(Sprites.W * art), h = Math.round(Sprites.H * art);
   const pulo = A.salto ? Math.sin(Math.PI * A.salto.t / A.salto.dur) * 9 : 0;                 // cabeçada: o boneco sobe, a sombra fica no chão
   const dx = Math.round(m.a * fx + m.e - Sprites.AX * art), dy = Math.round(m.d * (fy - pulo) + m.f - Sprites.AY * art);
@@ -553,7 +553,7 @@ class Renderer {
     this.canvas.width = Math.floor(this.w * this.dpr);
     this.canvas.height = Math.floor(this.h * this.dpr);
     this.sBase = Math.min(this.w / CFG.CAM_VIS_W, this.h / CFG.CAM_VIS_H) * this.zoom;   // só muda a vista: a física não depende da escala
-    this.s = this.sBase;   // o zoom do escanteio (setZoom) é reaplicado suavemente a cada quadro
+    this.s = this.sBase;   // o zoom do lance (fatorZoom) é reaplicado suavemente a cada quadro
   }
   toWorld(cx, cy) {
     return { x: (cx - this.w / 2) / this.s + this.cam.x, y: (cy - this.h / 2) / this.s + this.cam.y };
@@ -613,12 +613,68 @@ class Renderer {
     return { loX: loX <= hiX ? loX : (loX + hiX) / 2, hiX: loX <= hiX ? hiX : (loX + hiX) / 2,
              loY: loY <= hiY ? loY : (loY + hiY) / 2, hiY: loY <= hiY ? hiY : (loY + hiY) / 2 };
   }
-  /** Escanteio em tela estreita (celular): afasta a câmera para caber a área e ainda sobrar espaço para o estilingue. */
-  setZoom(game) { return game && game.corner && this.w < 700 ? 0.6 : 1; }
-  snapCamera(game) { this.s = this.sBase * this.setZoom(game); const t = this.camTarget(game); this.cam.x = t.x; this.cam.y = t.y; }
+  /* ----- Visão aberta (lance parado e mira) ----- */
+  /** Visão aberta (só no celular): antes do 1º toque (para ler o lance) e enquanto o estilingue está puxado. */
+  aberta(game) {
+    if (this.w >= 700) return false;                          // só em tela estreita (celular em pé); no PC nada muda
+    if (!game || !game.player || !game.attackers.length || game.locked || game.penalty || game.corner) return false;   // escanteio já tem enquadramento próprio
+    if (game.online && game.online.assistindo) return false;
+    return game.ball.state === 'carried' && !game.strike && (!game.firstTouched || !!game.aim);
+  }
+  /** Zoom "normal" do lance. Escanteio em tela estreita (celular): afasta para caber a área e sobrar espaço para o estilingue. */
+  fatorBase(game) { return game && game.corner && this.w < 700 ? 0.6 : 1; }
+  /** O que precisa caber na visão aberta: bola, companheiros e as duas traves. */
+  caixaLance(game) {
+    const gl = (CFG.FIELD.w - CFG.GOAL.w) / 2;
+    let x0 = gl, x1 = gl + CFG.GOAL.w, y0 = -CFG.GOAL.depth, y1 = game.ball.y;
+    for (const a of [game.ball, ...game.attackers]) {
+      x0 = Math.min(x0, a.x); x1 = Math.max(x1, a.x); y0 = Math.min(y0, a.y); y1 = Math.max(y1, a.y);
+    }
+    return { x0, x1, y0, y1 };
+  }
+  /** Distância mínima (px de tela) entre a bola e a borda: no lance parado sobra espaço para começar o puxão. */
+  margemBola(game) { return game.aim ? 40 : Math.min(110, this.w * 0.3); }
+  /** Fator de zoom desejado (multiplica sBase). Só AFASTA o quanto for preciso, com um piso para o boneco não sumir. */
+  fatorZoom(game) {
+    const base = this.fatorBase(game);
+    if (game && game.strike) return this.sBase ? this.s / this.sBase : base;      // tela de contato: a vista não se mexe
+    if (!this.aberta(game)) return base;
+    const c = this.caixaLance(game), b = game.ball, pad = CFG.ABERTA.PAD, m = this.margemBola(game);
+    const cabe = (tela, mundo) => mundo > 1 ? Math.max(0, tela) / mundo : Infinity;
+    const s = Math.min(
+      cabe(this.w - 2 * pad, c.x1 - c.x0),                       // largura total
+      cabe(this.w - m - pad, c.x1 - b.x),                        // à direita da bola (que não pode colar na borda)
+      cabe(this.w - m - pad, b.x - c.x0),                        // à esquerda
+      cabe(this.h - CFG.ABERTA.TOPO - CFG.ABERTA.BASE, c.y1 - c.y0));
+    const piso = Math.min(this.w / CFG.CAM_VIS_W, this.h / CFG.CAM_VIS_H) * CFG.ABERTA.PISO;   // piso igual em qualquer opção do botão Zoom
+    return Math.min(base, Math.max(s, piso) / this.sBase);
+  }
+  /** Bonecos um pouco maiores quando a câmera está afastada (só desenho: hitbox e física não mudam). */
+  escalaBoneco(game) {
+    const normal = Math.min(this.w / CFG.CAM_VIS_W, this.h / CFG.CAM_VIS_H);
+    const abertura = Util.clamp((1 - this.s / normal) / (1 - CFG.ABERTA.PISO), 0, 1);
+    return 1 + CFG.ABERTA.BONECO * abertura;
+  }
+  /** Centro da câmera na visão aberta: enquadra a caixa do lance, com o gol abaixo do placar. */
+  camAberta(game) {
+    const c = this.caixaLance(game), b = game.ball, s = this.s;
+    const hw = this.w / s / 2, hh = this.h / s / 2, m = this.margemBola(game) / s;
+    let tx = (c.x0 + c.x1) / 2;
+    tx = hw > m ? Util.clamp(tx, b.x - hw + m, b.x + hw - m) : b.x;
+    const topo = (this.w < 560 ? 84 : 104) / s;
+    let ty = hh - (CFG.GOAL.depth + 24 + topo);                                          // gol no alto da tela
+    ty = Math.max(ty, Math.min(c.y1 + CFG.ABERTA.BASE / s - hh, b.y + hh - m));          // desce se alguém ficou para baixo
+    ty = hh > m ? Util.clamp(ty, b.y - hh + m, b.y + hh - m) : b.y;
+    return { x: tx, y: ty };
+  }
+  snapCamera(game) {
+    this.s = this.sBase * this.fatorZoom(game);
+    const t = this.aberta(game) ? this.camAberta(game) : this.camTarget(game); this.cam.x = t.x; this.cam.y = t.y;
+  }
   updateCamera(game, dt) {
-    this.s += (this.sBase * this.setZoom(game) - this.s) * (1 - Math.exp(-5 * dt));   // zoom suave (escanteio no celular)
-    const t = this.camTarget(game);
+    const alvo = this.sBase * this.fatorZoom(game);
+    this.s += (alvo - this.s) * (1 - Math.exp(-(alvo < this.s ? 7 : 3.5) * dt));   // abre rápido, aproxima suave
+    const t = this.aberta(game) ? this.camAberta(game) : this.camTarget(game);
     const k = 1 - Math.exp(-(game.ball.state === 'free' ? CFG.CAM_FOLLOW_BALL : CFG.CAM_FOLLOW) * dt);
     this.cam.x += (t.x - this.cam.x) * k; this.cam.y += (t.y - this.cam.y) * k;
     if (!game.strike) {                                          // a suavização nunca deixa a bola sair da vista
@@ -1020,15 +1076,16 @@ class Renderer {
 
     // 2) sprites (sombra + boneco), ordenados pela posição dos pés
     const lista = [...(game.semGoleiro ? [] : [game.keeper]), ...game.defenders, ...game.attackers].sort((u, v) => u.y - v.y);
-    for (const e of lista) desenharJogador(ctx, e);
+    const boneco = this.escalaBoneco(game), sobe = (boneco - 1) * 30;   // sobe: quanto a cabeça cresceu (os textos acompanham)
+    for (const e of lista) desenharJogador(ctx, e, boneco);
 
     // 3) textos (número da camisa acima da cabeça dos atacantes + função tática sob os pés)
     // fôlego do lance: barrinha acima da cabeça (atacantes sempre; zagueiros só depois que começam a cansar)
-    for (const d of game.defenders) if ((d.gas ?? 100) < 97) this.barraFolego(ctx, d.x, d.y - 40, d.gas, 16, 0.8, t);
-    for (const a of game.attackers) this.barraFolego(ctx, a.x, a === p ? a.y - 54 : a.y - 40, a.gas ?? 100, a === p ? 24 : 18, 1, t);   // portador: acima da setinha amarela
+    for (const d of game.defenders) if ((d.gas ?? 100) < 97) this.barraFolego(ctx, d.x, d.y - 40 - sobe, d.gas, 16, 0.8, t);
+    for (const a of game.attackers) this.barraFolego(ctx, a.x, (a === p ? a.y - 54 : a.y - 40) - sobe, a.gas ?? 100, a === p ? 24 : 18, 1, t);   // portador: acima da setinha amarela
     for (const a of game.attackers) {
-      if (a !== p && game.aids && game.isOffside(a, b.y)) this.label(ctx, 'IMPEDIDO', a.x, a.y - 50, 9, '#fca5a5');
-      this.label(ctx, String(a.num), a.x, a.y - 31, a === p ? 10 : 9, a === p ? PAL.gold : PAL.chalk);
+      if (a !== p && game.aids && game.isOffside(a, b.y)) this.label(ctx, 'IMPEDIDO', a.x, a.y - 50 - sobe, 9, '#fca5a5');
+      this.label(ctx, String(a.num), a.x, a.y - 31 - sobe, a === p ? 10 : 9, a === p ? PAL.gold : PAL.chalk);
       if (a.pos) this.label(ctx, a.real ? a.real.rot.toUpperCase() : Tactics.LABEL[a.pos], a.x, a.y + DY + 6 + 5 / s, 8, 'rgba(248,250,252,.92)');
     }
     for (const d of game.defenders) if (d.pos) this.label(ctx, d.real ? d.real.rot.toUpperCase() : Tactics.LABEL[d.pos], d.x, d.y + DY + 6 + 5 / s, 8, 'rgba(252,165,165,.95)');
