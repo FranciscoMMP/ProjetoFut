@@ -66,9 +66,9 @@ const CFG = {
   CAM_LOOKAHEAD: 0.16,
   CAM_FOLLOW: 3.5, CAM_FOLLOW_BALL: 6,
   CAM_PAD: 36,
-  // VISÃO ABERTA (lance parado e mira): PAD = folga lateral, TOPO = placar, BASE = fôlego/dica (px de tela);
+  // VISÃO ABERTA (lance parado e mira): PAD = folga lateral, TOPO = placar, BASE = folga embaixo (px de tela);
   // PISO = menor zoom em relação ao "Normal"; BONECO = quanto o boneco cresce com a câmera toda aberta
-  ABERTA: { PAD: 30, TOPO: 120, BASE: 135, PISO: 0.65, BONECO: 0.15 },
+  ABERTA: { PAD: 30, TOPO: 120, BASE: 70, PISO: 0.65, BONECO: 0.15 },
 
   FIXED_DT: 1 / 120,
   // RITMO: fator de tempo da simulação, FIXO para todos os modos (bola, jogadores, IA e goleiro andam juntos, sem mudar o
