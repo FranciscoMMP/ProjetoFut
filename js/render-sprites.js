@@ -536,8 +536,6 @@ class Renderer {
   constructor(canvas, stage) {
     this.canvas = canvas; this.stage = stage; this.ctx = canvas.getContext('2d');
     this.s = 1; this.dpr = 1; this.w = 1; this.h = 1;
-    this.zoom = 1;                              // 1 = normal; maior = bonecos maiores (menos campo visível)
-    try { const z = parseFloat(localStorage.getItem('nst_zoom')); this.zoom = z > 0 ? z : (window.innerWidth < 700 ? 1.3 : 1); } catch (_) { this.zoom = window.innerWidth < 700 ? 1.3 : 1; }   // celular: já abre com zoom
     this.cam = { x: CFG.FIELD.w / 2, y: CFG.START.y };
     this.net = { imp: null, was: false };      // impacto da bola na rede (animação visual)
     this.vb = { x: 0, y: 0, off: null };        // bola VISUAL: posição desenhada (nos pés) — a física da bola não muda
@@ -552,7 +550,7 @@ class Renderer {
     this.h = Math.max(1, this.stage.clientHeight);
     this.canvas.width = Math.floor(this.w * this.dpr);
     this.canvas.height = Math.floor(this.h * this.dpr);
-    this.sBase = Math.min(this.w / CFG.CAM_VIS_W, this.h / CFG.CAM_VIS_H) * this.zoom;   // só muda a vista: a física não depende da escala
+    this.sBase = Math.min(this.w / CFG.CAM_VIS_W, this.h / CFG.CAM_VIS_H);   // só muda a vista: a física não depende da escala
     this.s = this.sBase;   // o zoom do lance (fatorZoom) é reaplicado suavemente a cada quadro
   }
   toWorld(cx, cy) {
@@ -621,8 +619,8 @@ class Renderer {
     if (game.online && game.online.assistindo) return false;
     return game.ball.state === 'carried' && !game.strike && (!game.firstTouched || !!game.aim);
   }
-  /** Zoom "normal" do lance. Escanteio no celular: mesmo enquadramento (área inteira) em qualquer opção do botão Zoom. */
-  fatorBase(game) { return game && game.corner && this.w < 700 ? 0.6 / Math.max(1, this.zoom) : 1; }
+  /** Zoom "normal" do lance. Escanteio no celular: afasta para caber a área inteira. */
+  fatorBase(game) { return game && game.corner && this.w < 700 ? 0.6 : 1; }
   /** O que precisa caber na visão aberta: bola, companheiros e as duas traves. */
   caixaLance(game) {
     const gl = (CFG.FIELD.w - CFG.GOAL.w) / 2;
@@ -646,7 +644,7 @@ class Renderer {
       cabe(this.w - m - pad, c.x1 - b.x),                        // à direita da bola (que não pode colar na borda)
       cabe(this.w - m - pad, b.x - c.x0),                        // à esquerda
       cabe(this.h - CFG.ABERTA.TOPO - CFG.ABERTA.BASE, c.y1 - c.y0));
-    const piso = Math.min(this.w / CFG.CAM_VIS_W, this.h / CFG.CAM_VIS_H) * CFG.ABERTA.PISO;   // piso igual em qualquer opção do botão Zoom
+    const piso = Math.min(this.w / CFG.CAM_VIS_W, this.h / CFG.CAM_VIS_H) * CFG.ABERTA.PISO;
     return Math.min(base, Math.max(s, piso) / this.sBase);
   }
   /** Bonecos um pouco maiores quando a câmera está afastada (só desenho: hitbox e física não mudam). */

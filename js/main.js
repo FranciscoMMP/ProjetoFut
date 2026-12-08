@@ -41,19 +41,6 @@ function syncSliders() {
   Treino.sincronizarUI();
   if (game.match) game.refreshStatus();
 }
-const ZOOMS = [[1, 'Normal'], [1.3, 'Perto'], [1.6, 'Mais perto']];
-function applyZoom(z) {
-  const r = game.renderer; r.zoom = z; r.resize(); r.snapCamera(game);
-  const lbl = (ZOOMS.find(q => q[0] === z) || ZOOMS[0])[1];
-  document.getElementById('zoom').innerHTML = '<svg class="i" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20M10.5 8v5M8 10.5h5"/></svg> <span class="lbl-l">Zoom: </span>' + lbl;
-  try { localStorage.setItem('nst_zoom', String(z)); } catch (_) {}
-}
-document.getElementById('zoom').addEventListener('click', () => {
-  const i = ZOOMS.findIndex(q => q[0] === game.renderer.zoom);
-  applyZoom(ZOOMS[(i + 1) % ZOOMS.length][0]);
-});
-{ const z0 = game.renderer.zoom; applyZoom(ZOOMS.some(q => q[0] === z0) ? z0 : 1); }
-
 // Barra do treino: Configurar (abre o painel e pausa), Repetir (mesmo lance, sem contar) e Novo lance / Pular lance
 document.getElementById('t-cfg').addEventListener('click', () => Treino.abrir());
 document.getElementById('reset').addEventListener('click', () => game.fullReset());
