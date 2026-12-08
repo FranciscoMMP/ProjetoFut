@@ -889,15 +889,14 @@ class Renderer {
       ctx.globalAlpha = 1;
     }
 
-    // Dica (bola parada tem instrução própria)
+    // Faixa de dica embaixo: só no TREINO (na partida ela cobria o gramado; o tutorial tem a instrução própria no alto)
     const assiste = !!(game.online && game.online.assistindo);                          // lance de outro técnico (online): sem instruções nem fôlego
     const wait = game.mode === 'match' && !game.firstTouched && !game.locked && !assiste;
     const hint = wait ? 'LANCE PARADO: toque no gramado ou arraste da bola para começar' : game.arremesso ? 'LATERAL: arraste da bola para trás e solte. Curto = bola baixa no pé; longo = bola alta para cabecear' : game.setPiece ? 'BOLA PARADA: arraste da bola para trás para chutar ou passar' : 'Toque no gramado: correr  •  Arraste da bola para trás: chute ou passe (mire num companheiro)';
     if (game.tutorial && game.tutorial.esperaToque && !game.firstTouched && !game.locked) this.placaTela(ctx, 'TOQUE NA TELA PARA COMEÇAR', this.w / 2, this.h * 0.2, 22, PAL.gold, PAL.out, PAL.out);
-    if (!(game.strike || assiste || game.tutorial) && hint) this.placaTela(ctx, hint, this.w / 2, this.h - 22, 14, 'rgba(10,15,12,.78)', PAL.chalk, 'rgba(248,250,252,.28)', FNB);
+    if (game.mode === 'train' && !(game.strike || assiste || game.tutorial)) this.placaTela(ctx, hint, this.w / 2, this.h - 22, 14, 'rgba(10,15,12,.78)', PAL.chalk, 'rgba(248,250,252,.28)', FNB);
 
     if (!game.strike && !game.trans) this.drawOffscreenArrows(ctx, game);
-    if (!game.strike && !game.trans && !game.locked && !assiste) this.drawPainelFolego(ctx, game, tw);
     if (game.banner && !game.trans) this.drawBanner(ctx, game.banner);
     if (game.trans) this.drawTransition(ctx, game.trans);
   }
@@ -932,43 +931,6 @@ class Renderer {
     ctx.fillStyle = PAL.board; ctx.fillRect(x - bw / 2, y - bh / 2, bw, bh);
     ctx.fillStyle = this.corFolego(gas); ctx.fillRect(x - bw / 2, y - bh / 2, bw * f, bh);
     ctx.fillStyle = PAL.out; ctx.fillRect(x - 0.5 / s, y - bh / 2, 1 / s, bh);                                 // marca dos 50% (onde começa a perder velocidade)
-    ctx.restore();
-  }
-
-  /**
-   * FÔLEGO DO LANCE (espaço de tela): painel do jogador com a bola, no canto inferior esquerdo.
-   * Mostra nome/camisa, a barra grande, a % e o efeito atual ("−12% velocidade" / "SEM FÔLEGO").
-   */
-  drawPainelFolego(ctx, game, t) {
-    const p = game.player; if (!p) return;
-    const gas = Util.clamp(p.gas ?? 100, 0, 100), cor = this.corFolego(gas);
-    const pw = Math.min(220, this.w * 0.58), ph = 56, x = 10, y = this.h - 46 - ph;
-    const nome = p.real ? (p.real.nomeFalado || p.real.nome) : `Camisa ${p.num}`;
-    const perda = Math.round((1 - (p.fg || 1)) * 100);
-    ctx.save();
-    ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(x, y + 4, pw, ph);                                  // sombra sólida
-    ctx.fillStyle = PAL.board; ctx.fillRect(x, y, pw, ph);
-    ctx.lineWidth = 2; ctx.strokeStyle = PAL.out; ctx.strokeRect(x, y, pw, ph);
-    ctx.fillStyle = cor; ctx.fillRect(x, y, 6, ph);                                                      // faixa na cor do estado
-    ctx.strokeRect(x + 6, y, 0, ph);
-    ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
-    ctx.font = F(700, 11); ctx.fillStyle = PAL.muted; if ('letterSpacing' in ctx) ctx.letterSpacing = '1px';
-    ctx.fillText('FÔLEGO NO LANCE', x + 16, y + 12, pw - 84);
-    ctx.font = F(800, 15); ctx.fillStyle = PAL.chalk;
-    ctx.fillText(`${p.num} ${nome}`.toUpperCase(), x + 16, y + 29, pw - 84);
-    if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
-    ctx.textAlign = 'right'; ctx.font = F(800, 21); ctx.fillStyle = cor;
-    ctx.fillText(Math.round(gas) + '%', x + pw - 10, y + 17, 60);
-    const bx = x + 16, by = y + 42, bw = pw - 28, bh = 8;
-    ctx.fillStyle = PAL.out; ctx.fillRect(bx - 2, by - 2, bw + 4, bh + 4); ctx.fillStyle = '#0B1912'; ctx.fillRect(bx, by, bw, bh);
-    ctx.globalAlpha = gas < 25 ? 0.65 + 0.35 * Math.sin(t / 90) : 1;
-    ctx.fillStyle = cor; ctx.fillRect(bx, by, bw * gas / 100, bh);
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = PAL.out; ctx.fillRect(bx + bw / 2 - 1, by, 2, bh);                                    // marca dos 50%
-    if (perda > 0) {
-      ctx.textAlign = 'right'; ctx.font = F(700, 11.5); ctx.fillStyle = cor;
-      ctx.fillText(gas < 5 ? 'SEM FÔLEGO' : `−${perda}% VEL.`, x + pw - 10, y + 33);
-    }
     ctx.restore();
   }
 
@@ -1082,7 +1044,12 @@ class Renderer {
     // 3) textos (número da camisa acima da cabeça dos atacantes + função tática sob os pés)
     // fôlego do lance: barrinha acima da cabeça (atacantes sempre; zagueiros só depois que começam a cansar)
     for (const d of game.defenders) if ((d.gas ?? 100) < 97) this.barraFolego(ctx, d.x, d.y - 40 - sobe, d.gas, 16, 0.8, t);
-    for (const a of game.attackers) this.barraFolego(ctx, a.x, (a === p ? a.y - 54 : a.y - 40) - sobe, a.gas ?? 100, a === p ? 24 : 18, 1, t);   // portador: acima da setinha amarela
+    for (const a of game.attackers) {
+      const gas = Util.clamp(a.gas ?? 100, 0, 100), cansado = a === p && gas < 50;     // portador já perdendo velocidade: destaque
+      const y = (a === p ? a.y - 54 : a.y - 40) - sobe, larg = cansado ? 34 : a === p ? 24 : 18;
+      this.barraFolego(ctx, a.x, y, gas, larg, 1, t);
+      if (cansado) this.label(ctx, Math.round(gas) + '%', a.x + (larg / 2 + 5) / s, y, 10, this.corFolego(gas), 'left');
+    }
     for (const a of game.attackers) {
       if (a !== p && game.aids && game.isOffside(a, b.y)) this.label(ctx, 'IMPEDIDO', a.x, a.y - 50 - sobe, 9, '#fca5a5');
       this.label(ctx, String(a.num), a.x, a.y - 31 - sobe, a === p ? 10 : 9, a === p ? PAL.gold : PAL.chalk);
