@@ -48,7 +48,7 @@ const M = 16;   // px por metro (campo = 1088 px de largura; meio-campo ao gol =
 
 const CFG = {
   M,
-  FIELD: { w: 68 * M, midY: 52.5 * M, bottom: 60 * M },
+  FIELD: { w: 68 * M, midY: 52.5 * M, bottom: 60 * M, len: 105 * M },   // len: só desenho
   GOAL:  { w: 9 * M, depth: 2.2 * M },
   BOX:   { w: 40.32 * M, h: 16.5 * M },
   SIX:   { w: 18.32 * M, h: 5.5 * M },
