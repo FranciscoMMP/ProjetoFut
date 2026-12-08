@@ -31,7 +31,7 @@ html,body{background:#0B1912}
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="./css/estilo.css?v=4">
-<link rel="stylesheet" href="./css/telas.css?v=14">
+<link rel="stylesheet" href="./css/telas.css?v=15">
 <link rel="stylesheet" href="./css/liga.css?v=8">
 <link rel="stylesheet" href="./css/partida.css?v=16">
 <link rel="stylesheet" href="./css/online.css?v=3">
@@ -39,7 +39,7 @@ html,body{background:#0B1912}
 <link rel="stylesheet" href="./css/base.css?v=1">
 <link rel="stylesheet" href="./css/carreira.css?v=2">
 <link rel="stylesheet" href="./css/gestao.css?v=10">
-<link rel="stylesheet" href="./css/animacoes.css?v=2">
+<link rel="stylesheet" href="./css/animacoes.css?v=3">
 </head>
 <body>
 <div id="boot" role="status" aria-live="polite"><div class="b-ball" aria-hidden="true"></div><div class="b-t">Deci<span>sivo</span></div><div class="b-s">Carregando…</div></div>
@@ -270,10 +270,6 @@ html,body{background:#0B1912}
         <div id="m-carr-op" class="pf-mode__actions">
           <button id="m-carr-cont" class="pf-btn" type="button" hidden><span>Continuar</span><small id="m-carr-info"></small></button>
           <button id="m-carr-novo" class="pf-btn-alt" type="button"><svg class="pf-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Nova carreira</button>
-          <div id="m-carr-aviso" class="pf-aviso maviso" role="alert" hidden>
-            <p><b>Atenção:</b> começar uma nova carreira apaga a carreira salva (<span id="m-carr-perde"></span>). Não dá para desfazer.</p>
-            <div class="pf-aviso__bt"><button id="m-carr-sim" class="pf-btn pf-btn--red" type="button">Apagar e começar nova</button><button id="m-carr-nao" class="pf-btn-alt" type="button">Cancelar</button></div>
-          </div>
         </div>
       </section>
 
@@ -288,10 +284,6 @@ html,body{background:#0B1912}
         <div id="m-liga-op" class="pf-mode__actions">
           <button id="m-liga-cont" class="pf-btn" type="button"><span>Continuar</span><small id="m-liga-info"></small></button>
           <button id="m-liga-novo" class="pf-btn-alt" type="button"><svg class="pf-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Nova temporada</button>
-          <div id="m-liga-aviso" class="pf-aviso maviso" role="alert" hidden>
-            <p><b>Atenção:</b> começar uma nova temporada apaga a temporada salva (<span id="m-liga-perde"></span>). Não dá para desfazer.</p>
-            <div class="pf-aviso__bt"><button id="m-liga-sim" class="pf-btn pf-btn--red" type="button">Apagar e começar nova</button><button id="m-liga-nao" class="pf-btn-alt" type="button">Cancelar</button></div>
-          </div>
         </div>
       </section>
 
@@ -316,7 +308,7 @@ html,body{background:#0B1912}
   </main>
 </div>
 
-<!-- MODAL do Treino / Tutorial: o conteúdo é montado por js/main.js (sugestão do tutorial e conclusão) -->
+<!-- MODAL do menu: o conteúdo é montado por js/main.js (tutorial, instalação e confirmação de apagar o save) -->
 <div id="tut-modal" class="pf-modal" hidden>
   <div class="pf-modal__scrim" data-tut="fechar"></div>
   <div class="pf-modal__box pf-tut" role="dialog" aria-modal="true" aria-labelledby="tut-tt">

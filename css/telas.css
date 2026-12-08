@@ -89,11 +89,6 @@
 .pf-mode--league:not(.tem-save) #m-liga-novo{min-height:var(--tap-min);font-weight:800;font-size:20px;letter-spacing:.06em;color:var(--out);background:var(--gold);border-color:var(--out);border-radius:var(--radius-md);box-shadow:var(--shadow-press)}
 .pf-mode--league:not(.tem-save) #m-liga-novo:active{box-shadow:var(--shadow-pressed);transform:translateY(4px)}
 .pf-mode--league:not(.tem-save) #m-liga-novo .pf-ico{width:22px;height:22px;stroke-width:2.5}
-.pf-aviso{padding:var(--space-3);background:#2A1212;border:var(--stroke-firm) solid var(--red-card);border-radius:var(--radius-sm)}
-.pf-aviso p{margin:0 0 var(--space-3);font-size:14px;line-height:1.45;color:var(--chalk)}
-.pf-aviso p b{color:#FCA5A5;font-family:var(--font-display);font-size:16px;letter-spacing:.06em;text-transform:uppercase}
-.pf-aviso__bt{display:flex;flex-direction:column;gap:var(--space-2)}
-.pf-aviso .pf-btn{font-size:17px;min-height:48px}
 
 /* Mini-camisa (pixel art, cores reais do clube): contorno claro para não sumir sobre o fundo escuro */
 .pf-kit{width:56px;height:auto;display:block;image-rendering:pixelated;
@@ -120,9 +115,7 @@
   .pf-mode--league .pf-mode__actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:stretch;gap:var(--space-4)}   /* 1:1 e mesmo gap dos cards Online | Amistoso: o vão fica alinhado */
   .pf-mode--league .pf-mode__actions>.pf-btn,.pf-mode--league .pf-mode__actions>.pf-btn-alt{width:100%;min-width:0}
   .pf-mode--league .pf-mode__actions>.pf-btn-alt,.pf-mode--league:not(.tem-save) #m-liga-novo{min-height:var(--tap-min);padding:0 var(--space-3);letter-spacing:.05em}
-  .pf-mode--league .pf-mode__actions>.pf-aviso{grid-column:1 / -1}
   .pf-mode--league:not(.tem-save) .pf-mode__actions{grid-template-columns:minmax(0,1fr)}
-  .pf-aviso__bt{flex-direction:row}
 }
 @media (min-width:980px){
   .pf-title{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);grid-template-rows:1fr auto;max-width:1240px;margin:0 auto;padding:var(--space-6);gap:0 var(--space-6);align-content:center}
@@ -161,6 +154,7 @@
 .pf-tut li b{color:var(--chalk)}
 .pf-tut .pf-modal__foot{display:flex;flex-direction:column;gap:var(--space-2)}
 .pf-tut .pf-modal__foot button{width:100%;min-height:48px}
+.pf-tut .pf-modal__foot .pf-btn--red{font-size:17px;padding-left:12px;padding-right:12px}
 
 /* ===== Painel de configurações de gameplay (Treino) ===== */
 .drawer{position:fixed;inset:0;z-index:18;visibility:hidden;pointer-events:none;transition:visibility 0s linear .3s}
@@ -376,7 +370,6 @@ select:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(250,204,21,.25)}
   /* com save: Continuar e Nova lado a lado */
   .pf-mode--league .pf-mode__actions{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
   .pf-mode--league.tem-save .pf-mode__actions{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
-  .pf-mode__actions>.pf-aviso{grid-column:1 / -1}
   .pf-mode__actions[hidden]{display:none}
   .pf-mode__actions>.pf-btn,.pf-mode__actions>.pf-btn-alt{width:100%;min-width:0;min-height:44px !important;padding:0 8px;font-size:16px !important;letter-spacing:.04em}
   /* Online em uma faixa: título e frase à esquerda, botão à direita */
