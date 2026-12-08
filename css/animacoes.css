@@ -25,7 +25,6 @@
 #menu.show .pf-mode--online{animation-delay:.14s}
 #menu.show .pf-mode--friendly{animation-delay:.2s}
 #menu.show .pf-title__foot{animation:nstSurge .5s .28s ease-out both}
-.pf-aviso:not([hidden]){animation:nstZoom .22s ease-out both}
 .pf-modal:not([hidden]) .pf-modal__box{animation:nstZoom .22s ease-out both}
 
 /* ----- Telas por cima do jogo (Central, Escolha, Uniformes, Tática, Online): entrada ao abrir ----- */
@@ -77,7 +76,7 @@
 
 /* ===== Movimento reduzido: sem entradas, pulsos, brilhos e tremidas; mantém só o necessário (barra de preparação do lance) ===== */
 @media (prefers-reduced-motion:reduce){
-  #menu.show *,.scr.show,#end.show .card,#bc-stpanel.show,.pf-aviso,.pf-modal__box,.ev,.ev-usgoal,.ev-oppgoal,.ev-chance.live,.tt-r.on,.tt-ficha .tt-fi,
+  #menu.show *,.scr.show,#end.show .card,#bc-stpanel.show,.pf-modal__box,.ev,.ev-usgoal,.ev-oppgoal,.ev-chance.live,.tt-r.on,.tt-ficha .tt-fi,
   .on-vez.chegou,.on-ops.novas .on-op,.on-fi.vez,.drawer.open .sec,#bc.shake,#h-score,#bc-score,.on-timer.urg b{animation:none !important}
   .ev-usgoal .ev-txt::after,.ev-oppgoal .ev-txt::after,.ev-chance.live .bc-play::after{display:none}
   .ev-chance.live::after,.on-vez.meu::after{animation:none;opacity:1}

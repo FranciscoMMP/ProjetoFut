@@ -81,13 +81,12 @@ function ligaMenu(aberto) {
   $m('m-liga').setAttribute('aria-expanded', aberto ? 'true' : 'false');
   const card = $m('m-liga').closest('.mode');
   card.classList.toggle('aberto', aberto); card.classList.toggle('tem-save', !!r);
-  $m('m-liga-op').hidden = !aberto; $m('m-liga-aviso').hidden = true;
+  $m('m-liga-op').hidden = !aberto;
   $m('m-liga-cont').hidden = !r; $m('m-liga-save').hidden = !r || !aberto;
   $m('m-liga-vazio').hidden = !!r || !aberto;
   if (r) {
     const fase = r.acabou ? 'Temporada encerrada' : `Rodada ${r.rodada}/${r.total}`;
-    const txt = `${r.clube} · Série ${r.div} · ${r.acabou ? 'temporada encerrada' : 'rodada ' + r.rodada + ' de ' + r.total} · ${r.pts} ponto${r.pts === 1 ? '' : 's'}`;
-    $m('m-liga-info').textContent = fase; $m('m-liga-perde').textContent = txt;
+    $m('m-liga-info').textContent = fase;
     // mini-camisa com o uniforme titular real do clube (Clubes.VIS, temporada 2026)
     $m('m-liga-save').innerHTML =
       `<div class="pf-save__kitbox">${miniCamisa(Clubes.visual(r.clube), r.clube)}</div>` +
@@ -95,15 +94,15 @@ function ligaMenu(aberto) {
       `<div class="pf-save__meta">Série ${r.div} · ${fase} · ${r.pos}º · ${r.pts} pt${r.pts === 1 ? '' : 's'}</div></div>`;
   } else $m('m-liga-save').textContent = '';
 }
-/** Card da Carreira no menu: save (mini-camisa, divisão, ano), Continuar (se houver save) e Nova carreira (com aviso de perda do save). */
+/** Card da Carreira no menu: save (mini-camisa, divisão, ano), Continuar (se houver save) e Nova carreira (com confirmação em modal se houver save). */
 function carreiraMenu(aberto) {
   const r = Carr.resumoSalvo(), card = $m('m-carr').closest('.mode');
   card.classList.toggle('aberto', aberto); card.classList.toggle('tem-save', !!r);
-  $m('m-carr-op').hidden = !aberto; $m('m-carr-aviso').hidden = true;
+  $m('m-carr-op').hidden = !aberto;
   $m('m-carr-cont').hidden = !r; $m('m-carr-save').hidden = !r || !aberto; $m('m-carr-vazio').hidden = !!r || !aberto;
   if (r) {
     const fase = r.fase === 'jogando' ? `Série ${r.divisao} · ${r.ano}${r.pos ? ' · ' + r.pos + 'º lugar' : ''}` : `Entre temporadas · ${r.ano}`;
-    $m('m-carr-info').textContent = fase; $m('m-carr-perde').textContent = `${r.clube} · ${fase}`;
+    $m('m-carr-info').textContent = fase;
     $m('m-carr-save').innerHTML = `<div class="pf-save__kitbox">${miniCamisa(Clubes.visual(r.clube), r.clube)}</div><div><div class="pf-save__club">${esc(r.clube)}</div><div class="pf-save__meta">${fase}</div></div>`;
   } else $m('m-carr-save').textContent = '';
 }
@@ -137,6 +136,13 @@ function fecharTut() { if (tutEl.hidden) return; tutEl.hidden = true; if (tutEl.
 tutEl.addEventListener('click', e => { if (e.target.closest('[data-tut="fechar"]')) fecharTut(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') fecharTut(); });
 
+/** Há save: confirma em modal antes de começar por cima. "Cancelar" vem primeiro (recebe o foco); X, Esc e toque fora também cancelam. */
+function confirmarApagar(oque, detalhe, seguir) {
+  modalTut(`Apagar a ${oque} salva?`, `<p>Começar uma nova ${oque} apaga a atual:</p><p><b>${esc(detalhe)}</b></p><p>Não dá para desfazer.</p>`, [
+    ['Cancelar', 'pf-btn-alt', () => {}],
+    ['Apagar e começar nova', 'pf-btn pf-btn--red', seguir],
+  ]);
+}
 /** Oferece o tutorial antes de começar um campeonato ou uma carreira. */
 function sugerirTutorial(nome, seguir) {
   modalTut('Quer aprender a jogar?', `<p>O tutorial ensina os controles em poucos minutos. Ao terminar, você segue para ${nome}.</p>`, [
@@ -186,23 +192,23 @@ ligarInstalacao(document.getElementById('m-app'), modalTut);
 $m('m-online').addEventListener('click', () => { fecharCarreira(); menuEl.classList.remove('show'); Online.abrir(); });
 $m('m-liga-cont').addEventListener('click', () => { fecharCarreira(); menuEl.classList.remove('show'); Online.ocultar(); continuarCampeonato(); });
 $m('m-liga-novo').addEventListener('click', () => {
-  if (Liga.resumoSalvo()) { $m('m-liga-aviso').hidden = false; $m('m-liga-sim').focus(); }      // há save: confirma antes de apagar
-  else sugerirTutorial('a temporada', comecarLiga);
+  const r = Liga.resumoSalvo();
+  if (!r) return sugerirTutorial('a temporada', comecarLiga);
+  const fase = r.acabou ? 'temporada encerrada' : `rodada ${r.rodada} de ${r.total}`;
+  confirmarApagar('temporada', `${r.clube} · Série ${r.div} · ${fase} · ${r.pts} ponto${r.pts === 1 ? '' : 's'}`,
+    () => sugerirTutorial('a temporada', comecarLiga));
 });
 const comecarLiga = () => { fecharCarreira(); menuEl.classList.remove('show'); Online.ocultar(); novoCampeonato(); };
-$m('m-liga-sim').addEventListener('click', () => sugerirTutorial('a temporada', comecarLiga));
 // Carreira: continuar (abre o painel do manager) e nova (escolha entre os 60 clubes)
 $m('m-carr-cont').addEventListener('click', () => { menuEl.classList.remove('show'); Online.ocultar(); Central.ocultar(); Escolha.ocultar(); Carr.continuar(); });
 $m('m-carr-novo').addEventListener('click', () => {
-  if (Carr.resumoSalvo()) { $m('m-carr-aviso').hidden = false; $m('m-carr-sim').focus(); }
-  else sugerirTutorial('a carreira', comecarCarreira);
+  const r = Carr.resumoSalvo();
+  if (!r) return sugerirTutorial('a carreira', comecarCarreira);
+  const fase = r.fase === 'jogando' ? `Série ${r.divisao} · ${r.ano}` : `entre temporadas · ${r.ano}`;
+  confirmarApagar('carreira', `${r.clube} · ${fase}`, () => sugerirTutorial('a carreira', comecarCarreira));
 });
 // o save antigo só é apagado quando a pessoa de fato segue para a carreira nova (não ao entrar no tutorial)
 const comecarCarreira = async () => { if (Carr.resumoSalvo()) await Carr.apagar(); menuEl.classList.remove('show'); Online.ocultar(); Central.ocultar(); Escolha.ocultar(); EscolhaCarreira.mostrar(); };
-$m('m-carr-sim').addEventListener('click', () => sugerirTutorial('a carreira', comecarCarreira));
-$m('m-carr-nao').addEventListener('click', () => { $m('m-carr-aviso').hidden = true; });
-$m('m-liga-nao').addEventListener('click', () => { $m('m-liga-aviso').hidden = true; });
-
 
 // ----- Áudio: efeitos 16 bits + torcida (destrava no 1º clique/toque); botões SOM: ON/OFF na transmissão e na Central -----
 Som.init();
