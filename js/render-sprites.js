@@ -592,7 +592,7 @@ class Renderer {
     }
     const minX = hw - 40, maxX = F.w - hw + 40, minY = -70 - topo + hh - st * 0.3 * visH, maxY = F.bottom + 40 - hh;
     tx = minX > maxX ? F.w / 2 : Util.clamp(tx, minX, maxX);
-    ty = minY > maxY ? (minY + maxY) / 2 : Util.clamp(ty, minY, maxY);
+    ty = minY > maxY ? minY : Util.clamp(ty, minY, maxY);   // tela mais alta que o campo de jogo: gol no alto, a sobra vira gramado
     // ESPAÇO PARA MIRAR: o estilingue puxa até MAX_PULL (150 px do mundo) para qualquer lado, então com a bola no pé ela precisa ficar a
     // pelo menos CFG.AIM_MARGIN da borda da tela (no escanteio, a bola está colada na linha). Esta regra vence o limite do campo:
     // a câmera pode mostrar um pouco de fora do campo. Se a tela for pequena demais para o eixo, centraliza naquele eixo.
@@ -621,8 +621,8 @@ class Renderer {
     if (game.online && game.online.assistindo) return false;
     return game.ball.state === 'carried' && !game.strike && (!game.firstTouched || !!game.aim);
   }
-  /** Zoom "normal" do lance. Escanteio em tela estreita (celular): afasta para caber a área e sobrar espaço para o estilingue. */
-  fatorBase(game) { return game && game.corner && this.w < 700 ? 0.6 : 1; }
+  /** Zoom "normal" do lance. Escanteio no celular: mesmo enquadramento (área inteira) em qualquer opção do botão Zoom. */
+  fatorBase(game) { return game && game.corner && this.w < 700 ? 0.6 / Math.max(1, this.zoom) : 1; }
   /** O que precisa caber na visão aberta: bola, companheiros e as duas traves. */
   caixaLance(game) {
     const gl = (CFG.FIELD.w - CFG.GOAL.w) / 2;
@@ -698,9 +698,11 @@ class Renderer {
       g.fillRect(x0, y, x1 - x0, band + 0.6);
     }
     g.fillStyle = 'rgba(0,20,8,0.32)';
-    g.beginPath(); g.rect(x0 - 5, y0 - 5, x1 - x0 + 10, y1 - y0 + 10); g.rect(0, 0, F.w, F.bottom); g.fill('evenodd');
+    g.beginPath(); g.rect(x0 - 5, y0 - 5, x1 - x0 + 10, y1 - y0 + 10); g.rect(0, 0, F.w, F.len); g.fill('evenodd');
     g.strokeStyle = 'rgba(255,255,255,0.93)'; g.fillStyle = 'rgba(255,255,255,0.93)'; g.lineWidth = 3; g.lineJoin = 'round';
-    g.beginPath(); g.moveTo(0, F.bottom); g.lineTo(0, 0); g.lineTo(F.w, 0); g.lineTo(F.w, F.bottom); g.stroke();
+    g.strokeRect(0, 0, F.w, F.len);                                                  // campo inteiro (o jogo usa só até F.bottom)
+    g.strokeRect(cx - CFG.BOX.w / 2, F.len - CFG.BOX.h, CFG.BOX.w, CFG.BOX.h);
+    g.strokeRect(cx - CFG.SIX.w / 2, F.len - CFG.SIX.h, CFG.SIX.w, CFG.SIX.h);
     g.beginPath(); g.moveTo(0, F.midY); g.lineTo(F.w, F.midY); g.stroke();
     g.beginPath(); g.arc(cx, F.midY, CFG.ARC_R, 0, Math.PI * 2); g.stroke();
     g.beginPath(); g.arc(cx, F.midY, 4, 0, Math.PI * 2); g.fill();
