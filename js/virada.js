@@ -15,7 +15,7 @@
  *   { ano, clubes: [{ nome, divisao, bot, elenco: [jogador...], base: [jovem...] }], livres: [jogador...] }
  * Os jogadores têm o formato do JSON do jogo (+ pot). Toda aleatoriedade vem de sementes (ano + clube): mesmo mundo, mesmo resultado.
  */
-import { rng, semente, normal, idadeDe, potencialDe, sortearPotencial, evoluir, ajustarAtributos } from './potencial.js';
+import { POT, rng, semente, normal, idadeDe, potencialDe, sortearPotencial, evoluir, ajustarAtributos } from './potencial.js';
 import { gerarJovem, montarJogador, CFG as CFG_BASE } from './base.js';
 
 /* ----------------------------- Constantes ajustáveis ----------------------------- */
@@ -105,7 +105,7 @@ function regularNivel(mundo, ano) {
       const r = rng(semente(`reg|${ano}|${c.nome}`));
       for (const p of c.elenco) {
         const base = Math.trunc(passo), frac = Math.abs(passo - base), d1 = base + (r() < frac ? Math.sign(passo) : 0);
-        if (!d1) continue;
+        if (!d1 || (d1 > 0 && idadeDe(p, ano) >= POT.IDADE_PICO)) continue;   // o empurrão para CIMA não vale para veteranos (29+): eles só caem
         const antes = p.ovr; p.ovr = clamp(p.ovr + d1, 1, 99); ajustarAtributos(p, p.ovr - antes); if (typeof p.pot === 'number') p.pot = Math.max(p.pot, p.ovr);
       }
     }
