@@ -26,7 +26,7 @@ export const POT = {
   IDADE_MAX_JOIA: 23,
   JOIA_BONUS: [6, 13],       // faixa do bônus extra de uma joia rara
   IDADE_PICO: 29,            // a partir daqui não há mais crescimento
-  IDADE_DECLINIO: 31,        // a partir daqui o overall começa a cair
+  IDADE_DECLINIO: 30,        // a partir daqui o overall começa a cair (aos 29 fica estável)
 };
 
 /** Folga média (pot − ovr) por idade para um jogador "de talento mediano". Índice = idade; fora da tabela: 0. */
@@ -92,11 +92,15 @@ export function classePotencial(pot) {
 /**
  * Estimativa do olheiro: o usuário NÃO vê o potencial real. A faixa é centrada no potencial verdadeiro mais um erro fixo
  * (determinístico por jogador) e fica mais estreita a cada temporada que o jovem passa na base (conhecê-lo melhora a leitura).
- * `anosNaBase` = 0 na chegada. Devolve { min, max }.
+ * `anosNaBase` = 0 na chegada. A incerteza também depende da IDADE: quem já passou do pico não tem mais o que "descobrir"
+ * (a partir dos 29 anos a estimativa é exata e igual ao overall) e entre 22 e 28 a faixa é bem mais estreita que nos jovens.
+ * `ano` = temporada atual (para calcular a idade pela data de nascimento). Devolve { min, max }.
  */
-export function estimativa(p, anosNaBase = 0) {
-  const pot = potencialDe(p);
-  const largura = Math.max(2, 10 - 3 * anosNaBase);                   // 10, 7, 4, 2...
+export function estimativa(p, anosNaBase = 0, ano = POT.ANO_PADRAO) {
+  const pot = potencialDe(p, ano), idade = idadeDe(p, ano);
+  if (idade >= POT.IDADE_PICO) return { min: pot, max: pot };      // 29+: sem espaço para crescer, o potencial é o próprio overall
+  const fatorIdade = idade <= 21 ? 1 : idade <= 24 ? 0.5 : 0.2;       // quanto mais velho, menos incerteza
+  const largura = Math.max(2, 10 - 3 * anosNaBase) * fatorIdade;      // 10, 7, 4, 2... (× idade)
   const erro = clamp(normal(rng(semente('est|' + chaveDe(p)))) * largura * 0.35, -largura * 0.6, largura * 0.6);
   const centro = pot + erro;
   return { min: clamp(Math.round(centro - largura / 2), p.ovr, 99), max: clamp(Math.round(centro + largura / 2), p.ovr, 99) };
@@ -105,8 +109,8 @@ export function estimativa(p, anosNaBase = 0) {
 /* ----------------------------- Evolução (uma temporada) ----------------------------- */
 /**
  * Evolui o jogador UMA temporada (a idade informada é a idade ANTES do aniversário). Altera `p.ovr` e `p.pot`.
- * - Até o pico: cresce uma fração da folga + ruído (a temporada pode ser ruim: ruído negativo, mas nunca perde overall antes dos 31).
- * - Depois dos 31: declínio de 0,5 a 1,5 ponto por ano, crescente com a idade.
+ * - Até o pico: cresce uma fração da folga + ruído (a temporada pode ser ruim: ruído negativo, mas nunca perde overall antes dos 30).
+ * - A partir de IDADE_DECLINIO (30): declínio de ~0,4 a 1 ponto por ano, crescente com a idade.
  * - O potencial também oscila um pouco nos jovens (lesão, "explosão"), mas sempre fica ≥ overall.
  * `r` = gerador uniforme. Devolve a variação de overall (inteiro).
  */
@@ -121,7 +125,7 @@ export function evoluir(p, idade, r, ano = POT.ANO_PADRAO) {
     p.ovr = clamp(Math.min(pot, p.ovr + Math.max(0, Math.round(ganho))), 1, 99);
     if (idade <= 22) p.pot = clamp(Math.round(pot + normal(r) * 1.2), p.ovr, 99);       // o teto também mexe um pouco nos mais novos
     else p.pot = Math.max(p.ovr, pot);
-  } else { p.pot = p.ovr; }                                                             // 29-30: estável
+  } else { p.pot = p.ovr; }                                                             // 29: estável
   return p.ovr - antes;
 }
 

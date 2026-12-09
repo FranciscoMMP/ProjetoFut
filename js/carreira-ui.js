@@ -25,7 +25,7 @@ import { Ponte } from './carreira-liga.js';
 import { forcaDeElenco, tabelaDaLiga, tabelaLiga, tabelasDosGrupos, placarTie } from './competicoes.js';
 import { jogosDoEvento, NOME_COMP } from './calendario.js';
 import { diaDoEvento } from './descanso.js';
-import { idadeDe, estimativa } from './potencial.js';
+import { idadeDe, estimativa, potencialDe } from './potencial.js';
 import { Lesao } from './lesao.js';
 import { V } from './virada.js';
 import { montarCasca, quadro, barra, cabeca, dpos, linhasKv, corEnergia, ICO_GESTAO } from './casca.js';
@@ -286,7 +286,8 @@ const Carr = {
     const sa = this.mundo().saude, l = sa.les[p.id], d = sa.disc[p.id];
     return { lesao: l && l.fora > 0 ? l : null, susp: d && d.susp > 0, am: d ? d.am : 0, energia: Math.round(sa.energia[p.id] ?? 100) };
   },
-  potTxt(p, meu) { return `${estimativa(p, meu ? 4 : 0).max}`; },     // só o teto: o máximo que o jogador pode chegar (mesmo que não chegue)
+  /** Potencial exibido (só o teto, que o jogador pode ou não alcançar). Do SEU elenco: valor real. De outros clubes: estimativa do olheiro. */
+  potTxt(p, meu) { const ano = this.ano(); return `${meu ? potencialDe(p, ano) : estimativa(p, 0, ano).max}`; },
   expirando() { return this.eu().elenco.filter(p => (p.ctr ?? 9) <= 1 && !p.emp); },
 
   /* =========================== Desenho =========================== */
@@ -599,7 +600,7 @@ const Carr = {
   },
   linhasElenco() {
     const ano = this.ano(), eu = this.eu();
-    let ls = eu.elenco.map(p => ({ p, nome: p.nome, pos: p.posicaoDetalhada, idade: idadeDe(p, ano), ovr: p.ovr, pot: estimativa(p, 4).max, valor: MK.valorMercado(p, ano), sal: p.sal || 0, ctr: p.ctr ?? 0, en: this.estado(p).energia }));
+    let ls = eu.elenco.map(p => ({ p, nome: p.nome, pos: p.posicaoDetalhada, idade: idadeDe(p, ano), ovr: p.ovr, pot: potencialDe(p, ano), valor: MK.valorMercado(p, ano), sal: p.sal || 0, ctr: p.ctr ?? 0, en: this.estado(p).energia }));
     if (this.posFiltro !== 'T') ls = ls.filter(l => GRUPO[l.pos] === this.posFiltro);
     const { k, dir } = this.ord, g = { GOL: 0, ZAG: 1, LD: 2, LE: 3, MEI: 4, ATA: 5 };
     ls.sort((a, b) => (k === 'nome' ? a.nome.localeCompare(b.nome, 'pt-BR') : k === 'pos' ? g[a.pos] - g[b.pos] : a[k] - b[k]) * dir || b.ovr - a.ovr);
@@ -719,7 +720,7 @@ const Carr = {
     return `<ul class="pf-mlist">${r.lista.map(({ p, de }) => {
       const av = MK.avaliarCompra(m, eu, p, de), pedido = de ? av.pedido : 0;
       return `<li class="pf-mcard"><span class="c-ovr">${p.ovr}</span>
-        <div class="m-nm"><b>${esc(p.nome)} ${dpos(p.posicaoDetalhada)}</b><span>${de ? kit(vis(de.nome)) : ''}<u>${de ? esc(de.nome) : 'Sem clube'}</u> · ${idadeDe(p, ano)} anos · POT <u>${this.potTxt(p, false)}</u>${de ? ` · Série ${de.divisao}` : ''}${p.aVenda ? ' · <u>à venda</u>' : ''}</span></div>
+        <div class="m-nm"><b>${esc(p.nome)} ${dpos(p.posicaoDetalhada)}</b><span>${de ? kit(vis(de.nome)) : ''}<u>${de ? esc(de.nome) : 'Sem clube'}</u> · ${idadeDe(p, ano)} anos · POT est. <u>${this.potTxt(p, false)}</u>${de ? ` · Série ${de.divisao}` : ''}${p.aVenda ? ' · <u>à venda</u>' : ''}</span></div>
         <div class="m-cmp">${this.comparar(p, pedido, av.salPedido, fin)}</div>
         <div class="m-act"><div class="px">${de ? mi(pedido) : 'Grátis'}<small>${de ? 'Pedido' : 'Livre'} · salário ${mi(av.salPedido)}/ano</small></div>
           <button type="button" class="pf-btn" data-a="negociar" data-id="${esc(p.id)}" data-de="${de ? esc(de.nome) : ''}"${jan.aberta ? '' : ' disabled'}><span class="pf-btn__lbl">${jan.aberta ? 'Negociar' : 'Janela fechada'}</span></button></div></li>`;
@@ -754,7 +755,7 @@ const Carr = {
     const campo = (id, rotulo, valor, passo, chave) => `<div class="of-ctr"><label for="${id}">${rotulo}</label><div class="row"><button type="button" class="st" data-a="ng-passo" data-c="${chave}" data-v="${-passo}" aria-label="Diminuir">−</button><input id="${id}" data-ng="${chave}" type="number" inputmode="decimal" step="0.01" min="0" value="${valor}"><button type="button" class="st" data-a="ng-passo" data-c="${chave}" data-v="${passo}" aria-label="Aumentar">+</button></div></div>`;
     return `<div class="pf-qscrim pf-qscrim--modal is-on" data-a="neg-fechar"></div><aside class="pf-qpanel pf-qpanel--modal is-open" data-ficha="neg-${esc(p.id)}" role="dialog" aria-modal="true" aria-label="Negociação com ${esc(p.nome)}">
       <header class="pf-qp__hd" style="--pc:${COR_POS[p.posicaoDetalhada]}"><button type="button" class="pf-qp__x" data-a="neg-fechar" aria-label="Fechar">✕</button>${de ? kit(vis(de.nome)) : ''}<div><h3>${esc(p.nome)}</h3><small>${dpos(p.posicaoDetalhada)} ${idadeDe(p, ano)} anos · ${de ? esc(de.nome) : 'Sem clube'}</small></div></header>
-      <div class="pf-qp__ovr"><div><small>OVR</small><b>${p.ovr}</b></div><div><small>Potencial (máx.)</small><b>${this.potTxt(p, false)}</b></div></div>
+      <div class="pf-qp__ovr"><div><small>OVR</small><b>${p.ovr}</b></div><div><small>Potencial (est. do olheiro)</small><b>${this.potTxt(p, false)}</b></div></div>
       <section class="pf-qp__sec"><h4>Proposta</h4><div class="pf-qkv">${linhasKv([['Valor de mercado', mi(av.valor)], ['Pedido', de ? mi(pedido) : 'Livre'], ['Salário pedido', `${mi(av.salPedido)}/ano`], ['Sua verba', mi(fin.orcTransferencia)], ['Sua folga salarial', `${mi(fin.folgaSalarial)}/ano`]])}</div></section>
       <div class="pf-neg">${de ? campo('ng-preco', 'Oferta pela transferência (R$ mi)', n.preco ?? pedido, 0.5, 'preco') : ''}${campo('ng-sal', 'Salário anual (R$ mi)', n.sal ?? av.salPedido, 0.1, 'sal')}
         ${r ? `<p class="pf-nres${r.aceito ? ' is-ok' : r.contra ? ' is-warn' : ''}" role="status">${esc(r.motivo || (r.aceito ? 'Negócio fechado!' : 'Recusado.'))}</p>` : ''}</div>
