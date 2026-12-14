@@ -506,3 +506,14 @@
 /* celular: rótulos e nomes da tática quebram a linha em vez de sair do quadro ou cortar */
 @media (max-width:559px){ .pf-tcell span{white-space:normal;letter-spacing:.04em;line-height:1.1} .pf-bench__name{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.05;overflow-wrap:anywhere;font-size:15px} }
 @media (max-width:380px){ .pf-tcell{padding-left:6px;padding-right:4px} .pf-tcell span{font-size:9px;letter-spacing:0} }
+
+#tatica.scr.show { animation-fill-mode: backwards; }   /* sem isso a animação deixa um transform que prende o position:fixed à rolagem */
+/* Tática: só anima ao abrir; no celular/tablet a comparação fica presa embaixo, com os botões sempre à vista */
+.pf-tact.is-parada .pf-tactgrid > * { animation: none; }
+@media (max-width: 979px) {
+  .pf-tact.is-comparando { padding-bottom: 66vh; }
+  .pf-tact.is-comparando .pf-a-sheet { animation: none; }
+  .pf-tact.is-comparando .pf-a-sheet > .pf-sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; max-width: 640px; max-height: 66vh; max-height: 66dvh; margin: 0 auto; overflow-y: auto; overscroll-behavior: contain; box-shadow: 0 -8px 24px rgba(0, 0, 0, .55); }
+  .pf-tact.is-comparando .pf-cmp__btns { position: sticky; bottom: 0; grid-template-columns: minmax(0, 1fr) auto; margin: var(--space-3) calc(-1 * var(--space-4)) calc(-1 * var(--space-4)); padding: var(--space-3) var(--space-4) calc(var(--space-3) + env(safe-area-inset-bottom)); background: var(--pitch-900); border-top: 1px solid var(--line-green); }
+  .pf-tact.is-comparando .pf-cmp__btns > button { min-width: 0; padding-left: 10px; padding-right: 10px; font-size: 16px; white-space: normal; line-height: 1.1; }
+}

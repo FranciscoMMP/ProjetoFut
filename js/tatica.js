@@ -434,6 +434,7 @@ const Painel = {
     this.inicial = this.aoVivo() ? new Set([...this.L().slots.values()].map(p => p.nome)) : null;   // quem começou no campo: as substituições ao vivo só se efetivam ao fechar
     if (volta === 'central') Central.ocultar(); else if (volta === 'kits') Uniformes.ocultar();
     game.menuOpen = true; game.input.cancel();                      // menuOpen pausa o relógio da transmissão
+    this.el.innerHTML = '';                                   // tela recém-aberta: os painéis entram com animação
     this.el.classList.add('show'); this.render(); this.el.scrollTop = 0;
   },
   /** Abre a tela para um time de fora do campeonato (modo online). */
@@ -676,7 +677,10 @@ const Painel = {
       : 'Toque em um jogador para ver a ficha e em outro para comparar; confirme a troca na ficha. Antes do jogo as trocas são livres.';
     const msg = this.msg || dica;
     const nSubs = vivo ? tj.subs + this.novos() : 0, subs = vivo ? `<span class="pf-subs${nSubs >= Tatica.MAX_SUBS ? ' is-full' : ''}" id="t-subs">Subs: <b>${nSubs}/${Tatica.MAX_SUBS}</b></span>` : '';
-    this.el.innerHTML = `<main class="pf-tact">
+    // redesenho com a tela já aberta não repete a animação de entrada; na comparação, o lugar da ficha é guardado (no celular ela flutua)
+    const jaAberta = !!this.el.querySelector('.pf-tact'), comparando = !!(this.sel && this.alvo);
+    const altFicha = comparando ? this.el.querySelector('.pf-a-sheet')?.offsetHeight || 0 : 0;
+    this.el.innerHTML = `<main class="pf-tact${jaAberta ? ' is-parada' : ''}${comparando ? ' is-comparando' : ''}">
       <div class="pf-tacttop"><button class="pf-foot__btn pf-back" id="t-back" type="button" data-a="fechar">‹ ${vivo && this.volta === 'jogo' ? 'Voltar ao jogo' : 'Voltar'}</button>
         <button class="pf-btn pf-btn--green" id="t-save" type="button" data-a="fechar">${esc(rotFechar)}</button></div>
       <div class="pf-tactgrid">
@@ -709,7 +713,7 @@ const Painel = {
           <div class="pf-fp" id="t-fp"><svg class="pf-fp__lines" viewBox="0 0 100 148" preserveAspectRatio="none" aria-hidden="true"><rect x="3" y="3" width="94" height="142"/><path d="M3 74h94"/><circle cx="50" cy="74" r="11"/>
             <path d="M28 3v18h44V3M28 145v-18h44v18M39 3v8h22V3M39 145v-8h22v8"/><path d="M41 25a10 6 0 0 0 18 0M41 123a10 6 0 0 1 18 0"/></svg>
             <div id="t-chips">${Tatica.slots(L.form).map(chip).join('')}</div></div></section></div>
-        <div class="pf-a-sheet"><section class="pf-panel pf-sheet" aria-labelledby="h-sheet">${this.ficha(L, vivo)}</section></div>
+        <div class="pf-a-sheet"${altFicha ? ` style="min-height:${altFicha}px"` : ''}><section class="pf-panel pf-sheet" aria-labelledby="h-sheet">${this.ficha(L, vivo)}</section></div>
         <div class="pf-a-bench"><section class="pf-panel" aria-labelledby="h-bench">
           <header class="pf-panel__head pf-panel__head--ink"><h2 id="h-bench">${ico(ICO_APITO)}Banco de reservas</h2><span class="pf-panel__tag" id="t-benchcount">${res.length}</span></header>
           <ol class="pf-bench" id="t-bench">${res.map(linhaRes).join('')}</ol></section></div>
