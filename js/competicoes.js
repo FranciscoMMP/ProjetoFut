@@ -131,7 +131,7 @@ export function fecharTie(t, forcas, r, ctx) {
   if (t.vencedor) return t.vencedor;
   if (t.jogos.some(j => j.hg === null)) throw new Error(`confronto incompleto: ${t.a} x ${t.b}`);
   let [ga, gb] = placarTie(t);
-  if (ga === gb && t.pro) {                                                   // prorrogação (decisão em jogo único)
+  if (ga === gb && t.pro && !t.pen) {                                         // prorrogação (decisão em jogo único); com t.pen ela já foi jogada em campo
     const fa = forcas[t.a], fb = forcas[t.b], base = t.neutro ? SIM.BASE_NEUTRO : SIM.BASE_CASA;
     const ea = poisson(lambda(fa, fb, base, ctx) * SIM.FRACAO_PRORROGACAO, r), eb = poisson(lambda(fb, fa, t.neutro ? base : SIM.BASE_FORA, ctx) * SIM.FRACAO_PRORROGACAO, r);
     t.et = [ea, eb]; ga += ea; gb += eb;

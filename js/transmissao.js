@@ -5,6 +5,7 @@ import { Cores, Estadio } from './render-sprites.js';
 import { Som } from './audio.js';
 import { Tatica, Painel } from './tatica.js';
 import { Lesao } from './lesao.js';
+import { Disputa } from './penaltis.js';
 
 /* =============================================================================
    TRANSMISSÃO: narração (Ctx + bancos de frases), relógio da partida, minuto a minuto, cartões, gols do adversário,
@@ -178,6 +179,7 @@ class TransmissaoMetodos {
   }
   /** Volta ao modo sem campeonato (treino/amistoso): nomes e uniformes genéricos. Partida abandonada não deixa cansaço "fantasma". */
   sairLiga() {
+    if (this.disputa) { this.disputa.cancelar(); this.disputa = null; }
     if (this.online && this.online.encerrar) this.online.encerrar();
     this.online = null;
     const L = this.lineups;
@@ -229,7 +231,7 @@ class TransmissaoMetodos {
   /** Campeonato: grava o resultado e os cartões (suspensões), simula os outros 9 jogos da rodada (bots) e salva. */
   registrarLiga(cartoes) {
     const m = this.match, fx = m.fx, casa = fx.h === Liga.S.user;
-    const g = m.log.slice().sort((a, b) => a.min - b.min).map(e => [Math.max(1, Math.min(90, e.min)), (e.us === casa) ? 'h' : 'a', e.scorer || 'Autor não informado']);
+    const g = m.log.slice().sort((a, b) => a.min - b.min).map(e => [Math.max(1, Math.min(this.durMin(), e.min)), (e.us === casa) ? 'h' : 'a', e.scorer || 'Autor não informado']);
     if (m.pen) fx.pen = { eu: m.pen.eu, ele: m.pen.ele };                                  // decisão por pênaltis em campo (copas): a carreira respeita
     Liga.concluirRodada(fx, casa ? m.home : m.away, casa ? m.away : m.home, g, cartoes, [fx.h, fx.a]);   // lesões dos dois times já foram sorteadas minuto a minuto
   }
@@ -360,7 +362,7 @@ class TransmissaoMetodos {
    * inteira proporcional ao tempo restante. Só acrescenta ou retira lances (os já sorteados continuam onde estavam).
    */
   ajustarPlano() {
-    const m = this.match, L = this.lineups; if (!L || !m || m.over || m.simulated) return;
+    const m = this.match, L = this.lineups; if (!L || !m || m.over || m.simulated || m.dur === 120) return;     // na prorrogação os lances já sorteados ficam
     const ini = m.minute + 2, fim = 87;
     // expulsões: cada buraco no SEU time tira chances (mais no ataque); buraco no rival abre chances (mais na zaga dele)
     const exp = Tatica.reducaoAtaque(L.us) * (1 + 0.6 * (Tatica.exposicao(L.op) - 1));
@@ -396,6 +398,7 @@ class TransmissaoMetodos {
    * 'prompt' (aviso "É a sua chance!", 1 s) | 'play' (jogando no campo) | 'final' (apito final) | 'end' (resumo).
    */
   newMatch() {
+    if (this.disputa) { this.disputa.cancelar(); this.disputa = null; }
     this.match = this.freshMatch();
     this.lastType = null; this._hudKey = '';
     this.$('end').classList.remove('show');
@@ -513,11 +516,37 @@ class TransmissaoMetodos {
   processMinute(min) {
     const m = this.match;
     this.minutoTatico(min, false);                                  // campeonato: desgaste de energia de todos em campo
-    if (min >= this.durMin()) return this.online && this.online.fimDoTempo ? this.online.fimDoTempo(min) : this.finalWhistle();
+    if (min >= this.durMin()) return this.online && this.online.fimDoTempo ? this.online.fimDoTempo(min) : this.fimDoTempo();
     if (min === 45) return this.halfTime();
-    if (min === 105 && m.dur === 120) return this.online.intervaloProrrogacao();
+    if (min === 105 && m.dur === 120) return this.intervaloProrrogacao();
     if (m.plan.length && m.plan[0].min <= min) return this.promptPlay(min);
     this.minuteEvents(min, false);
+  }
+  /* ----- Mata-mata: prorrogação e pênaltis ----- */
+  /** Fim do tempo (offline). Jogo que decide a vaga (fx.mata) e terminou empatado no agregado: prorrogação (se houver) e pênaltis. */
+  fimDoTempo() {
+    const m = this.match, k = m.fx && m.fx.mata;
+    if (!k || k.agregado[0] + m.home !== k.agregado[1] + m.away) return this.finalWhistle();
+    if (k.prorrogacao && m.dur !== 120) return this.prorrogar();
+    this.iniciarDisputa(this.fora ? 'a' : 'h');
+  }
+  iniciarDisputa(meuLado) { this.disputa = new Disputa(this, meuLado); this.disputa.comecar(); }
+  prorrogar() {
+    const m = this.match; m.dur = 120; m.clock = 90; m.minute = 90; m.phase = 'pause'; m.pauseT = CFG.BC_HALF_PAUSE;
+    this.feed(90, 'info', '', `FIM DO TEMPO NORMAL: ${this.placarTxt()}. Vai ter PRORROGAÇÃO: mais 30 minutos!`); Som.apito('intervalo');
+    // lances extras: um terço dos da partida, nos 30 minutos a mais (pela força e pela postura, como no tempo normal)
+    const n = Math.max(1, Math.round(Elenco.qtdLances(this.lineups.us, this.lineups.op, m.sorte, Tactics.postura) / 3));
+    for (let k = 0, t = 0; k < n && t < 60; t++) {
+      const min = Rnd.i(93, 118); if ((min >= 104 && min <= 106) || m.plan.some(p => Math.abs(p.min - min) < 4)) continue;
+      m.plan.push({ min, type: this.nextType() }); k++;
+    }
+    m.plan.sort((a, b) => a.min - b.min); m.total = m.plays + m.plan.length;
+    m.after = () => { this.feed(91, 'info', '', 'Rola a bola na PRORROGAÇÃO!'); Som.apito('curto'); };
+  }
+  intervaloProrrogacao() {
+    const m = this.match; m.phase = 'pause'; m.pauseT = CFG.BC_HALF_PAUSE;
+    this.feed(105, 'info', '', `Fim do 1º tempo da prorrogação: ${this.placarTxt()}.`); Som.apito('intervalo');
+    m.after = () => { this.feed(106, 'info', '', 'Começa o 2º tempo da prorrogação!'); Som.apito('curto'); };
   }
   halfTime() {
     const m = this.match; m.clock = 45; m.phase = 'pause'; m.pauseT = CFG.BC_HALF_PAUSE;
@@ -545,7 +574,7 @@ class TransmissaoMetodos {
     const pen = m.pen ? ` Nos pênaltis: ${this.fora ? m.pen.ele : m.pen.eu} x ${this.fora ? m.pen.eu : m.pen.ele}.` : '';
     this.feed(fim, 'info', '', `FIM DE JOGO! Apita o árbitro: ${this.placarTxt()}.${pen} ${m.pen ? (m.pen.eu > m.pen.ele ? 'Seu time avança!' : 'O adversário avança.') : r}`); Som.apito('fim');
   }
-  /** Duração da partida em minutos: 90, ou 120 com prorrogação (mata-mata online). */
+  /** Duração da partida em minutos: 90, ou 120 com prorrogação (mata-mata). */
   durMin() { return (this.match && this.match.dur) || CFG.MATCH_MIN; }
   /**
    * MODO ONLINE: começa uma partida do torneio online (sem o save do Campeonato). us/op = times no formato do campeonato
@@ -675,7 +704,8 @@ class TransmissaoMetodos {
   onGoal() {
     if (this.goalCounted) return;
     this.goalCounted = true; Som.gol(true); if (this.mode === 'train') return;   // treino não mexe no placar
-    if (this.online && this.online.golNoLance) return this.online.golNoLance();   // online: o placar é do controlador (lance de quem, disputa de pênaltis)
+    if (this.disputa) return this.disputa.golNoLance();                           // disputa de pênaltis: não entra no placar da partida
+    if (this.online && this.online.golNoLance) return this.online.golNoLance();   // online: o placar é do controlador (lance de quem)
     const m = this.match; m.home++; m.goalsUs++;
     const S = (this.shooter && this.shooter.real) || (this.player && this.player.real) || null;     // autor do gol (campeonato)
     this.goalLog = { min: m.minute + 1, text: S ? `Gol de ${S.nome}` : 'Gol do seu time!', us: true, scorer: S ? S.nome : null };
@@ -690,6 +720,7 @@ class TransmissaoMetodos {
       this.loadTrainingPlay(); return;
     }
     const m = this.match; if (m.over || this.view !== 'play') return;
+    if (this.disputa) return this.disputa.fimDaCobranca();
     if (this.online && this.online.fimDoLance) return this.online.fimDoLance(skipped);   // online: o controlador registra e devolve à transmissão
     const before = { home: m.home - (this.goalCounted ? 1 : 0), away: m.away };
     const st = m.stats[this.scn.type] || (m.stats[this.scn.type] = { plays: 0, goals: 0 });
@@ -706,6 +737,7 @@ class TransmissaoMetodos {
   skipPlay() {
     if (this.mode === 'train') { this.resetTimer = 0; this.afterPlay(true); return; }
     if (this.view !== 'play') return;
+    if (this.disputa && this.disputa.semControle && !this.locked) return;   // a cobrança do adversário não pode ser pulada antes do fim
     this.resetTimer = 0; this.afterPlay(true);
   }
   endMatch() {
@@ -806,7 +838,7 @@ class TransmissaoMetodos {
     this.$('h-score').textContent = sc; this.$('h-min').textContent = min + "'"; this.$('clockfill').style.width = pct;
     this.$('bc-score').textContent = sc2; this.$('bc-min').textContent = String(min).padStart(2, '0') + "'"; this.$('bc-fill').style.width = pct;
     for (const bt of this.$('bc-speed').children) bt.classList.toggle('on', +bt.dataset.s === this.speed);
-    const rot = this.online && this.online.periodo ? this.online.periodo(m, min) : null;
+    const rot = this.disputa ? 'PÊNALTIS' : this.online && this.online.periodo ? this.online.periodo(m, min) : null;
     this.$('bc-period').textContent = rot || (m.over || m.phase === 'final' || m.phase === 'end' ? 'FIM DE JOGO' : m.phase === 'prompt' || m.phase === 'play' ? ' SUA CHANCE'
                                     : m.phase === 'pause' && m.minute === 45 ? 'INTERVALO' : min > 90 ? 'PRORROGAÇÃO' : min < 45 ? '1º TEMPO' : '2º TEMPO');
     this.$('bc-tat').disabled = this.online && this.online.podeTatica ? !this.online.podeTatica(m) : !(this.lineups && !m.over && (m.phase === 'run' || m.phase === 'pause'));   // tática só com o relógio correndo ou no respiro

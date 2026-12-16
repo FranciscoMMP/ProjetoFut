@@ -8,6 +8,7 @@ import { Elenco } from './campeonato.js';
 import { OnlineTorneio, DESGASTES } from './online-torneio.js';
 import { Tatica, Painel } from './tatica.js';
 import { game } from './main.js';
+import { Penaltis } from './penaltis.js';
 import { Som } from './audio.js';
 
 /* =============================================================================
@@ -29,44 +30,6 @@ const SYNC_ESPERA_MS = 1800;
 const ATRASO_MIN = ONLINE_CFG.ATRASO_MIN_MS, ATRASO_MAX = ONLINE_CFG.ATRASO_MAX_MS, EXTRAPOLA_MAX = ONLINE_CFG.EXTRAPOLA_MAX_MS;
 const POSTURA_DEFESA = { ofensiva: 1.2, equilibrada: 1, defensiva: 0.8 };   // postura de quem DEFENDE mexe nos lances do rival
 const r1 = v => Math.round(v * 10) / 10;
-
-/* ------------------------------ Pênaltis (comum às duas partidas) ------------------------------ */
-const Penaltis = {
-  /** Ordem de cobrança: os 10 de linha em campo, dos melhores batedores para os piores; o goleiro por último. */
-  ordem(L) {
-    const nota = p => 0.4 * (p.forca || 50) + 0.35 * (p.curva || 50) + 0.25 * (p.posicionamento || 50);
-    const linha = L.tit.filter(p => !p.expulso && p.slotPos !== 'GK').sort((a, b) => nota(b) - nota(a));
-    return [...linha, ...L.tit.filter(p => !p.expulso && p.slotPos === 'GK')];
-  },
-  /** Spec da cobrança na disputa: só o batedor e o goleiro (o resto fica fora da área e não entra no desenho). */
-  spec() {
-    const s = Scenarios.make('penalti');
-    s.attackers = [s.attackers[0]]; s.defenders = [];
-    s.semRebote = true;                                   // sem rebote jogável: defesa, trave que volta ou bola fora encerram a cobrança
-    s.name = 'PÊNALTIS'; s.sub = 'disputa de pênaltis · você bate'; s.tacLabel = '';
-    return s;
-  },
-  /** Depois do loadScenario: o batedor escolhido assume o lugar do cobrador do cenário. */
-  porBatedor(p) {
-    const a = game.player; a.real = p; a.visual = p.visual; a.num = p.num;
-  },
-  /** Chute do bot (ou de quem caiu): mira um canto (às vezes o meio), força e erro pela qualidade do batedor. */
-  chuteAutomatico(p) {
-    const g = game, b = g.ball, cx = CFG.FIELD.w / 2, q = Util.clamp(((p.forca || 60) + (p.curva || 60)) / 2, 40, 95);
-    const lado = Rnd.chance(0.12) ? 0 : Rnd.chance(0.5) ? 1 : -1;
-    const alvoX = cx + lado * Rnd.r(2.2, 4.1) * M + Rnd.r(-1, 1) * (100 - q) * 0.07 * M;
-    const dx = alvoX - b.x, dy = -0.2 * M - b.y, L = Math.hypot(dx, dy) || 1;
-    g.strike = { shot: { ux: dx / L, uy: dy / L, power: Util.clamp(Rnd.r(0.62, 0.9) + (q - 70) / 200, 0.45, 1) }, mx: Rnd.r(-0.15, 0.15), my: Rnd.r(-0.1, 0.18),
-                 t: 1, p: 0, dir: 1, kind: 'still', first: false, slope: 1, n: 2, x0: 0.5, lim: 9 };
-    g.firstTouched = true; g.confirmStrike();
-  },
-  /** A disputa acabou? (5 cobranças cada, com fim antecipado; depois, morte súbita a cada par). */
-  decidida(P) {
-    const [a, b] = [P.feitos.h, P.feitos.a], [ga, gb] = [P.h, P.a];
-    if (a <= 5 && b <= 5) return ga + (5 - a) < gb || gb + (5 - b) < ga;
-    return a === b && ga !== gb;
-  },
-};
 
 /* ------------------------------ Energia e cartões que o time leva para a próxima rodada ------------------------------ */
 /**
@@ -132,44 +95,27 @@ class PartidaBase {
 
 /* =============================== VOCÊ x BOT =============================== */
 class PartidaBot extends PartidaBase {
-  constructor(o) { super(o); this.disputa = null; this.fimDoLance = null; this.golNoLance = null; this.pausasRestam = PAUSAS; this.pausaAte = 0; this.intervaloAte = 0; this.tPausa = null; }
+  constructor(o) { super(o); this.pausasRestam = PAUSAS; this.pausaAte = 0; this.intervaloAte = 0; this.tPausa = null; }
   comecar() {
     game.startOnlineMatch(this.us, this.op, this.esc, this);
     this.tPlacar = setInterval(() => { if (game.online === this && this.m && !this.m.over) this.reportarPlacar(); }, 2500);
   }
-  encerrar() { clearInterval(this.tPlacar); clearTimeout(this.tPen); clearInterval(this.tPausa); }
+  encerrar() { clearInterval(this.tPlacar); clearInterval(this.tPausa); }
   /** Fim dos 90' (ou 120'): mata-mata empatado vai para a prorrogação e depois para os pênaltis. */
   fimDoTempo() {
     const m = this.m;
-    if (this.ko && m.home === m.away) return m.dur === 120 ? this.penaltis() : this.prorrogar();
+    if (this.ko && m.home === m.away) return m.dur === 120 ? game.iniciarDisputa(this.lado()) : game.prorrogar();
     game.finalWhistle();
-  }
-  prorrogar() {
-    const m = this.m; m.dur = 120; m.clock = 90; m.minute = 90; m.phase = 'pause'; m.pauseT = CFG.BC_HALF_PAUSE;
-    game.feed(90, 'info', '', `FIM DO TEMPO NORMAL: ${game.placarTxt()}. Vai ter PRORROGAÇÃO: mais 30 minutos!`); Som.apito('intervalo');
-    // lances extras: um terço dos da partida, nos 30 minutos a mais (pela força e pela postura, como no tempo normal)
-    const n = Math.max(1, Math.round(Elenco.qtdLances(game.lineups.us, game.lineups.op, m.sorte, Tactics.postura) / 3));
-    for (let k = 0, t = 0; k < n && t < 60; t++) {
-      const min = Rnd.i(93, 118); if ((min >= 104 && min <= 106) || m.plan.some(p => Math.abs(p.min - min) < 4)) continue;
-      m.plan.push({ min, type: game.nextType() }); k++;
-    }
-    m.plan.sort((a, b) => a.min - b.min); m.total = m.plays + m.plan.length;
-    m.after = () => { game.feed(91, 'info', '', 'Rola a bola na PRORROGAÇÃO!'); Som.apito('curto'); };
-  }
-  intervaloProrrogacao() {
-    const m = this.m; m.phase = 'pause'; m.pauseT = CFG.BC_HALF_PAUSE;
-    game.feed(105, 'info', '', `Fim do 1º tempo da prorrogação: ${game.placarTxt()}.`); Som.apito('intervalo');
-    m.after = () => { game.feed(106, 'info', '', 'Começa o 2º tempo da prorrogação!'); Som.apito('curto'); };
   }
   intervalo() { this.intervaloAte = performance.now() + INTERVALO_S * 1000; this.abrirTatica(true); }
   /** Intervalo do 1º tempo: livre (não gasta pausa), mas com o mesmo limite de tempo da partida entre técnicos. */
   noIntervalo(m) { return m.phase === 'pause' && m.minute === 45 && this.intervaloAte > performance.now(); }
   /** Mesmas regras da partida contra outro técnico: PAUSAS tempos técnicos de PAUSA_S s por time (só com o relógio correndo) e intervalo livre com limite de tempo. */
-  podeTatica(m) { return !this.disputa && !m.over && (this.noIntervalo(m) || (m.phase === 'run' && this.pausasRestam > 0)); }
+  podeTatica(m) { return !game.disputa && !m.over && (this.noIntervalo(m) || (m.phase === 'run' && this.pausasRestam > 0)); }
   /** Contra o bot a tática também pausa o relógio, mas só durante o tempo técnico (o painel fecha sozinho quando o tempo acaba). */
   abrirTatica(intervalo, forcada) {
     const m = this.m;
-    if (forcada ? (this.disputa || m.over) : (!this.podeTatica(m) && !intervalo)) return;
+    if (forcada ? (game.disputa || m.over) : (!this.podeTatica(m) && !intervalo)) return;
     if (Painel.aberta() && Painel.ctx) return;
     const iv = !forcada && (!!intervalo || this.noIntervalo(m)), min = String(Math.min(game.durMin(), m.minute)).padStart(2, '0');
     let ate;
@@ -196,48 +142,6 @@ class PartidaBot extends PartidaBase {
   /** Chamado por game.forcarTatica quando meu time perde um jogador (expulsão): abre a tela de graça, com limite de tempo. */
   taticaForcada(texto) { this.abrirTatica(false, texto); }
   fimDaPartida() { this.encerrar(); this.reportarResultado(); }
-
-  /* ----- Disputa de pênaltis: você bate os seus e assiste o bot batendo ----- */
-  penaltis() {
-    const m = this.m; m.phase = 'pen'; m.clock = 120; m.minute = 120;
-    const eu = this.lado(), ele = eu === 'h' ? 'a' : 'h';
-    this.disputa = { h: 0, a: 0, feitos: { h: 0, a: 0 }, vez: Rnd.chance(0.5) ? 'h' : 'a', ordem: { [eu]: Penaltis.ordem(game.lineups.us), [ele]: Penaltis.ordem(game.lineups.op) }, eu };
-    m.pen = { eu: 0, ele: 0 };
-    game.feed(120, 'info', '', `FIM DA PRORROGAÇÃO: ${game.placarTxt()}. A vaga vai ser decidida nos PÊNALTIS! ${this.disputa.vez === eu ? 'Você começa batendo.' : 'O adversário começa batendo.'}`);
-    Som.apito('fim');
-    this.fimDoLance = () => this.fimDaCobranca(); this.golNoLance = () => { game.goalCounted = true; Som.gol(game.online === this && this.disputa.vez === this.disputa.eu); };
-    this.tPen = setTimeout(() => this.proximaCobranca(), 2200);
-  }
-  proximaCobranca() {
-    const D = this.disputa, m = this.m; if (!D || game.online !== this) return;
-    const lado = D.vez, meu = lado === D.eu, n = D.feitos[lado], batedor = D.ordem[lado][n % D.ordem[lado].length];
-    const [atk, def] = meu ? [game.lineups.us, game.lineups.op] : [game.lineups.op, game.lineups.us];
-    // o lance é sempre "de quem ataca": na cobrança do bot o campo é montado do lado dele (o goleiro é o seu)
-    const salvo = { L: game.lineups, f: { ...Tactics.forms }, attr: { ...game.attr } };
-    game.lineups = { us: atk, op: def }; Tactics.forms.us = atk.form; Tactics.forms.opp = def.form; game.atualizarVazios();
-    Object.assign(game.attr, Elenco.attr(atk, def));
-    const spec = Penaltis.spec(); spec.sub = meu ? 'disputa de pênaltis · sua cobrança' : 'disputa de pênaltis · o adversário bate';
-    game.loadScenario(spec); Penaltis.porBatedor(batedor); game.showBanner();
-    this.salvo = salvo; this.semControle = !meu;
-    game.feed(m.minute, meu ? 'chance' : 'opp', '', `${n + 1}ª cobrança ${meu ? 'sua' : 'do adversário'}: ${batedor.nomeFalado} vai para a bola.`);
-    m.phase = 'play'; game.view = 'play'; game.setBroadcastUI(false);
-    if (!meu) this.tPen = setTimeout(() => { if (game.online === this && game.view === 'play' && !game.locked) Penaltis.chuteAutomatico(batedor); }, 1600);
-  }
-  fimDaCobranca() {
-    const D = this.disputa, m = this.m, lado = D.vez, meu = lado === D.eu, gol = !!game.goalCounted;
-    game.lineups = this.salvo.L; Tactics.forms.us = this.salvo.f.us; Tactics.forms.opp = this.salvo.f.opp; Object.assign(game.attr, this.salvo.attr); game.atualizarVazios();
-    this.semControle = false; game.resetTimer = 0; game.view = 'broadcast'; game.setBroadcastUI(true);
-    D.feitos[lado]++; if (gol) D[lado]++;
-    m.pen = { eu: D[D.eu], ele: D[D.eu === 'h' ? 'a' : 'h'] };
-    game.feed(m.minute, gol ? (meu ? 'usgoal' : 'oppgoal') : (meu ? 'miss' : 'save'), '', `${gol ? 'GOL' : 'PERDEU'}! ${meu ? 'Sua cobrança' : 'Cobrança do adversário'}. Pênaltis: ${game.fora ? m.pen.ele : m.pen.eu} x ${game.fora ? m.pen.eu : m.pen.ele}.`);
-    if (gol) game.flash(meu ? 'us' : 'op');
-    D.vez = lado === 'h' ? 'a' : 'h';
-    if (Penaltis.decidida(D)) {
-      this.fimDoLance = null; this.golNoLance = null; const fim = this.disputa; this.disputa = null; this.dispFim = fim;
-      m.phase = 'pause'; m.pauseT = 1.2; m.after = () => game.finalWhistle(); return;
-    }
-    m.phase = 'pen'; this.tPen = setTimeout(() => this.proximaCobranca(), 1500);
-  }
 }
 
 /* ============================ VOCÊ x OUTRO TÉCNICO ============================ */
@@ -596,7 +500,7 @@ class PartidaPvP extends PartidaBase {
     this.meuLance = { pen: true, p };
     setTimeout(() => {
       if (game.online !== this) return;
-      game.loadScenario(spec); Penaltis.porBatedor(p); game.showBanner();
+      game.loadScenario(spec); Penaltis.porBatedor(game, p); game.showBanner();
       this.m.phase = 'play'; game.view = 'play'; game.setBroadcastUI(false); this.zerarFotos();
     }, 900);
   }
@@ -645,7 +549,7 @@ class PartidaPvP extends PartidaBase {
     const L = game.lineups, f = { ...Tactics.forms };
     game.lineups = { us: L.op, op: L.us }; Tactics.forms.us = f.opp; Tactics.forms.opp = f.us; game.atualizarVazios();
     game.loadScenario(d.spec);                                           // atacantes com a camisa do outro, defensores e goleiro com a sua
-    if (d.cobr) { const p = L.op.elenco.find(q => q.chave === d.cobr); if (p) Penaltis.porBatedor(p); }
+    if (d.cobr) { const p = L.op.elenco.find(q => q.chave === d.cobr); if (p) Penaltis.porBatedor(game, p); }
     game.lineups = L; Tactics.forms.us = f.us; Tactics.forms.opp = f.opp; game.atualizarVazios();
     game.banner = { name: d.pen ? 'PÊNALTIS' : 'LANCE DO ADVERSÁRIO', sub: `${this.adv.nome} está jogando · você assiste`, tac: '', t: 3, dur: 3 };
     this.assistindo = true; this.m.phase = 'play'; game.view = 'play'; game.setBroadcastUI(false); document.getElementById('next').style.display = 'none';

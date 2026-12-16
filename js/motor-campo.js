@@ -2584,7 +2584,7 @@ class Input {
     e.preventDefault();
     const g = this.game;
     if (g.menuOpen || g.trans || g.view !== 'play' || (g.match && g.match.over)) return;          // barra de transição / fim de jogo: sem controle
-    if (g.online && (g.online.assistindo || g.online.semControle)) return;                      // online: assistindo o lance de outro / pênalti do bot
+    if ((g.online && g.online.assistindo) || (g.disputa && g.disputa.semControle)) return;                      // online: assistindo o lance de outro / pênalti do bot
     if (g.strike) {
       this.id = e.pointerId; this.mode = 'strike';
       try { this.canvas.setPointerCapture(e.pointerId); } catch (_) {}
