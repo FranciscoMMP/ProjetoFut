@@ -79,6 +79,8 @@ export const Ponte = {
       if (co) fx = Liga.montarAvulso(co, d.casa);
       else if (fora) fx = Liga.montarAvulso({ nome: fora.nome, divisao: 'A', elenco: fora.jogadores, estrangeiro: true }, d.casa);   // clube estrangeiro: elenco do JSON, só para esta partida
     }
+    // jogo que decide a vaga: a partida em campo precisa do agregado para saber se vai à prorrogação e aos pênaltis
+    if (fx) fx.mata = d.decisivo ? { agregado: d.agregado, prorrogacao: d.prorrogacao } : null;
     return (this.atual = { descricao: d, fx, emCampo: !!fx });
   },
   /**
